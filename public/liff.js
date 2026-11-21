@@ -9,7 +9,9 @@
   let club = 'sena',
     pay = false,
     collect = false,
-    bill = null;
+    bill = null,
+    date = null,
+    open = null;
   function readTarget() {
     let params = new URLSearchParams(location.search);
     const state = params.get('liff.state');
@@ -21,12 +23,19 @@
     pay = params.get('page') === 'pay';
     collect = params.get('page') === 'collect';
     bill = params.get('bill');
+    // The card's round (and its sponsor form): only exact values go on to /court.
+    date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date') : null;
+    open = params.get('open') === 'sponsor' ? 'sponsor' : null;
   }
   function openCourt() {
     const query = new URLSearchParams();
     if (club === '88') query.set('club', club);
     if (collect) query.set('bills', 'collect');
     if (pay && /^[a-f0-9]{32}$/.test(bill ?? '')) query.set('bill', bill);
+    if (!pay && !collect && date) {
+      query.set('date', date);
+      if (open) query.set('open', open);
+    }
     const search = query.toString();
     location.replace(
       '/court' + (search ? '?' + search : '') + (pay || collect ? '#bills' : '#booking'),
@@ -105,6 +114,8 @@
         redirect.searchParams.set('club', club);
         redirect.searchParams.set('page', pay ? 'pay' : collect ? 'collect' : 'book');
         if (bill) redirect.searchParams.set('bill', bill);
+        if (date) redirect.searchParams.set('date', date);
+        if (open) redirect.searchParams.set('open', open);
         liff.login({ redirectUri: redirect.href });
       };
       // The visitor already pressed a login button to get here, so go straight to LINE instead of
