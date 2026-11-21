@@ -1359,7 +1359,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261121-round4/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-round4/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-round5/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1619,6 +1619,17 @@ test('weekly round: organizer cancels and reopens it, and everyone on the list i
     (await (await f.call()).json()).sessions.find(s => s.id === f.tuesday).cancelled,
     true,
   );
+  // Nobody withdraws from a cancelled round (no late warning, no waitlist promotion).
+  const listed = (await (await f.call()).json()).sessions.find(s => s.id === f.tuesday);
+  assert.equal(listed.registrations[0].canCancel, false);
+  const withdraw = await f.call({
+    action: 'cancel',
+    sessionId: f.tuesday,
+    registrationId: listed.registrations[0].id,
+    acceptLateCancellation: true,
+  });
+  assert.equal(withdraw.status, 409);
+  assert.equal((await withdraw.json()).error, 'รอบนี้ถูกยกเลิกแล้ว ไม่ต้องถอนชื่อ');
   // Same request twice (another device) is refused.
   assert.equal((await f.call(cancel, { cookie: f.cookie })).status, 409);
   r = await f.call({ ...cancel, cancelled: false }, { cookie: f.cookie });

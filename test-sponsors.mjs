@@ -892,3 +892,22 @@ test('special day: organizer picks players on create; order kept, creator first,
     ['p2', 'p3', 'p0', 'p1'],
   );
 });
+
+test('a Cup day with sponsors cannot be cancelled until the Cup moves; other days can', async t => {
+  const f = bookingFixture(t);
+  await f.open();
+  assert.equal((await f.sponsor('p1')).status, 200);
+  let r = await f.call(
+    { action: 'roundCancel', sessionId: day(3), cancelled: true },
+    { admin: true },
+  );
+  assert.equal(r.status, 409);
+  assert.equal(
+    r.data.error,
+    'วันนี้มีสปอนเซอร์ Cup 1 ราย · ย้ายวันแข่งใน 🏆 วันแข่งขัน ก่อน แล้วค่อยยกเลิกรอบ',
+  );
+  assert.equal(f.cupOf((await f.call()).data).cancelled, false);
+  r = await f.call({ action: 'roundCancel', sessionId: day(4), cancelled: true }, { admin: true });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.sessions.find(s => s.id === day(4)).cancelled, true);
+});

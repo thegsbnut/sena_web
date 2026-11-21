@@ -537,7 +537,7 @@ export function publicBooking(
           : {}),
         status: i < s.capacity ? 'confirmed' : 'waitlist',
         position: i < s.capacity ? i + 1 : i - s.capacity + 1,
-        canCancel: startsAt(s) > +now,
+        canCancel: startsAt(s) > +now && !s.cancelled,
       })),
     })),
   };
@@ -638,6 +638,21 @@ export async function bookingRoute(req, env, admin, club, member = null) {
     const sponsorAction = ['sponsorSave', 'sponsorDelete'].includes(input?.action)
       ? await sponsorRequest(env, input, admin, member, club)
       : null;
+    // A Cup day with sponsors is not cancelled here: the Cup calendar moves the Cup (and asks
+    // where the sponsors go) first, so no sponsor is left on a day that will not happen.
+    if (
+      input?.action === 'roundCancel' &&
+      input.cancelled === true &&
+      env.DB &&
+      validDate(input.sessionId)
+    ) {
+      const rows = await listSponsors(env.DB, { clubs: [club], dates: [input.sessionId] });
+      if (rows.length)
+        fail(
+          `วันนี้มีสปอนเซอร์ Cup ${rows.length} ราย · ย้ายวันแข่งใน 🏆 วันแข่งขัน ก่อน แล้วค่อยยกเลิกรอบ`,
+          409,
+        );
+    }
     let cupDiff = null;
     const readSponsors = () =>
       env.DB
@@ -1118,6 +1133,8 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 const s = session(input.sessionId),
                   r = s.registrations.find(r => r.id === input.registrationId);
                 if (!r) fail('รายการนี้ถูกถอนแล้ว กรุณาโหลดใหม่', 409);
+                // A cancelled round keeps its list (for a reopen): nobody withdraws from it.
+                if (s.cancelled) fail('รอบนี้ถูกยกเลิกแล้ว ไม่ต้องถอนชื่อ', 409);
                 if (
                   memberMode(env) &&
                   !admin &&
