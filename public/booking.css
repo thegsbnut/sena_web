@@ -1719,12 +1719,6 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   color: #a3341a;
   font-weight: 800;
 }
-#specialNoticeText {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  font-size: 14px;
-}
 .booking-special-players {
   margin: 12px 0 0;
   padding: 10px 12px 4px;
