@@ -625,16 +625,9 @@ async function withdrawMessages(env, group, club, { sessionId, date, promotedIds
   return [...messages.slice(0, 4), flexMessage([card.bubble], card.alt)];
 }
 
-// Reply to "❌ ยกเลิกตีพิเศษ … #code": tag everyone who was on the cancelled special day
-// (names in plain text for anyone without a linked LINE account in this group).
-async function specialCancelMessages(env, group, club, { date, title, playerIds, names }) {
-  const suffix =
-    'วันตีพิเศษ ' +
-    noticeClub(club) +
-    ' ' +
-    noticeDay(date) +
-    (title ? ' (' + title + ')' : '') +
-    ' ถูกยกเลิกแล้ว ไม่ต้องไปนะ 🙏';
+// Tag players about a special day change (names in plain text for anyone without a
+// linked LINE account in this group). `suffix` is the message after the names.
+async function tagSpecialPlayers(env, group, club, { playerIds, names }, prefix, suffix) {
   const ids = Array.isArray(playerIds) ? playerIds.slice(0, 200) : [];
   const nameOf = id => names?.[ids.indexOf(id)] || 'ผู้เล่น';
   let links = [];
@@ -660,12 +653,47 @@ async function specialCancelMessages(env, group, club, { date, title, playerIds,
   const messages = planMentionMessages(
     tagged.map(target => ({ userId: target.userId, risk: mentionNameRisk(target.displayName) })),
   )
-    .slice(0, 4)
-    .map(chunk => mentionGroupMessage(chunk, '❌ ', suffix));
+    .slice(0, 3)
+    .map(chunk => mentionGroupMessage(chunk, prefix, suffix));
   const plain = ids.filter(id => !tagged.some(target => target.playerId === id)).map(nameOf);
-  if (plain.length && messages.length < 5)
-    messages.push({ type: 'text', text: '❌ ' + plain.join(', ') + ' · ' + suffix });
-  return messages.length ? messages : [{ type: 'text', text: '❌ ' + suffix }];
+  if (plain.length)
+    messages.push({ type: 'text', text: prefix + plain.join(', ') + ' · ' + suffix });
+  return messages.length ? messages : [{ type: 'text', text: prefix + suffix }];
+}
+
+// Reply to "❌ ยกเลิกตีพิเศษ … #code": tag everyone who was on the cancelled special day.
+async function specialCancelMessages(env, group, club, payload) {
+  const { date, title } = payload;
+  const suffix =
+    'วันตีพิเศษ ' +
+    noticeClub(club) +
+    ' ' +
+    noticeDay(date) +
+    (title ? ' (' + title + ')' : '') +
+    ' ถูกยกเลิกแล้ว ไม่ต้องไปนะ 🙏';
+  return tagSpecialPlayers(env, group, club, payload, '❌ ', suffix);
+}
+
+// Reply to "📅 ย้ายตีพิเศษ … #code": tag everyone on the list, then the day's card at its new date.
+async function specialMoveMessages(env, group, club, payload, now) {
+  const { from, to, title } = payload;
+  const suffix =
+    (title || 'วันตีพิเศษ') +
+    ' ' +
+    noticeClub(club) +
+    ' ย้ายจาก ' +
+    noticeDay(from) +
+    ' เป็น ' +
+    noticeDay(to) +
+    ' แล้วนะ 📅';
+  const messages = await tagSpecialPlayers(env, group, club, payload, '📅 ', suffix);
+  const data = await bookingData(env, club);
+  if (data?.sessions.some(s => s.id === to && s.special)) {
+    const card = await rosterCard(env, club, now, { data, sessionId: to });
+    messages.splice(4);
+    messages.push(flexMessage([card.bubble], card.alt));
+  }
+  return messages;
 }
 
 // Reply to a booking notice: the nearest booked round as a card (the booker
@@ -962,7 +990,9 @@ export async function replyToGroupCommand(event, env) {
           sessionId: notice.payload.sessionId,
         });
         messages.push(flexMessage([card.bubble], card.alt));
-      } else if (notice.kind === 'specialCancel')
+      } else if (notice.kind === 'specialMove')
+        messages.push(...(await specialMoveMessages(env, group, notice.club, notice.payload, now)));
+      else if (notice.kind === 'specialCancel')
         messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
       else if (notice.kind === 'bill') {
         const owed = await billingLineMessages(

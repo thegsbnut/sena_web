@@ -184,7 +184,7 @@
   async function request(body) {
     const notify =
       ['book', 'cancel', 'specialDelete'].includes(body?.action) ||
-      (body?.action === 'specialSave' && !body.sessionId) ||
+      body?.action === 'specialSave' ||
       (body?.action === 'sponsorSave' && body.notify === true);
     if (notify) window.SenaLineNotice?.preload();
     const response = await venueFetch('/api/booking', {
@@ -271,8 +271,13 @@
         q('#bookingSponsorDialog').close();
         sponsorEditing = null;
       }
-      // In the LINE app the new day's card goes to the group by itself (request() sends it).
-      if (body.action === 'specialSave') q('#bookingSpecialDialog').close();
+      // A new day: its card goes to the group by itself in the LINE app (request() sends it).
+      // A moved day with people on it: say who gets tagged, like a cancel.
+      if (body.action === 'specialSave') {
+        if (body.sessionId && data.notice)
+          specialDone(data.notice, data.result?.message, 'ย้ายวันตีพิเศษแล้ว');
+        else q('#bookingSpecialDialog').close();
+      }
       if (body.action === 'specialDelete') specialDone(data.notice, data.result?.message);
       publishJobs();
       publishNextCup();
@@ -1070,7 +1075,7 @@
     const today = new Date(Date.now() + serverClockOffset + 7 * 3600000).toISOString().slice(0, 10);
     const date = q('#specialDate');
     date.min = today;
-    date.disabled = Boolean(s);
+    date.disabled = false;
     value('#specialDate', s?.date ?? '');
     value('#specialTitle', s?.special.title);
     value('#specialStart', s?.start ?? cfg.start);
@@ -1095,6 +1100,9 @@
       q('#specialDeleteText').textContent = people
         ? `มีคนลงชื่อแล้ว ${people} คน ระบบจะแจ้งและแท็กในกลุ่ม LINE`
         : 'แน่ใจไหม?';
+      q('#bookingSpecialStatus').textContent = people
+        ? `เปลี่ยนวันที่ได้ · คนที่ลงชื่อ ${people} คนย้ายตาม และ Badbot จะแท็กแจ้งในกลุ่ม`
+        : '';
     }
     if (dialog.open) dialog.close();
     dialog.showModal();
@@ -1104,9 +1112,10 @@
     const num = sel => Number(q(sel).value);
     return {
       action: 'specialSave',
+      date: q('#specialDate').value,
       ...(specialEditing
         ? { sessionId: specialEditing.id, specialVersion: specialEditing.version }
-        : { date: q('#specialDate').value }),
+        : {}),
       title: q('#specialTitle').value,
       venue: q('#specialVenue').value,
       start: q('#specialStart').value,

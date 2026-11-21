@@ -1359,7 +1359,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261121-special5/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-special6/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-special7/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1551,4 +1551,45 @@ test('special day: edit needs the current version; cancel removes it and tags ev
   // The guest's host is tagged once (p4), not the guest.
   assert.deepEqual(notice.payload.playerIds, ['p3', 'p4']);
   assert.deepEqual(notice.payload.names, ['Player 3', 'Player 4']);
+});
+
+test('special day: moving the date keeps the list in order and tags everyone on it', async t => {
+  const f = await specialFixture(t);
+  await f.call(f.special, { cookie: f.cookie });
+  await f.call({ action: 'book', playerId: 'p3', sessionIds: [f.free], acceptHoliday: true });
+  await f.call({ action: 'book', playerId: 'p5', sessionIds: [f.free], acceptHoliday: true });
+  const day = n =>
+    new Date(Date.parse(f.free + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
+  const to = [1, 2, 3, 4, 5].map(day).find(d => weekday(d) !== 2);
+  const edit = { ...f.special, sessionId: f.free, specialVersion: 1 };
+  // Not onto a weekly day.
+  assert.equal((await f.call({ ...edit, date: f.tuesday }, { cookie: f.cookie })).status, 409);
+  const r = await f.call({ ...edit, date: to }, { cookie: f.cookie });
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.result.message, 'ย้ายวันตีพิเศษแล้ว · แจ้งคนที่ลงชื่อ 2 คน');
+  assert.equal(body.result.moved, undefined);
+  assert.ok(!body.sessions.some(s => s.id === f.free));
+  const moved = body.sessions.find(s => s.id === to);
+  assert.equal(moved.date, to);
+  assert.deepEqual(
+    moved.registrations.map(r => r.playerId),
+    ['p3', 'p5'],
+  );
+  const dates = body.sessions.map(s => s.date);
+  assert.deepEqual(dates, [...dates].sort());
+  const m = /^📅 ย้ายตีพิเศษ SENA (.+) → (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(
+    body.notice.text,
+  );
+  assert.ok(m, body.notice.text);
+  assert.deepEqual([m[1], m[2]], [noticeDay(f.free), noticeDay(to)]);
+  const notice = await claimNotice(f.env.DB, m[3]);
+  assert.equal(notice.kind, 'specialMove');
+  assert.deepEqual(notice.payload.playerIds, ['p3', 'p5']);
+  // Same date again = a plain edit, nothing posted.
+  const again = await (
+    await f.call({ ...edit, date: to, sessionId: to, specialVersion: 2 }, { cookie: f.cookie })
+  ).json();
+  assert.equal(again.notice, undefined);
 });

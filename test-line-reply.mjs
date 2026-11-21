@@ -1077,6 +1077,45 @@ test('a special-day cancel code tags linked players and names the rest', async t
   assert.equal(f.calls[0].messages.length, 2);
 });
 
+test('a special-day move code tags the list and shows the card at the new date', async t => {
+  const f = fixture(t),
+    userId = 'U' + 'd'.repeat(32),
+    from = future(2),
+    to = future(4);
+  await prepareMembers(f.env.DB);
+  f.db
+    .prepare("INSERT INTO member_links VALUES(?,?,?,?,?,'approved',?)")
+    .run(userId, 'sena', 'p0', 'Nut', 'existing', new Date().toISOString());
+  f.seed('sena', [
+    {
+      ...session(to, { names: 1 }),
+      special: { title: 'ตีวันเสาร์', venue: 'Smash Arena', mapUrl: '' },
+      specialVersion: 2,
+    },
+  ]);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://api.line.me/v2/bot/group/' + group + '/member/' + userId)
+      return Response.json({ userId, displayName: 'Nut' });
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const code = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'specialMove',
+    payload: { from, to, title: 'ตีวันเสาร์', playerIds: ['p0'], names: ['Nut'] },
+  });
+  await f.hook([f.event(`📅 ย้ายตีพิเศษ SENA #${code}`)]);
+  const [tag, card] = f.calls[0].messages;
+  assert.equal(tag.type, 'textV2');
+  assert.match(
+    tag.text,
+    new RegExp(`ตีวันเสาร์ SENA ย้ายจาก ${noticeDay(from)} เป็น ${noticeDay(to)}`),
+  );
+  assert.equal(card.type, 'flex');
+  assert.match(flexText(card.contents), /⭐ ตีวันเสาร์/);
+});
+
 test('a paid-in-full code replies with the bill summary and who paid cash', async t => {
   const f = fixture(t);
   f.db.exec(
