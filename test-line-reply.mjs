@@ -1064,16 +1064,16 @@ test('a special-day cancel code tags linked players and names the rest', async t
     kind: 'specialCancel',
     payload: { date, title: 'ตีพิเศษ', playerIds: ['p2', 'p5'], names: ['Bomb', 'Pim'] },
   });
-  const text = `❌ ยกเลิกตีพิเศษ SENA ${noticeDay(date)} · ตีพิเศษ #${code}`;
+  const text = `❌ ยกเลิกตีพิเศษ ${noticeDay(date)} · ตีพิเศษ #${code}`;
   assert.equal((await f.hook([f.event(text)])).status, 200);
   assert.equal(f.calls.length, 1);
   const [tag, plain] = f.calls[0].messages;
   assert.equal(tag.type, 'textV2');
   assert.deepEqual(tag.substitution.m0, { type: 'mention', mentionee: { type: 'user', userId } });
   assert.match(tag.text, new RegExp(`ถูกยกเลิกแล้ว`));
-  assert.match(tag.text, new RegExp(`วันตีพิเศษ SENA ${noticeDay(date)} \\(ตีพิเศษ\\)`));
+  assert.match(tag.text, new RegExp(`วันตีพิเศษ ${noticeDay(date)} \\(ตีพิเศษ\\)`));
   assert.equal(plain.type, 'text');
-  assert.match(plain.text, /^❌ Pim · วันตีพิเศษ SENA/);
+  assert.match(plain.text, /^❌ Pim · วันตีพิเศษ /);
   assert.equal(f.calls[0].messages.length, 2);
 });
 
@@ -1105,13 +1105,10 @@ test('a special-day move code tags the list and shows the card at the new date',
     kind: 'specialMove',
     payload: { from, to, title: 'ตีวันเสาร์', playerIds: ['p0'], names: ['Nut'] },
   });
-  await f.hook([f.event(`📅 ย้ายตีพิเศษ SENA #${code}`)]);
+  await f.hook([f.event(`📅 ย้ายตีพิเศษ #${code}`)]);
   const [tag, card] = f.calls[0].messages;
   assert.equal(tag.type, 'textV2');
-  assert.match(
-    tag.text,
-    new RegExp(`ตีวันเสาร์ SENA ย้ายจาก ${noticeDay(from)} เป็น ${noticeDay(to)}`),
-  );
+  assert.match(tag.text, new RegExp(`ตีวันเสาร์ ย้ายจาก ${noticeDay(from)} เป็น ${noticeDay(to)}`));
   assert.equal(card.type, 'flex');
   assert.match(flexText(card.contents), /⭐ ตีวันเสาร์/);
 });
@@ -1158,7 +1155,7 @@ test('round change codes tag the list: special time change and reopen add the ca
     venue: 'Smash Arena',
   });
   assert.equal(tag.type, 'textV2');
-  assert.match(tag.text, /ตีวันเสาร์ SENA .+ เปลี่ยนเป็น 14:00–17:00 น\. · Smash Arena แล้วนะ/);
+  assert.match(tag.text, /ตีวันเสาร์ .+ เปลี่ยนเป็น 14:00–17:00 น\. · Smash Arena แล้วนะ/);
   assert.equal(card.type, 'flex');
   const cancelled = await send('roundCancel', {
     ...people,
@@ -1778,7 +1775,7 @@ test('matchup card for a special day shows ⭐ and its venue', async t => {
   );
   await f.hook([f.event('badbot matchup sena')]);
   const reply = textOf(f.calls.at(-1));
-  assert.match(reply, /⭐ คู่ตีพิเศษ Sena/);
+  assert.match(reply, /⭐ คู่ตีพิเศษ/);
   assert.match(reply, /13:00–16:00 น\. · Smash Arena · คอร์ต 3, 4/);
 });
 
@@ -1803,7 +1800,7 @@ test("a new special-day code replies with that day's roster card", async t => {
     kind: 'specialNew',
     payload: { sessionId: date },
   });
-  await f.hook([f.event(`⭐ เปิดตีพิเศษ SENA ${noticeDay(date)} #${code}`)]);
+  await f.hook([f.event(`⭐ เปิดตีพิเศษ ${noticeDay(date)} #${code}`)]);
   assert.equal(f.calls.length, 1);
   assert.deepEqual(
     f.calls[0].messages.map(m => m.type),

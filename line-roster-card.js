@@ -214,7 +214,7 @@ export function rosterBubble(data, club, session, opts) {
         club,
         // A special day shows its own title (e.g. "ตีพิเศษวันเสาร์") instead of the club name.
         (session.special
-          ? '⭐ ' + (session.special.title || 'ตีพิเศษ ' + clubOf(club).heading)
+          ? '⭐ ' + (session.special.title || 'ตีพิเศษ')
           : '📍 ' + clubOf(club).heading) +
           ' · ' +
           day +

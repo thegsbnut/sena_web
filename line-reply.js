@@ -324,7 +324,7 @@ async function matchupRound(env) {
   const date = thaiDay.format(new Date(session.date + 'T12:00:00+07:00'));
   const heading =
     (session.special
-      ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ Sena') + ' · '
+      ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ') + ' · '
       : '🏸 คู่ตี Sena · ') +
     date +
     ` · ${session.start}–${session.end} น.` +
@@ -394,7 +394,7 @@ async function boardMessage(action, env, urls) {
       club: 'sena',
       title:
         (session.special
-          ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ Sena') + ' · '
+          ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ') + ' · '
           : '🆚 คู่ตี Sena · ') + day,
       subtitle:
         `${session.start}–${session.end} น.` +
@@ -683,7 +683,7 @@ function roundChangeMessages(env, group, club, kind, p, now) {
       club,
       p,
       '⏰ ',
-      `${p.title || 'วันตีพิเศษ'} ${tag} ${noticeDay(p.date)} เปลี่ยนเป็น ${p.start}–${p.end} น.` +
+      `${p.title || 'วันตีพิเศษ'} ${noticeDay(p.date)} เปลี่ยนเป็น ${p.start}–${p.end} น.` +
         (p.venue ? ' · ' + p.venue : '') +
         ' แล้วนะ',
       now,
@@ -715,8 +715,6 @@ async function specialCancelMessages(env, group, club, payload) {
   const { date, title } = payload;
   const suffix =
     'วันตีพิเศษ ' +
-    noticeClub(club) +
-    ' ' +
     noticeDay(date) +
     (title ? ' (' + title + ')' : '') +
     ' ถูกยกเลิกแล้ว ไม่ต้องไปนะ 🙏';
@@ -728,8 +726,6 @@ async function specialMoveMessages(env, group, club, payload, now) {
   const { from, to, title } = payload;
   const suffix =
     (title || 'วันตีพิเศษ') +
-    ' ' +
-    noticeClub(club) +
     ' ย้ายจาก ' +
     noticeDay(from) +
     ' เป็น ' +

@@ -1359,7 +1359,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261121-round1/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-round1/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-round2/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1458,7 +1458,7 @@ test('special day: only organizers create it; never on a weekly day or a day tha
   assert.equal((await f.call(f.special, { cookie: f.cookie })).status, 409);
   // The group gets a notice whose code makes Badbot post the new day's card.
   const m =
-    /^⭐ เปิดตีพิเศษ SENA (.+) · 13:00–16:00 น\. · Smash Arena · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(
+    /^⭐ เปิดตีพิเศษ (.+) · 13:00–16:00 น\. · Smash Arena · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(
       data.notice.text,
     );
   assert.ok(m, data.notice.text);
@@ -1543,7 +1543,7 @@ test('special day: edit needs the current version; cancel removes it and tags ev
   const body = await r.json();
   assert.ok(!body.sessions.some(s => s.id === f.free));
   assert.equal(body.result.cancelled, undefined);
-  const m = /^❌ ยกเลิกตีพิเศษ SENA (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(body.notice.text);
+  const m = /^❌ ยกเลิกตีพิเศษ (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(body.notice.text);
   assert.ok(m, body.notice.text);
   assert.equal(m[1], noticeDay(f.free));
   const notice = await claimNotice(f.env.DB, m[2]);
@@ -1579,9 +1579,7 @@ test('special day: moving the date keeps the list in order and tags everyone on 
   );
   const dates = body.sessions.map(s => s.date);
   assert.deepEqual(dates, [...dates].sort());
-  const m = /^📅 ย้ายตีพิเศษ SENA (.+) → (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(
-    body.notice.text,
-  );
+  const m = /^📅 ย้ายตีพิเศษ (.+) → (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(body.notice.text);
   assert.ok(m, body.notice.text);
   assert.deepEqual([m[1], m[2]], [noticeDay(f.free), noticeDay(to)]);
   const notice = await claimNotice(f.env.DB, m[3]);
@@ -1651,7 +1649,7 @@ test('special day: changing its time or venue tags the list; other edits post no
     await f.call({ ...edit, specialVersion: 2, start: '14:00', end: '17:00' }, { cookie: f.cookie })
   ).json();
   const m =
-    /^⏰ แก้ตีพิเศษ SENA .+ · ตีพิเศษวันเสาร์ → 14:00–17:00 น\. · Smash Arena #([a-z0-9]{5})$/.exec(
+    /^⏰ แก้ตีพิเศษ .+ · ตีพิเศษวันเสาร์ → 14:00–17:00 น\. · Smash Arena #([a-z0-9]{5})$/.exec(
       body.notice.text,
     );
   assert.ok(m, body.notice.text);

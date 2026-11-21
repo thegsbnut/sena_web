@@ -776,7 +776,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                       groupNotice: {
                         kind: 'specialChange',
                         text:
-                          `⏰ แก้ตีพิเศษ ${noticeClub(club)} ${noticeDay(s.date)} · ${s.special.title} → ${s.start}–${s.end} น.` +
+                          `⏰ แก้ตีพิเศษ ${noticeDay(s.date)} · ${s.special.title} → ${s.start}–${s.end} น.` +
                           (s.special.venue ? ' · ' + s.special.venue : ''),
                         payload: {
                           sessionId: s.id,
@@ -1329,19 +1329,19 @@ async function bookingNotice(
     const s = doc.sessions.find(s => s.id === created);
     if (!s) return;
     text =
-      `⭐ เปิดตีพิเศษ ${tag} ${noticeDay(s.date)} · ${s.start}–${s.end} น.` +
+      `⭐ เปิดตีพิเศษ ${noticeDay(s.date)} · ${s.start}–${s.end} น.` +
       (s.special.venue ? ' · ' + s.special.venue : '') +
       (s.special.title ? ' · ' + s.special.title : '') +
       (await codeSuffix(env, club, 'specialNew', { sessionId: s.id }));
   } else if (input?.action === 'specialSave' && moved?.playerIds.length) {
     // Badbot tags everyone on the list and shows the day's card at its new date.
     text =
-      `📅 ย้ายตีพิเศษ ${tag} ${noticeDay(moved.from)} → ${noticeDay(moved.to)} · ${moved.title}` +
+      `📅 ย้ายตีพิเศษ ${noticeDay(moved.from)} → ${noticeDay(moved.to)} · ${moved.title}` +
       (await codeSuffix(env, club, 'specialMove', moved));
   } else if (input?.action === 'specialDelete' && cancelled?.playerIds.length) {
     // Badbot answers the code by tagging everyone who was on the list.
     text =
-      `❌ ยกเลิกตีพิเศษ ${tag} ${noticeDay(cancelled.date)}` +
+      `❌ ยกเลิกตีพิเศษ ${noticeDay(cancelled.date)}` +
       (cancelled.title ? ' · ' + cancelled.title : '') +
       (await codeSuffix(env, club, 'specialCancel', {
         date: cancelled.date,
