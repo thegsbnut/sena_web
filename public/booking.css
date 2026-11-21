@@ -1816,3 +1816,31 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   color: #a3341a;
   border-color: #e0b4a6;
 }
+
+/* "มาจาก LINE" bar: shown when a LINE card button opened one round. */
+.booking-from-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 10px;
+  background: var(--green, #092e24);
+  color: var(--lime, #dbfa30);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.booking-from-line span {
+  flex: 1;
+  min-width: 0;
+}
+.booking-from-line button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 4px 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
