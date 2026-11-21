@@ -273,15 +273,8 @@
       }
       // A new day: its card goes to the group by itself in the LINE app (request() sends it).
       // A moved day with people on it: say who gets tagged, like a cancel.
-      if (body.action === 'specialSave') {
-        if (body.sessionId && data.notice)
-          specialDone(
-            data.notice,
-            data.result?.message,
-            data.notice.text.startsWith('📅') ? 'ย้ายวันตีพิเศษแล้ว' : 'แก้วันตีพิเศษแล้ว',
-          );
-        else q('#bookingSpecialDialog').close();
-      }
+      // Saved (new, moved or changed): in the LINE app the group message posts by itself.
+      if (body.action === 'specialSave') q('#bookingSpecialDialog').close();
       if (body.action === 'specialDelete') specialDone(data.notice, data.result?.message);
       // Weekly round cancelled / reopened: tell who gets tagged.
       if (body.action === 'roundCancel' && data.notice)
