@@ -1116,6 +1116,70 @@ test('a special-day move code tags the list and shows the card at the new date',
   assert.match(flexText(card.contents), /⭐ ตีวันเสาร์/);
 });
 
+test('round change codes tag the list: special time change and reopen add the card, cancel does not', async t => {
+  const f = fixture(t),
+    userId = 'U' + 'e'.repeat(32),
+    special = future(2),
+    weekly = future(3);
+  await prepareMembers(f.env.DB);
+  f.db
+    .prepare("INSERT INTO member_links VALUES(?,?,?,?,?,'approved',?)")
+    .run(userId, 'sena', 'p0', 'Nut', 'existing', new Date().toISOString());
+  f.seed('sena', [
+    {
+      ...session(special, { names: 1 }),
+      start: '14:00',
+      end: '17:00',
+      special: { title: 'ตีวันเสาร์', venue: 'Smash Arena', mapUrl: '' },
+      specialVersion: 2,
+    },
+    session(weekly, { names: 1 }),
+  ]);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://api.line.me/v2/bot/group/' + group + '/member/' + userId)
+      return Response.json({ userId, displayName: 'Nut' });
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const people = { playerIds: ['p0'], names: ['Nut'] };
+  const send = async (kind, payload) => {
+    const code = await createNotice(f.env.DB, { club: 'sena', kind, payload });
+    await f.hook([f.event('แจ้ง #' + code)]);
+    return f.calls.at(-1).messages;
+  };
+  let [tag, card] = await send('specialChange', {
+    ...people,
+    sessionId: special,
+    date: special,
+    title: 'ตีวันเสาร์',
+    start: '14:00',
+    end: '17:00',
+    venue: 'Smash Arena',
+  });
+  assert.equal(tag.type, 'textV2');
+  assert.match(tag.text, /ตีวันเสาร์ SENA .+ เปลี่ยนเป็น 14:00–17:00 น\. · Smash Arena แล้วนะ/);
+  assert.equal(card.type, 'flex');
+  const cancelled = await send('roundCancel', {
+    ...people,
+    sessionId: weekly,
+    date: weekly,
+    start: '19:00',
+    end: '21:00',
+  });
+  assert.equal(cancelled.length, 1);
+  assert.match(cancelled[0].text, /^❌ \{m0\}.*รอบ SENA .+ 19:00–21:00 น\. ถูกยกเลิกแล้ว/s);
+  [tag, card] = await send('roundReopen', {
+    ...people,
+    sessionId: weekly,
+    date: weekly,
+    start: '19:00',
+    end: '21:00',
+  });
+  assert.match(tag.text, /กลับมาตีตามเดิมแล้ว/);
+  assert.equal(card.type, 'flex');
+});
+
 test('a paid-in-full code replies with the bill summary and who paid cash', async t => {
   const f = fixture(t);
   f.db.exec(

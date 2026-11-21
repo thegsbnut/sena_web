@@ -661,6 +661,55 @@ async function tagSpecialPlayers(env, group, club, { playerIds, names }, prefix,
   return messages.length ? messages : [{ type: 'text', text: prefix + suffix }];
 }
 
+// Tags, then the round's card when it is still on the list (a changed or reopened round).
+async function tagsWithCard(env, group, club, payload, prefix, suffix, now) {
+  const messages = await tagSpecialPlayers(env, group, club, payload, prefix, suffix);
+  const data = await bookingData(env, club);
+  if (payload.sessionId && data?.sessions.some(s => s.id === payload.sessionId && !s.skipped)) {
+    const card = await rosterCard(env, club, now, { data, sessionId: payload.sessionId });
+    messages.splice(4);
+    messages.push(flexMessage([card.bubble], card.alt));
+  }
+  return messages;
+}
+// Organizer changes to a round: who is told what (special day time/venue, weekly round
+// cancelled or reopened).
+function roundChangeMessages(env, group, club, kind, p, now) {
+  const tag = noticeClub(club);
+  if (kind === 'specialChange')
+    return tagsWithCard(
+      env,
+      group,
+      club,
+      p,
+      '⏰ ',
+      `${p.title || 'วันตีพิเศษ'} ${tag} ${noticeDay(p.date)} เปลี่ยนเป็น ${p.start}–${p.end} น.` +
+        (p.venue ? ' · ' + p.venue : '') +
+        ' แล้วนะ',
+      now,
+    );
+  if (kind === 'roundCancel')
+    return tagSpecialPlayers(
+      env,
+      group,
+      club,
+      p,
+      '❌ ',
+      `รอบ ${tag} ${noticeDay(p.date)} ${p.start}–${p.end} น. ถูกยกเลิกแล้ว ไม่ต้องไปนะ 🙏`,
+    );
+  if (kind === 'roundReopen')
+    return tagsWithCard(
+      env,
+      group,
+      club,
+      p,
+      '✅ ',
+      `รอบ ${tag} ${noticeDay(p.date)} ${p.start}–${p.end} น. กลับมาตีตามเดิมแล้ว`,
+      now,
+    );
+  return Promise.resolve([]);
+}
+
 // Reply to "❌ ยกเลิกตีพิเศษ … #code": tag everyone who was on the cancelled special day.
 async function specialCancelMessages(env, group, club, payload) {
   const { date, title } = payload;
@@ -990,7 +1039,11 @@ export async function replyToGroupCommand(event, env) {
           sessionId: notice.payload.sessionId,
         });
         messages.push(flexMessage([card.bubble], card.alt));
-      } else if (notice.kind === 'specialMove')
+      } else if (['specialChange', 'roundCancel', 'roundReopen'].includes(notice.kind))
+        messages.push(
+          ...(await roundChangeMessages(env, group, notice.club, notice.kind, notice.payload, now)),
+        );
+      else if (notice.kind === 'specialMove')
         messages.push(...(await specialMoveMessages(env, group, notice.club, notice.payload, now)));
       else if (notice.kind === 'specialCancel')
         messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));

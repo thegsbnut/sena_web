@@ -183,7 +183,7 @@
   }
   async function request(body) {
     const notify =
-      ['book', 'cancel', 'specialDelete'].includes(body?.action) ||
+      ['book', 'cancel', 'specialDelete', 'roundCancel'].includes(body?.action) ||
       body?.action === 'specialSave' ||
       (body?.action === 'sponsorSave' && body.notify === true);
     if (notify) window.SenaLineNotice?.preload();
@@ -275,10 +275,22 @@
       // A moved day with people on it: say who gets tagged, like a cancel.
       if (body.action === 'specialSave') {
         if (body.sessionId && data.notice)
-          specialDone(data.notice, data.result?.message, 'ย้ายวันตีพิเศษแล้ว');
+          specialDone(
+            data.notice,
+            data.result?.message,
+            data.notice.text.startsWith('📅') ? 'ย้ายวันตีพิเศษแล้ว' : 'แก้วันตีพิเศษแล้ว',
+          );
         else q('#bookingSpecialDialog').close();
       }
       if (body.action === 'specialDelete') specialDone(data.notice, data.result?.message);
+      // Weekly round cancelled / reopened: tell who gets tagged.
+      if (body.action === 'roundCancel' && data.notice)
+        specialDone(
+          data.notice,
+          data.result?.message,
+          body.cancelled ? 'ยกเลิกรอบนี้แล้ว' : 'เปิดรอบนี้อีกครั้งแล้ว',
+        );
+
       publishJobs();
       publishNextCup();
       if (isMap && mapInput.value.trim() === body.url) mapInput.value = mapInput.defaultValue;
@@ -822,9 +834,11 @@
             const availability = closed
               ? s.started
                 ? 'รอบที่ผ่านมา'
-                : s.skipped
-                  ? 'งดจองวันหยุด'
-                  : 'ปิดรับจอง'
+                : s.cancelled
+                  ? 'ยกเลิกแล้ว'
+                  : s.skipped
+                    ? 'งดจองวันหยุด'
+                    : 'ปิดรับจอง'
               : available
                 ? `เหลือ ${available} ที่ · ${s.confirmedCount}/${s.capacity} คน`
                 : `ตัวจริงเต็ม · ${s.confirmedCount}/${s.capacity} คน`;
@@ -939,7 +953,7 @@
   function renderDetail() {
     const s = data.sessions.find(s => s.id === focusId);
     const sessionTime = s
-      ? `${s.start}–${s.end} น.${courtSuffix(s)}${s.skipped ? ' • งดรับจองวันหยุด' : s.closed ? ' • ปิดรับจอง' : ''}`
+      ? `${s.start}–${s.end} น.${courtSuffix(s)}${s.cancelled ? ' • ยกเลิกแล้ว' : s.skipped ? ' • งดรับจองวันหยุด' : s.closed ? ' • ปิดรับจอง' : ''}`
       : '';
     q('#bookingDetailsMeta').textContent = s
       ? `${s.special ? '⭐ ตีพิเศษ · ' : ''}${displayDate(s.date)} · ${sessionTime}${s.special?.venue ? ' · ' + s.special.venue : ''}`
@@ -967,7 +981,7 @@
           .filter(r => r.status === 'waitlist')
           .map(row)
           .join('') || '<p class="hint">ยังไม่มีคิวสำรอง</p>'
-      }<p class="hint">เมื่อมีคนถอน ตัวสำรองอันดับแรกจะขึ้นแทนทันที</p></div>${withdrawalSection(s)}${data.canEdit ? `<a class="booking-bill-action" href="${html(venueUrl('/billing.html?manage=1&date=' + encodeURIComponent(s.date)))}">จบและคิดเงิน ↗</a>${s.started ? '' : ` <button type="button" class="secondary" id="bookingEditCourts">แก้เลขคอร์ต</button> <button type="button" class="secondary" id="bookingClose">${s.closed ? 'เปิดรับจองรอบนี้' : 'ปิดรับจองรอบนี้'}</button>`}` : ''}`;
+      }<p class="hint">เมื่อมีคนถอน ตัวสำรองอันดับแรกจะขึ้นแทนทันที</p></div>${withdrawalSection(s)}${data.canEdit ? `<a class="booking-bill-action" href="${html(venueUrl('/billing.html?manage=1&date=' + encodeURIComponent(s.date)))}">จบและคิดเงิน ↗</a>${s.started ? '' : ` <button type="button" class="secondary" id="bookingEditCourts">แก้เลขคอร์ต</button> <button type="button" class="secondary" id="bookingClose">${s.closed ? 'เปิดรับจองรอบนี้' : 'ปิดรับจองรอบนี้'}</button>${s.special ? '' : ` <button type="button" class="secondary booking-round-cancel" id="bookingRoundCancel">${s.cancelled ? 'เปิดรอบนี้อีกครั้ง' : 'ยกเลิกรอบนี้'}</button>`}`}` : ''}`;
     const messages = {
       waiting: `รออีก ${Math.max(0, s.capacity - s.confirmedCount)} คนให้ครบก๊วน แล้วจัดคู่ทันที`,
       insufficient: 'เหลือน้อยกว่า 8 คน จึงพักตารางไว้ก่อน เพื่อให้ทุกคนได้พักอย่างน้อย 1 เกม',
@@ -1487,6 +1501,20 @@
           courtNumbers,
           previousCourtNumbers: s.courtNumbersOverride,
         });
+    }
+    if (button.id === 'bookingRoundCancel') {
+      const s = data.sessions.find(s => s.id === focusId);
+      if (!s) return;
+      const people = s.registrations.length;
+      const ask = s.cancelled
+        ? `เปิดรอบ ${displayDate(s.date)} อีกครั้ง?` +
+          (people ? `\nคนที่ลงชื่อไว้ ${people} คน จะถูกแท็กแจ้งในกลุ่ม LINE` : '')
+        : `ยกเลิกรอบ ${displayDate(s.date)}?` +
+          (people
+            ? `\nมีคนลงชื่อ ${people} คน ระบบจะแท็กแจ้งในกลุ่ม LINE (รายชื่อเก็บไว้ เผื่อเปิดรอบอีกครั้ง)`
+            : '');
+      if (confirm(ask)) mutate({ action: 'roundCancel', sessionId: s.id, cancelled: !s.cancelled });
+      return;
     }
     if (button.id === 'bookingClose') {
       const s = data.sessions.find(s => s.id === focusId);

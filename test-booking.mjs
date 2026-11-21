@@ -1358,8 +1358,8 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-date-bottom \.booking-withdraw-action\s*\{/);
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
-  assert.match(courtHtml, /\/booking\.css\?v=20261121-special5/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-special7/);
+  assert.match(courtHtml, /\/booking\.css\?v=20261121-round1/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-round1/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1515,7 +1515,7 @@ test('special day: edit needs the current version; cancel removes it and tags ev
   assert.equal(r.status, 200);
   const edited = await r.json();
   let s = edited.sessions.find(s => s.id === f.free);
-  assert.equal(edited.notice, undefined); // an edit posts nothing
+  assert.match(edited.notice.text, /^⏰ แก้ตีพิเศษ .* · Court X #/); // venue change tags the list
   assert.equal(s.special.venue, 'Court X');
   assert.equal(s.special.version, 2);
   assert.equal(s.registrations.length, 3);
@@ -1592,4 +1592,71 @@ test('special day: moving the date keeps the list in order and tags everyone on 
     await f.call({ ...edit, date: to, sessionId: to, specialVersion: 2 }, { cookie: f.cookie })
   ).json();
   assert.equal(again.notice, undefined);
+});
+
+test('weekly round: organizer cancels and reopens it, and everyone on the list is tagged', async t => {
+  const f = await specialFixture(t);
+  await f.call({ action: 'book', playerId: 'p3', sessionIds: [f.tuesday], acceptHoliday: true });
+  const cancel = { action: 'roundCancel', sessionId: f.tuesday, cancelled: true };
+  assert.equal((await f.call(cancel)).status, 401);
+  let r = await f.call(cancel, { cookie: f.cookie });
+  assert.equal(r.status, 200);
+  let body = await r.json();
+  let s = body.sessions.find(s => s.id === f.tuesday);
+  assert.equal(s.cancelled, true);
+  assert.equal(s.skipped, true);
+  assert.equal(body.result.message, 'ยกเลิกรอบนี้แล้ว · แจ้งคนที่ลงชื่อ 1 คน');
+  let m = /^❌ ยกเลิกรอบ SENA (.+) 18:00–21:00 น\. #([a-z0-9]{5})$/.exec(body.notice.text);
+  assert.ok(m, body.notice.text);
+  let notice = await claimNotice(f.env.DB, m[2]);
+  assert.equal(notice.kind, 'roundCancel');
+  assert.deepEqual(notice.payload.playerIds, ['p3']);
+  // Nobody can book a cancelled round; it stays cancelled after a reload.
+  assert.equal(
+    (await f.call({ action: 'book', playerId: 'p4', sessionIds: [f.tuesday], acceptHoliday: true }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await (await f.call()).json()).sessions.find(s => s.id === f.tuesday).cancelled,
+    true,
+  );
+  // Same request twice (another device) is refused.
+  assert.equal((await f.call(cancel, { cookie: f.cookie })).status, 409);
+  r = await f.call({ ...cancel, cancelled: false }, { cookie: f.cookie });
+  body = await r.json();
+  s = body.sessions.find(s => s.id === f.tuesday);
+  assert.equal(s.cancelled, false);
+  assert.equal(s.skipped, false);
+  assert.deepEqual(
+    s.registrations.map(r => r.playerId),
+    ['p3'],
+  );
+  m = /^✅ เปิดรอบ SENA .+ อีกครั้ง #([a-z0-9]{5})$/.exec(body.notice.text);
+  assert.ok(m, body.notice.text);
+  assert.equal((await claimNotice(f.env.DB, m[1])).kind, 'roundReopen');
+  // A special day is cancelled from its own form, not this button.
+  await f.call(f.special, { cookie: f.cookie });
+  assert.equal((await f.call({ ...cancel, sessionId: f.free }, { cookie: f.cookie })).status, 409);
+});
+
+test('special day: changing its time or venue tags the list; other edits post nothing', async t => {
+  const f = await specialFixture(t);
+  await f.call(f.special, { cookie: f.cookie });
+  await f.call({ action: 'book', playerId: 'p3', sessionIds: [f.free], acceptHoliday: true });
+  const edit = { ...f.special, sessionId: f.free, date: f.free, specialVersion: 1 };
+  let body = await (await f.call({ ...edit, rounds: 9 }, { cookie: f.cookie })).json();
+  assert.equal(body.notice, undefined);
+  body = await (
+    await f.call({ ...edit, specialVersion: 2, start: '14:00', end: '17:00' }, { cookie: f.cookie })
+  ).json();
+  const m =
+    /^⏰ แก้ตีพิเศษ SENA .+ · ตีพิเศษวันเสาร์ → 14:00–17:00 น\. · Smash Arena #([a-z0-9]{5})$/.exec(
+      body.notice.text,
+    );
+  assert.ok(m, body.notice.text);
+  const notice = await claimNotice(f.env.DB, m[1]);
+  assert.equal(notice.kind, 'specialChange');
+  assert.equal(notice.payload.sessionId, f.free);
+  assert.deepEqual(notice.payload.playerIds, ['p3']);
 });

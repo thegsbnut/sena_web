@@ -233,6 +233,7 @@ export function materialize(doc, players, now = new Date()) {
         s.withdrawals?.length ||
         s.cupOverride != null ||
         s.closed ||
+        s.cancelled ||
         s.courtNumbers),
   );
   if (cfg.enabled) {
@@ -262,7 +263,7 @@ export function materialize(doc, players, now = new Date()) {
         };
         doc.sessions.push(s);
       }
-      if (s.special || startsAt(s) <= +now) continue;
+      if (s.special || s.cancelled || startsAt(s) <= +now) continue;
       // An explicit settings save updates the future slots; regular decisions are
       // remembered so a canceled regular is never silently re-added on the next GET.
       for (const id of cfg.regularIds) {
@@ -283,7 +284,8 @@ export function materialize(doc, players, now = new Date()) {
   for (const s of doc.sessions) {
     s.holiday = holidayOn(s.date, cfg.holidays);
     // The organizer picked a special day on purpose: a holiday only warns, never skips it.
-    s.skipped = !s.special && !!s.holiday && cfg.holidayPolicy === 'skip';
+    // An organizer-cancelled round is skipped too (no booking, no Cup, not on the cards).
+    s.skipped = !!s.cancelled || (!s.special && !!s.holiday && cfg.holidayPolicy === 'skip');
     const hosts = new Set(
       s.registrations.filter(r => !r.guest && rosterIds.has(r.playerId)).map(r => r.playerId),
     );
@@ -477,6 +479,7 @@ export function publicBooking(
       rounds: s.rounds,
       holiday: s.holiday,
       skipped: s.skipped,
+      cancelled: Boolean(s.cancelled),
       closed: s.closed || (startsAt(s) > +now && unscheduledEmpty(s, cfg)),
       confirmedCount: Math.min(s.registrations.length, s.capacity),
       waitlistCount: Math.max(0, s.registrations.length - s.capacity),
@@ -591,6 +594,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'courtNumbers',
           'specialSave',
           'specialDelete',
+          'roundCancel',
         ].includes(input.action) &&
         !admin
       )
@@ -610,6 +614,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'sponsorDelete',
           'specialSave',
           'specialDelete',
+          'roundCancel',
         ].includes(input.action)
       )
         fail('ไม่พบคำสั่ง');
@@ -751,6 +756,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                     fail('วันตีพิเศษถูกแก้จากอีกเครื่อง กรุณาโหลดใหม่', 409);
                   // Moving the day: everyone on the list moves with it, in the same order.
                   const from = s.date;
+                  const before = { start: s.start, end: s.end, venue: s.special.venue };
                   const moving = input.date != null && input.date !== from;
                   if (moving) {
                     freeDay(input.date);
@@ -758,7 +764,33 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                   }
                   write(s);
                   if (startsAt(s) <= +now) fail('เวลาเริ่มต้องอยู่หลังเวลาปัจจุบัน');
-                  if (!moving) return { message: 'บันทึกวันตีพิเศษแล้ว' };
+                  if (!moving) {
+                    const ids = listedPlayers(s, players);
+                    const changed =
+                      before.start !== s.start ||
+                      before.end !== s.end ||
+                      before.venue !== s.special.venue;
+                    if (!changed || !ids.length) return { message: 'บันทึกวันตีพิเศษแล้ว' };
+                    return {
+                      message: `บันทึกวันตีพิเศษแล้ว · แจ้งคนที่ลงชื่อ ${ids.length} คน`,
+                      groupNotice: {
+                        kind: 'specialChange',
+                        text:
+                          `⏰ แก้ตีพิเศษ ${noticeClub(club)} ${noticeDay(s.date)} · ${s.special.title} → ${s.start}–${s.end} น.` +
+                          (s.special.venue ? ' · ' + s.special.venue : ''),
+                        payload: {
+                          sessionId: s.id,
+                          date: s.date,
+                          title: s.special.title,
+                          start: s.start,
+                          end: s.end,
+                          venue: s.special.venue,
+                          playerIds: ids,
+                          names: ids.map(id => players.find(p => p.id === id).name),
+                        },
+                      },
+                    };
+                  }
                   doc.sessions.sort((a, b) => a.date.localeCompare(b.date));
                   const ids = listedPlayers(s, players);
                   return {
@@ -824,6 +856,42 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                     (creator ? ' · ลงชื่อคุณเป็นคนแรก' : '') +
                     (ids.length > (creator ? 1 : 0) ? ` · ลงชื่อแล้ว ${ids.length} คน` : ''),
                   created: s.id,
+                };
+              }
+              if (input.action === 'roundCancel') {
+                const s = session(input.sessionId);
+                if (s.special) fail('วันตีพิเศษ ยกเลิกได้ในหน้าแก้ไขวันตีพิเศษ', 409);
+                if (typeof input.cancelled !== 'boolean') fail('ข้อมูลไม่ถูกต้อง');
+                if (Boolean(s.cancelled) === input.cancelled)
+                  fail('รอบนี้ถูกเปลี่ยนจากอีกเครื่องแล้ว กรุณาโหลดใหม่', 409);
+                if (input.cancelled) s.cancelled = true;
+                else delete s.cancelled;
+                s.skipped = !!s.cancelled || (!!s.holiday && doc.settings.holidayPolicy === 'skip');
+                const ids = listedPlayers(s, players);
+                const tag = noticeClub(club),
+                  day = noticeDay(s.date);
+                return {
+                  message:
+                    (input.cancelled ? 'ยกเลิกรอบนี้แล้ว' : 'เปิดรอบนี้อีกครั้งแล้ว') +
+                    (ids.length ? ` · แจ้งคนที่ลงชื่อ ${ids.length} คน` : ''),
+                  ...(ids.length
+                    ? {
+                        groupNotice: {
+                          kind: input.cancelled ? 'roundCancel' : 'roundReopen',
+                          text: input.cancelled
+                            ? `❌ ยกเลิกรอบ ${tag} ${day} ${s.start}–${s.end} น.`
+                            : `✅ เปิดรอบ ${tag} ${day} ${s.start}–${s.end} น. อีกครั้ง`,
+                          payload: {
+                            sessionId: s.id,
+                            date: s.date,
+                            start: s.start,
+                            end: s.end,
+                            playerIds: ids,
+                            names: ids.map(id => players.find(p => p.id === id).name),
+                          },
+                        },
+                      }
+                    : {}),
                 };
               }
               if (input.action === 'specialDelete') {
@@ -1182,7 +1250,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 ((r.guest?.hostId || r.invitedBy || r.playerId) === member.link.player_id ||
                   r.playerId === member.link.player_id)));
     }
-    const { withdrawn, cancelled, created, moved, ...result } = outcome.result ?? {};
+    const { withdrawn, cancelled, created, moved, groupNotice, ...result } = outcome.result ?? {};
     let notice = sponsorNotice;
     try {
       notice ??= await bookingNotice(env, club, input, outcome, {
@@ -1190,6 +1258,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
         cancelled,
         created,
         moved,
+        groupNotice,
       });
     } catch (error) {
       logError('booking:notice', error);
@@ -1206,11 +1275,23 @@ export async function bookingRoute(req, env, admin, club, member = null) {
   }
 }
 // Text the LIFF page posts into the LINE group after a booking or withdrawal.
-async function bookingNotice(env, club, input, outcome, { withdrawn, cancelled, created, moved }) {
+async function bookingNotice(
+  env,
+  club,
+  input,
+  outcome,
+  { withdrawn, cancelled, created, moved, groupNotice },
+) {
   const tag = noticeClub(club),
     { doc, players } = outcome,
     nameOf = id => players.find(p => p.id === id)?.name || 'ผู้เล่น';
   let text;
+  // Organizer changes that people on the list must know: Badbot tags them for the code.
+  if (groupNotice)
+    return {
+      text: groupNotice.text + (await codeSuffix(env, club, groupNotice.kind, groupNotice.payload)),
+      liffId: env.LINE_LIFF_ID || '',
+    };
   if (input?.action === 'book' && outcome.result?.added > 0) {
     const skipped = new Set(outcome.result.duplicateIds),
       lines = [],

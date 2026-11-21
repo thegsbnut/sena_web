@@ -1818,3 +1818,7 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   outline: 2px solid #42632e;
   outline-offset: 1px;
 }
+.booking-round-cancel {
+  color: #a3341a;
+  border-color: #e0b4a6;
+}
