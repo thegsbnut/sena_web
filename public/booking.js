@@ -183,7 +183,7 @@
   }
   async function request(body) {
     const notify =
-      ['book', 'cancel'].includes(body?.action) ||
+      ['book', 'cancel', 'specialDelete'].includes(body?.action) ||
       (body?.action === 'sponsorSave' && body.notify === true);
     if (notify) window.SenaLineNotice?.preload();
     const response = await venueFetch('/api/booking', {
@@ -228,12 +228,14 @@
       isCup = body.action === 'cupCalendar',
       isJob = body.action === 'job',
       isSponsor = ['sponsorSave', 'sponsorDelete'].includes(body.action),
+      isSpecial = ['specialSave', 'specialDelete'].includes(body.action),
       mapInput = q('#bookingMapUrl');
     const detailDialog = q('#bookingDetailsDialog');
     const inDetails = detailDialog.open,
       isReroll = body.action === 'reroll';
     const report = (message, error = false) => {
-      if (!isMap && !isCup && !(isSponsor && error)) status(message, error);
+      if (!isMap && !isCup && !(isSponsor && error) && !(isSpecial && error))
+        status(message, error);
       const output = isMap
         ? q('#bookingMapStatus')
         : isCup
@@ -242,11 +244,13 @@
             ? jobPicker.querySelector('#jobPickerStatus')
             : isSponsor && error
               ? q('#bookingSponsorStatus')
-              : inDetails && detailDialog.open
-                ? q('#bookingDetailsStatus')
-                : isReroll
-                  ? q('#bookingRerollStatus')
-                  : null;
+              : isSpecial && error
+                ? q('#bookingSpecialStatus')
+                : inDetails && detailDialog.open
+                  ? q('#bookingDetailsStatus')
+                  : isReroll
+                    ? q('#bookingRerollStatus')
+                    : null;
       if (output) {
         output.textContent = message;
         output.classList.toggle('is-error', error);
@@ -266,6 +270,8 @@
         q('#bookingSponsorDialog').close();
         sponsorEditing = null;
       }
+      if (body.action === 'specialSave') q('#bookingSpecialDialog').close();
+      if (body.action === 'specialDelete') specialDone(data.notice, data.result?.message);
       publishJobs();
       publishNextCup();
       if (isMap && mapInput.value.trim() === body.url) mapInput.value = mapInput.defaultValue;
@@ -396,7 +402,8 @@
     }<p class="hint">เวลาไทย · ประวัติเริ่มเก็บหลังเปิดใช้ระบบนี้</p></section>`;
   }
   root.innerHTML = `<div id="bookingLogin" class="booking-login" hidden><div><b id="bookingLoginTitle"></b><small id="bookingLoginText"></small></div><a id="bookingMemberLogin" class="booking-login-cta" href="${html(venueUrl('/liff.html'))}"></a></div>
- <div class="booking-layout"><div><section class="panel booking-dates"><div class="sectionhead"><h2>เลือกวันตีแบด</h2><p id="bookingStatus" class="booking-status" role="status" aria-live="polite"></p><button type="button" class="booking-refresh" id="bookingRefresh" aria-label="อัปเดตคิว" title="อัปเดตคิว">↻</button></div><div class="booking-meta"><p class="hint" id="bookingPattern"></p><a id="bookingVenueMap" class="booking-map-link" target="_blank" rel="noopener noreferrer" hidden>📍 แผนที่สนาม ↗</a></div><div id="bookingDates"></div><button type="button" class="secondary booking-more" id="bookingMore" aria-controls="bookingDates" aria-expanded="false" hidden>ดูวันเพิ่มเติม</button></section>
+ <div class="booking-layout"><div><section class="panel booking-dates"><div class="sectionhead"><h2>เลือกวันตีแบด</h2><p id="bookingStatus" class="booking-status" role="status" aria-live="polite"></p><button type="button" class="booking-refresh" id="bookingRefresh" aria-label="อัปเดตคิว" title="อัปเดตคิว">↻</button></div><div class="booking-meta"><p class="hint" id="bookingPattern"></p><a id="bookingVenueMap" class="booking-map-link" target="_blank" rel="noopener noreferrer" hidden>📍 แผนที่สนาม ↗</a></div><div id="bookingDates"></div><button type="button" class="secondary booking-more" id="bookingMore" aria-controls="bookingDates" aria-expanded="false" hidden>ดูวันเพิ่มเติม</button><button type="button" class="booking-special-add" id="bookingSpecialAdd" aria-haspopup="dialog" hidden><b aria-hidden="true">+</b>เพิ่มวันตีพิเศษ</button></section>
+ <dialog id="bookingSpecialDialog" class="booking-feedback booking-submit booking-special-dialog" aria-labelledby="bookingSpecialTitle"><form id="bookingSpecialForm"><h2 id="bookingSpecialTitle">⭐ เพิ่มวันตีพิเศษ</h2><p class="hint">ก๊วน ${html(venueLabel)} · ขาประจำไม่ถูกลงชื่อให้อัตโนมัติ · ไม่นับเป็นวันแข่ง Cup · 1 วัน = 1 รอบ</p><div class="booking-special-grid"><label>วันที่<input id="specialDate" type="date" required></label><label>ชื่อรายการ<input id="specialTitle" type="text" maxlength="40" placeholder="ไม่บังคับ"></label><label>เริ่ม<input id="specialStart" type="time" required></label><label>สิ้นสุด<input id="specialEnd" type="time" required></label><label class="wide">ชื่อสนาม<input id="specialVenue" type="text" maxlength="60" placeholder="เช่น Smash Arena"></label><label>เลขคอร์ต<input id="specialCourts" type="text" maxlength="80" placeholder="เช่น 3, 4"></label><label>ตัวจริง (4–24 คน)<input id="specialCapacity" type="number" min="4" max="24" required></label><label>จำนวนเกม (1–30)<input id="specialRounds" type="number" min="1" max="30" required></label><label>ลิงก์แผนที่<input id="specialMap" type="url" inputmode="url" maxlength="2048" placeholder="ไม่บังคับ"></label></div><p id="bookingSpecialStatus" role="status"></p><div class="actions"><button type="submit" class="primary" id="specialSubmit">สร้างวันตีพิเศษ</button><button type="button" class="secondary" id="specialBack">กลับ</button></div><p id="specialDeleteRow" hidden><button type="button" class="textbtn booking-special-delete" id="specialDelete">ยกเลิกวันตีพิเศษนี้</button> <span id="specialDeleteConfirm" hidden><span id="specialDeleteText"></span> <button type="button" class="secondary" id="specialDeleteYes">ยืนยันยกเลิก</button></span></p></form><div id="bookingSpecialDone" hidden><h2>ยกเลิกวันตีพิเศษแล้ว</h2><p id="specialDoneText"></p><textarea id="specialNoticeText" readonly rows="3" aria-label="ข้อความแจ้งกลุ่ม LINE" hidden></textarea><p id="specialCopyStatus" role="status"></p><div class="actions"><button type="button" class="primary" id="specialCopy" hidden>คัดลอกข้อความแจ้งกลุ่ม</button><button type="button" class="secondary" id="specialDoneClose">ตกลง</button></div></div></dialog>
  <dialog id="bookingCancelDialog" class="booking-feedback" aria-labelledby="bookingCancelTitle" aria-describedby="bookingCancelName bookingCancelDeadline bookingCancelWarning"><h2 id="bookingCancelTitle">ยืนยันถอนตัว</h2><p id="bookingCancelName"></p><p id="bookingCancelDeadline" class="hint"></p><p id="bookingCancelWarning" class="booking-cancel-warning" hidden>⚠ เลยเวลาถอนปลอดภัยแล้ว หากผู้เล่นไม่ครบจนไม่สามารถตีได้ อาจมีค่าใช้จ่าย โดยผู้จัดจะพิจารณาอีกครั้ง</p><p id="bookingCancelStatus" role="status"></p><div class="actions"><button type="button" class="primary" id="bookingCancelConfirm">ยืนยันถอนตัว</button><button type="button" class="secondary" id="bookingCancelBack">กลับ</button></div></dialog>
  <dialog id="bookingSponsorDialog" class="booking-feedback booking-submit booking-sponsor-dialog" aria-labelledby="bookingSponsorTitle"><form id="bookingSponsorForm"><h2 id="bookingSponsorTitle">🎁 สปอนเซอร์</h2><label for="sponsorPrize">ของรางวัล</label><input id="sponsorPrize" type="text" maxlength="60" required placeholder="เช่น ลูกแบด 1 หลอด"><fieldset class="booking-sponsor-awards"><legend>มอบให้</legend>${sponsorAwards.map(([value, label]) => `<label><input type="radio" name="sponsorAward" value="${value}"><span>${label}</span></label>`).join('')}</fieldset><input id="sponsorAwardNote" type="text" maxlength="30" placeholder="เช่น คนตบแรงสุด" aria-label="มอบให้ใคร" hidden><label for="sponsorMessage">ข้อความถึงเพื่อนๆ <small>(ไม่ใส่ก็ได้)</small></label><input id="sponsorMessage" type="text" maxlength="60" placeholder="เช่น สู้ๆ นะทุกคน"><div id="sponsorNameField" hidden><label for="sponsorDisplayName">ชื่อผู้สนับสนุน</label><input id="sponsorDisplayName" type="text" maxlength="30"><p class="hint" id="sponsorNameHint"></p></div><label class="booking-check" id="sponsorNotifyRow"><input type="checkbox" id="sponsorNotify" checked> แจ้งเข้ากลุ่ม LINE ของก๊วน</label><p id="bookingSponsorStatus" role="status"></p><div class="actions"><button type="submit" class="primary" id="sponsorSubmit">ยืนยันเป็นสปอนเซอร์</button><button type="button" class="secondary" id="sponsorBack">กลับ</button></div><p id="sponsorDeleteRow" hidden><button type="button" class="textbtn" id="sponsorDelete">ยกเลิกการเป็นสปอนเซอร์</button> <span id="sponsorDeleteConfirm" hidden>แน่ใจไหม? <button type="button" class="secondary" id="sponsorDeleteYes">ยืนยันยกเลิก</button></span></p></form></dialog>
  <dialog id="bookingReview" class="booking-feedback booking-submit" aria-labelledby="bookingReviewTitle"><h2 id="bookingReviewTitle">ยืนยันการจอง</h2><div id="bookingPlayerLocked" class="booking-player-locked" hidden></div><label id="bookingPlayerLabel" for="bookingPlayer">ชื่อสมาชิกผู้จองหลัก</label><select id="bookingPlayer" aria-describedby="bookingPlayerHint"><option value="">เลือกชื่อของคุณ…</option></select><p class="hint" id="bookingPlayerHint" aria-live="polite"></p><div id="bookingFriendOption" hidden><label class="booking-check"><input type="checkbox" id="bookingHasFriend"> จองให้เพื่อนในระบบ 1 คน</label><div id="bookingFriendFields" hidden><label>เลือกเพื่อน<select id="bookingFriend"><option value="">เลือกชื่อเพื่อน…</option></select></label><p class="hint">คนชวนจ่ายแทนเพื่อน รวมในบิลของคนชวน เพื่อนต้องยังไม่มีชื่อในวันที่เลือก</p></div></div><div id="bookingGuestOption" hidden><label class="booking-check"><input type="checkbox" id="bookingHasGuest"> เพิ่มแขก (Guest)</label><div id="bookingGuestFields" class="booking-fields" hidden><label>ชื่อแขก<input id="bookingGuestName" type="text" maxlength="80" placeholder="ชื่อแขก"></label><label>เพศสำหรับจัดคู่<select id="bookingGuestGender"><option value="">เลือกเพศ</option><option value="M">ชาย</option><option value="F">หญิง</option></select></label></div></div><div id="bookingHolidayConfirm" hidden><label class="booking-check"><input id="bookingAcceptHoliday" type="checkbox"> รับทราบว่าวันที่เลือกมีวันหยุด และยังต้องการจอง</label></div><div class="booking-selection"><b>วันที่เลือก</b><ul id="bookingReviewDates"></ul></div><button type="button" class="primary booking-primary" id="bookingConfirm">ยืนยันจองคิว ↗</button><form method="dialog"><button class="secondary booking-back">กลับไปเลือกวัน</button></form></dialog>
@@ -777,6 +784,7 @@
     if (!sessions.some(s => s.id === focusId))
       focusId =
         sessions.find(s => !s.started && !s.skipped && !s.closed)?.id || sessions[0]?.id || '';
+    q('#bookingSpecialAdd').hidden = !data.canEdit || !cfg.enabled;
     const more = q('#bookingMore');
     more.hidden = sessions.length <= 3;
     more.setAttribute('aria-expanded', String(showAllDates));
@@ -820,13 +828,13 @@
                 ? '<span class="booking-me booking-me-in">✓ ลงชื่อแล้ว</span>'
                 : `<span class="booking-me booking-me-wait">⏳ สำรอง #${html(mine.position)}</span>`
               : '';
-            return `<article class="booking-date availability-${tone} ${focusId === s.id ? 'is-focus' : ''} ${closed ? 'is-closed' : ''} ${needsLogin ? 'needs-login' : ''} ${mine ? 'has-me' : ''}">
-    ${s.isCup ? cupBadge : ''}
+            return `<article class="booking-date availability-${tone} ${focusId === s.id ? 'is-focus' : ''} ${closed ? 'is-closed' : ''} ${needsLogin ? 'needs-login' : ''} ${mine ? 'has-me' : ''} ${s.special ? 'is-special' : ''}">
+    ${s.isCup ? cupBadge : ''}${s.special ? `<span class="booking-special-tag">⭐ ตีพิเศษ${s.special.title ? ' · ' + html(s.special.title) : ''}</span>` : ''}
     <label class="booking-date-label">
      ${needsLogin ? '' : `<input type="checkbox" data-book-date="${html(s.id)}" ${selected.has(s.id) ? 'checked' : ''} ${closed ? 'disabled' : ''} aria-label="เลือก ${displayDate(s.date)}${s.isCup ? ' · ' + html(cupName) : ''}">`}
-     <span><strong>${displayDate(s.date)}</strong><small>${html(s.start)}–${html(s.end)} น.${html(courtSuffix(s))}</small></span>${personal}
+     <span><strong>${displayDate(s.date)}</strong><small>${html(s.start)}–${html(s.end)} น.${html(courtSuffix(s))}</small>${specialVenue(s)}</span>${personal}
     </label>
-    <div class="booking-date-bottom"><div class="booking-availability"><span class="booking-availability-label">${availability}</span>${waitlist ? `<strong class="booking-waitlist-label">${waitlist}</strong>` : ''}</div><div class="booking-date-actions"><button type="button" class="booking-roster-action" ${mobileDetails.matches && supportsDetailsPopup ? 'aria-haspopup="dialog"' : ''} data-book-focus="${html(s.id)}">${mine?.canCancel ? 'รายละเอียด' : 'รายละเอียด / ถอนตัว'}</button>${mine?.canCancel ? `<button type="button" class="booking-withdraw-action" data-book-cancel="${html(mine.id)}" data-book-session="${html(s.id)}" aria-label="ถอนชื่อฉัน วันที่ ${displayDate(s.date)}">ถอนชื่อฉัน</button>` : ''}</div></div>
+    <div class="booking-date-bottom"><div class="booking-availability"><span class="booking-availability-label">${availability}</span>${waitlist ? `<strong class="booking-waitlist-label">${waitlist}</strong>` : ''}</div><div class="booking-date-actions"><button type="button" class="booking-roster-action" ${mobileDetails.matches && supportsDetailsPopup ? 'aria-haspopup="dialog"' : ''} data-book-focus="${html(s.id)}">${mine?.canCancel ? 'รายละเอียด' : 'รายละเอียด / ถอนตัว'}</button>${mine?.canCancel ? `<button type="button" class="booking-withdraw-action" data-book-cancel="${html(mine.id)}" data-book-session="${html(s.id)}" aria-label="ถอนชื่อฉัน วันที่ ${displayDate(s.date)}">ถอนชื่อฉัน</button>` : ''}${s.special && data.canEdit && !s.started ? `<button type="button" class="booking-special-edit" data-special-edit="${html(s.id)}" aria-label="แก้หรือยกเลิกวันตีพิเศษ ${displayDate(s.date)}">✏️ แก้ / ยกเลิก</button>` : ''}</div></div>
     ${s.isCup ? sponsorBox(s) : ''}
     ${s.holiday ? `<p class="booking-holiday">☀ ${html(s.holiday)}</p>` : ''}
     ${!data.holidayYears.includes(Number(s.date.slice(0, 4))) ? '<p class="booking-holiday">⚠ ปฏิทินปีนี้ยังไม่ครบ ให้ผู้จัดตรวจวันหยุดเพิ่มเติม</p>' : ''}
@@ -926,7 +934,9 @@
     const sessionTime = s
       ? `${s.start}–${s.end} น.${courtSuffix(s)}${s.skipped ? ' • งดรับจองวันหยุด' : s.closed ? ' • ปิดรับจอง' : ''}`
       : '';
-    q('#bookingDetailsMeta').textContent = s ? `${displayDate(s.date)} · ${sessionTime}` : '';
+    q('#bookingDetailsMeta').textContent = s
+      ? `${s.special ? '⭐ ตีพิเศษ · ' : ''}${displayDate(s.date)} · ${sessionTime}${s.special?.venue ? ' · ' + s.special.venue : ''}`
+      : '';
     q('#bookingDetailBadge').textContent = s ? `${s.confirmedCount} / ${s.capacity} คน` : '';
     if (!s) {
       q('#bookingDetail').innerHTML =
@@ -985,6 +995,90 @@
     const cfg = data.settings;
     q('#bookingSettings').innerHTML =
       `<p class="hint">บันทึกแล้วมีผลกับรอบอนาคต รวมเวลา จำนวนคน และตารางคู่ • รอบเดิมที่มีคนจองจะยังเก็บไว้ แม้เปลี่ยนวันประจำ</p><label class="booking-check"><input name="enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''}> เปิดรับจองออนไลน์</label><fieldset><legend>วันตีประจำ</legend><div class="booking-weekdays">${days.map((d, i) => `<label><input type="checkbox" name="weekday" value="${i}" ${cfg.weekdays.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset><div class="booking-fields"><label>เริ่ม<input name="start" type="time" value="${cfg.start}" required></label><label>สิ้นสุด<input name="end" type="time" value="${cfg.end}" required></label><label>เลขคอร์ตเริ่มต้น<input name="courtNumbers" type="text" maxlength="80" placeholder="เช่น 6, 7" value="${html(cfg.courtNumbers ?? '')}"></label><label>ตัวจริง (8–24 คน)<input name="capacity" type="number" min="8" max="24" value="${cfg.capacity}" required></label><label>จำนวนเกม (1–30)<input name="rounds" type="number" min="1" max="30" value="${cfg.rounds}" required></label><label>เปิดล่วงหน้า (สัปดาห์)<input name="weeks" type="number" min="1" max="8" value="${cfg.weeks}" required></label><label>ถอนปลอดภัยก่อนเริ่ม (ชั่วโมง)<input name="cancellationNoticeHours" type="number" min="0" max="720" step="1" value="${cfg.cancellationNoticeHours ?? 48}" required><small>หลังกำหนดยังถอนได้ แต่ต้องรับทราบว่าอาจมีค่าใช้จ่าย · 0 = ไม่เตือนก่อนเริ่ม</small></label><label>ถ้าตรงวันหยุด<select name="holidayPolicy"><option value="warn" ${cfg.holidayPolicy === 'warn' ? 'selected' : ''}>แจ้งเตือน แต่จองได้</option><option value="skip" ${cfg.holidayPolicy === 'skip' ? 'selected' : ''}>ข้าม / งดรับจอง</option></select></label></div><fieldset><legend>↻ ขาประจำ ลงชื่อให้อัตโนมัติทุกสัปดาห์</legend><p class="hint">ถ้าเกินจำนวน ตัวสำรองเรียงตามลำดับที่เพิ่มขาประจำ • ถอนแล้วจะไม่เพิ่มกลับในวันเดิม</p><div class="booking-regulars">${data.roster.map(p => `<label class="booking-check"><input type="checkbox" name="regular" value="${html(p.id)}" ${cfg.regularIds.includes(p.id) ? 'checked' : ''}>${html(p.name)}</label>`).join('') || '<p class="hint">เพิ่มรายชื่อในแท็บรายชื่อผู้เล่นก่อน</p>'}</div></fieldset><details><summary>เพิ่มวันหยุดพิเศษ / วันปิดสนาม</summary><label class="hint" for="bookingHolidays">หนึ่งวันต่อบรรทัด: YYYY-MM-DD ชื่อวันหยุด</label><textarea id="bookingHolidays" name="holidays" rows="4" placeholder="2026-12-24 สนามปิดซ่อม">${html(cfg.holidays.map(h => h.date + ' ' + h.name).join('\n'))}</textarea></details><button type="submit" class="primary booking-primary">บันทึกวันประจำ &amp; ขาประจำ</button>`;
+  }
+  // Venue line (and map link) under a special day's time.
+  function specialVenue(s) {
+    if (!s.special || (!s.special.venue && !s.special.mapUrl)) return '';
+    const map = s.special.mapUrl
+      ? ` <a href="${html(s.special.mapUrl)}" target="_blank" rel="noopener noreferrer">แผนที่ ↗</a>`
+      : '';
+    return `<small class="booking-special-venue">📍 ${html(s.special.venue || 'สนาม')}${map}</small>`;
+  }
+  // Special day dialog: add (no session) or edit / cancel an existing special day.
+  let specialEditing = null;
+  function openSpecial(id) {
+    const s = id ? data.sessions.find(x => x.id === id && x.special) : null;
+    if (id && !s) return;
+    specialEditing = s ? { id: s.id, version: s.special.version } : null;
+    const cfg = data.settings,
+      dialog = q('#bookingSpecialDialog');
+    const value = (sel, v) => (q(sel).value = v ?? '');
+    q('#bookingSpecialForm').hidden = false;
+    q('#bookingSpecialDone').hidden = true;
+    q('#bookingSpecialTitle').textContent = s ? '⭐ แก้วันตีพิเศษ' : '⭐ เพิ่มวันตีพิเศษ';
+    q('#specialSubmit').textContent = s ? 'บันทึกการแก้ไข' : 'สร้างวันตีพิเศษ';
+    const today = new Date(Date.now() + serverClockOffset + 7 * 3600000).toISOString().slice(0, 10);
+    const date = q('#specialDate');
+    date.min = today;
+    date.disabled = Boolean(s);
+    value('#specialDate', s?.date ?? '');
+    value('#specialTitle', s?.special.title);
+    value('#specialStart', s?.start ?? cfg.start);
+    value('#specialEnd', s?.end ?? cfg.end);
+    value('#specialVenue', s?.special.venue);
+    value('#specialCourts', s ? s.courtNumbers : '');
+    value('#specialCapacity', s?.capacity ?? cfg.capacity);
+    value('#specialRounds', s?.rounds ?? cfg.rounds);
+    value('#specialMap', s?.special.mapUrl);
+    q('#bookingSpecialStatus').textContent = '';
+    q('#specialDeleteRow').hidden = !s;
+    q('#specialDeleteConfirm').hidden = true;
+    if (s) {
+      const people = s.registrations.length;
+      q('#specialDeleteText').textContent = people
+        ? `มีคนลงชื่อแล้ว ${people} คน ระบบจะแจ้งและแท็กในกลุ่ม LINE`
+        : 'แน่ใจไหม?';
+    }
+    if (dialog.open) dialog.close();
+    dialog.showModal();
+    (s ? q('#specialTitle') : date).focus();
+  }
+  function specialBody() {
+    const num = sel => Number(q(sel).value);
+    return {
+      action: 'specialSave',
+      ...(specialEditing
+        ? { sessionId: specialEditing.id, specialVersion: specialEditing.version }
+        : { date: q('#specialDate').value }),
+      title: q('#specialTitle').value,
+      venue: q('#specialVenue').value,
+      start: q('#specialStart').value,
+      end: q('#specialEnd').value,
+      courtNumbers: q('#specialCourts').value,
+      capacity: num('#specialCapacity'),
+      rounds: num('#specialRounds'),
+      mapUrl: q('#specialMap').value.trim(),
+    };
+  }
+  // After a cancel: say who gets told. In LINE the notice posts by itself; elsewhere
+  // (or if it did not go out) pasting the text into the group makes Badbot tag them.
+  function specialDone(notice, message) {
+    const dialog = q('#bookingSpecialDialog');
+    specialEditing = null;
+    q('#bookingSpecialForm').hidden = true;
+    q('#bookingSpecialDone').hidden = false;
+    const box = q('#specialNoticeText');
+    box.value = notice?.text || '';
+    box.hidden = !notice;
+    q('#specialCopy').hidden = !notice;
+    q('#specialCopyStatus').textContent = '';
+    q('#specialDoneText').textContent = notice
+      ? (message || 'ยกเลิกแล้ว') +
+        (inLine
+          ? '\nข้อความแจ้งจะขึ้นในกลุ่มเอง ถ้าไม่ขึ้น ให้คัดลอกข้อความนี้ไปวางในกลุ่ม LINE ของก๊วน Badbot จะแท็กทุกคนให้'
+          : '\nคัดลอกข้อความนี้ไปวางในกลุ่ม LINE ของก๊วน Badbot จะแท็กทุกคนที่ลงชื่อให้')
+      : message || 'ยกเลิกแล้ว · ยังไม่มีคนลงชื่อ';
+    if (!dialog.open) dialog.showModal();
   }
   function courtSuffix(s) {
     return s.courtNumbers ? ' · คอร์ต ' + s.courtNumbers : '';
@@ -1160,6 +1254,11 @@
       });
       return;
     }
+    if (e.target.id === 'bookingSpecialForm') {
+      e.preventDefault();
+      mutate(specialBody());
+      return;
+    }
     if (e.target.id === 'bookingSponsorForm') {
       e.preventDefault();
       if (sponsorEditing) mutate(sponsorBody());
@@ -1219,6 +1318,22 @@
     if (button.dataset.sponsorEdit)
       openSponsor(button.dataset.sponsorSession, button.dataset.sponsorEdit);
     if (button.id === 'sponsorBack') q('#bookingSponsorDialog').close();
+    if (button.id === 'bookingSpecialAdd') return openSpecial(null);
+    if (button.dataset.specialEdit) return openSpecial(button.dataset.specialEdit);
+    if (button.id === 'specialBack' || button.id === 'specialDoneClose')
+      return q('#bookingSpecialDialog').close();
+    if (button.id === 'specialDelete') {
+      q('#specialDeleteConfirm').hidden = false;
+      return q('#specialDeleteYes').focus();
+    }
+    if (button.id === 'specialDeleteYes' && specialEditing)
+      return mutate({
+        action: 'specialDelete',
+        sessionId: specialEditing.id,
+        specialVersion: specialEditing.version,
+      });
+    if (button.id === 'specialCopy')
+      return copy(q('#specialNoticeText').value, q('#specialCopyStatus'), 'ข้อความแจ้งกลุ่ม LINE');
     if (button.id === 'sponsorDelete') q('#sponsorDeleteConfirm').hidden = false;
     if (button.id === 'sponsorDeleteYes' && sponsorEditing?.id)
       mutate({ action: 'sponsorDelete', id: sponsorEditing.id, revision: sponsorEditing.revision });

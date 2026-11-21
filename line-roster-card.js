@@ -212,8 +212,13 @@ export function rosterBubble(data, club, session, opts) {
       size: 'mega',
       header: header(
         club,
-        '📍 ' + clubOf(club).heading + ' · ' + day + (session.isCup ? ' · CUP' : ''),
+        (session.special ? '⭐ ตีพิเศษ ' : '📍 ') +
+          clubOf(club).heading +
+          ' · ' +
+          day +
+          (session.isCup ? ' · CUP' : ''),
         `${session.start}–${session.end} น.` +
+          (session.special?.venue ? ' · ' + session.special.venue : '') +
           (session.courtNumbers ? ' · คอร์ต ' + session.courtNumbers : ''),
       ),
       body: vbox(body, { spacing: 'sm', paddingAll: 'lg' }),

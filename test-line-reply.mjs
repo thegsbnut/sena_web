@@ -1023,6 +1023,39 @@ test('a withdrawal code tags the promoted player for real and shows that round',
   assert.equal(f.calls.length, 1);
 });
 
+test('a special-day cancel code tags linked players and names the rest', async t => {
+  const f = fixture(t),
+    userId = 'U' + 'c'.repeat(32),
+    date = future(3);
+  await prepareMembers(f.env.DB);
+  f.db
+    .prepare("INSERT INTO member_links VALUES(?,?,?,?,?,'approved',?)")
+    .run(userId, 'sena', 'p2', 'Bomb', 'existing', new Date().toISOString());
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://api.line.me/v2/bot/group/' + group + '/member/' + userId)
+      return Response.json({ userId, displayName: 'Bomb' });
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const code = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'specialCancel',
+    payload: { date, title: 'ตีพิเศษ', playerIds: ['p2', 'p5'], names: ['Bomb', 'Pim'] },
+  });
+  const text = `❌ ยกเลิกตีพิเศษ SENA ${noticeDay(date)} · ตีพิเศษ #${code}`;
+  assert.equal((await f.hook([f.event(text)])).status, 200);
+  assert.equal(f.calls.length, 1);
+  const [tag, plain] = f.calls[0].messages;
+  assert.equal(tag.type, 'textV2');
+  assert.deepEqual(tag.substitution.m0, { type: 'mention', mentionee: { type: 'user', userId } });
+  assert.match(tag.text, new RegExp(`ถูกยกเลิกแล้ว`));
+  assert.match(tag.text, new RegExp(`วันตีพิเศษ SENA ${noticeDay(date)} \\(ตีพิเศษ\\)`));
+  assert.equal(plain.type, 'text');
+  assert.match(plain.text, /^❌ Pim · วันตีพิเศษ SENA/);
+  assert.equal(f.calls[0].messages.length, 2);
+});
+
 test('a paid-in-full code replies with the bill summary and who paid cash', async t => {
   const f = fixture(t);
   f.db.exec(

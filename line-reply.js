@@ -618,6 +618,49 @@ async function withdrawMessages(env, group, club, { sessionId, date, promotedIds
   return [...messages.slice(0, 4), flexMessage([card.bubble], card.alt)];
 }
 
+// Reply to "❌ ยกเลิกตีพิเศษ … #code": tag everyone who was on the cancelled special day
+// (names in plain text for anyone without a linked LINE account in this group).
+async function specialCancelMessages(env, group, club, { date, title, playerIds, names }) {
+  const suffix =
+    'วันตีพิเศษ ' +
+    noticeClub(club) +
+    ' ' +
+    noticeDay(date) +
+    (title ? ' (' + title + ')' : '') +
+    ' ถูกยกเลิกแล้ว ไม่ต้องไปนะ 🙏';
+  const ids = Array.isArray(playerIds) ? playerIds.slice(0, 200) : [];
+  const nameOf = id => names?.[ids.indexOf(id)] || 'ผู้เล่น';
+  let links = [];
+  if (ids.length) {
+    await prepareMembers(env.DB);
+    links = (
+      await env.DB.prepare(
+        "SELECT player_id,user_id FROM member_links WHERE status='approved' AND club=? AND player_id IN (" +
+          ids.map(() => '?').join(',') +
+          ')',
+      )
+        .bind(club, ...ids)
+        .all()
+    ).results;
+  }
+  const targets = await Promise.all(
+    links.map(async link => ({
+      playerId: link.player_id,
+      ...(await groupMentionTarget(env, group, link.user_id)),
+    })),
+  );
+  const tagged = targets.filter(target => target.reason === 'mention_ready');
+  const messages = planMentionMessages(
+    tagged.map(target => ({ userId: target.userId, risk: mentionNameRisk(target.displayName) })),
+  )
+    .slice(0, 4)
+    .map(chunk => mentionGroupMessage(chunk, '❌ ', suffix));
+  const plain = ids.filter(id => !tagged.some(target => target.playerId === id)).map(nameOf);
+  if (plain.length && messages.length < 5)
+    messages.push({ type: 'text', text: '❌ ' + plain.join(', ') + ' · ' + suffix });
+  return messages.length ? messages : [{ type: 'text', text: '❌ ' + suffix }];
+}
+
 // Reply to a booking notice: the nearest booked round as a card (the booker
 // marked ✨), a line for each other booked day, and a free quick-reply button
 // per day for its full list.
@@ -903,6 +946,8 @@ export async function replyToGroupCommand(event, env) {
         messages.push(...(await bookMessages(env, notice.club, notice.payload, now)));
       else if (notice.kind === 'withdraw')
         messages.push(...(await withdrawMessages(env, group, notice.club, notice.payload, now)));
+      else if (notice.kind === 'specialCancel')
+        messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
       else if (notice.kind === 'bill') {
         const owed = await billingLineMessages(
           env,

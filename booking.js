@@ -79,8 +79,11 @@ const addDays = (date, n) =>
   new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const startsAt = s => Date.parse(s.date + 'T' + s.start + ':00+07:00');
 const weekdayOf = date => new Date(date + 'T00:00:00Z').getUTCDay();
+// A special day (organizer-made, outside the weekly pattern) is never "unscheduled".
 const unscheduledEmpty = (session, settings) =>
-  !settings.weekdays.includes(weekdayOf(session.date)) && !session.registrations.length;
+  !session.special &&
+  !settings.weekdays.includes(weekdayOf(session.date)) &&
+  !session.registrations.length;
 const validDate = d =>
   typeof d === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(d) &&
@@ -91,7 +94,37 @@ const integer = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const cupWeekFor = (doc, club) => doc.cupWeek ?? clubOf(club).defaultCupWeek;
 const weekOfMonth = date => Math.ceil(Number(date.slice(8, 10)) / 7);
 export const sessionIsCup = (s, cupWeek) =>
-  !s.skipped && (s.cupOverride ?? weekOfMonth(s.date) === cupWeek);
+  !s.special && !s.skipped && (s.cupOverride ?? weekOfMonth(s.date) === cupWeek);
+// Free text for a special day's title / venue: one line, no control characters.
+function shortText(value, max, label) {
+  if (value == null) return '';
+  if (typeof value !== 'string') fail('ตรวจ' + label + 'อีกครั้ง');
+  const text = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length > max) fail(label + 'ยาวได้ไม่เกิน ' + max + ' ตัวอักษร');
+  return text;
+}
+// Organizer input for a special day ("วันตีพิเศษ"): its own time, venue, courts and size.
+function validateSpecial(input) {
+  if (!validTime(input.start) || !validTime(input.end) || input.start >= input.end)
+    fail('ตรวจเวลาเริ่มและเวลาสิ้นสุดอีกครั้ง');
+  if (!integer(input.capacity, 4, 24)) fail('จำนวนตัวจริง 4–24 คน');
+  if (!integer(input.rounds, 1, 30)) fail('จำนวนเกม 1–30 เกม');
+  const mapUrl =
+    typeof input.mapUrl === 'string' && input.mapUrl.trim() ? validateVenueMap(input.mapUrl) : '';
+  return {
+    title: shortText(input.title, 40, 'ชื่อรายการ'),
+    venue: shortText(input.venue, 60, 'ชื่อสนาม'),
+    mapUrl,
+    start: input.start,
+    end: input.end,
+    capacity: input.capacity,
+    rounds: input.rounds,
+    courtNumbers: normalizeCourtNumbers(input.courtNumbers ?? ''),
+  };
+}
 function normalizeCourtNumbers(value) {
   if (typeof value !== 'string' || value.length > 80) fail('กรอกเลขคอร์ตคั่นด้วยจุลภาค เช่น 6, 7');
   const trimmed = value.trim();
@@ -220,7 +253,7 @@ export function materialize(doc, players, now = new Date()) {
         };
         doc.sessions.push(s);
       }
-      if (startsAt(s) <= +now) continue;
+      if (s.special || startsAt(s) <= +now) continue;
       // An explicit settings save updates the future slots; regular decisions are
       // remembered so a canceled regular is never silently re-added on the next GET.
       for (const id of cfg.regularIds) {
@@ -240,7 +273,8 @@ export function materialize(doc, players, now = new Date()) {
   }
   for (const s of doc.sessions) {
     s.holiday = holidayOn(s.date, cfg.holidays);
-    s.skipped = !!s.holiday && cfg.holidayPolicy === 'skip';
+    // The organizer picked a special day on purpose: a holiday only warns, never skips it.
+    s.skipped = !s.special && !!s.holiday && cfg.holidayPolicy === 'skip';
     const hosts = new Set(
       s.registrations.filter(r => !r.guest && rosterIds.has(r.playerId)).map(r => r.playerId),
     );
@@ -422,8 +456,9 @@ export function publicBooking(
       id: s.id,
       date: s.date,
       started: startsAt(s) <= +now,
-      courtNumbers: s.courtNumbers ?? cfg.courtNumbers ?? '',
+      courtNumbers: s.courtNumbers ?? (s.special ? '' : cfg.courtNumbers) ?? '',
       isCup: sessionIsCup(s, cupWeek),
+      special: s.special ? { ...s.special, version: s.specialVersion ?? 0 } : null,
       ...(admin
         ? { cupOverride: s.cupOverride ?? null, courtNumbersOverride: s.courtNumbers ?? null }
         : {}),
@@ -538,9 +573,16 @@ export async function bookingRoute(req, env, admin, club, member = null) {
       }
       if (!input || typeof input !== 'object') fail('ข้อมูลไม่ถูกต้อง');
       if (
-        ['settings', 'close', 'venueMap', 'cupCalendar', 'reroll', 'courtNumbers'].includes(
-          input.action,
-        ) &&
+        [
+          'settings',
+          'close',
+          'venueMap',
+          'cupCalendar',
+          'reroll',
+          'courtNumbers',
+          'specialSave',
+          'specialDelete',
+        ].includes(input.action) &&
         !admin
       )
         fail('กรุณาเข้าสู่ระบบผู้จัด', 401);
@@ -557,6 +599,8 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'job',
           'sponsorSave',
           'sponsorDelete',
+          'specialSave',
+          'specialDelete',
         ].includes(input.action)
       )
         fail('ไม่พบคำสั่ง');
@@ -645,7 +689,8 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 doc.settings = cfg;
                 doc.settingsVersion++;
                 for (const s of doc.sessions) {
-                  if (startsAt(s) <= +now) continue;
+                  // Special days keep their own time and size.
+                  if (startsAt(s) <= +now || s.special) continue;
                   s.start = cfg.start;
                   s.end = cfg.end;
                   s.capacity = cfg.capacity;
@@ -663,6 +708,87 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                   fail('รอบนี้เริ่มแล้ว หรือไม่มีในตาราง กรุณาโหลดใหม่', 409);
                 return s;
               };
+              if (input.action === 'specialSave') {
+                const details = validateSpecial(input);
+                const { courtNumbers, ...special } = details;
+                const write = s => {
+                  s.special = {
+                    title: special.title,
+                    venue: special.venue,
+                    mapUrl: special.mapUrl,
+                  };
+                  s.specialVersion = (s.specialVersion ?? 0) + 1;
+                  s.start = special.start;
+                  s.end = special.end;
+                  s.capacity = special.capacity;
+                  s.rounds = special.rounds;
+                  if (courtNumbers) s.courtNumbers = courtNumbers;
+                  else delete s.courtNumbers;
+                };
+                if (input.sessionId != null) {
+                  // Edit: the date stays (cancel and add again to move it).
+                  const s = session(input.sessionId);
+                  if (!s.special) fail('รอบนี้ไม่ใช่วันตีพิเศษ', 409);
+                  if ((s.specialVersion ?? 0) !== input.specialVersion)
+                    fail('วันตีพิเศษถูกแก้จากอีกเครื่อง กรุณาโหลดใหม่', 409);
+                  write(s);
+                  if (startsAt(s) <= +now) fail('เวลาเริ่มต้องอยู่หลังเวลาปัจจุบัน');
+                  return { message: 'บันทึกวันตีพิเศษแล้ว' };
+                }
+                if (!doc.settings.enabled)
+                  fail('เปิดรับจองออนไลน์ในตั้งค่าก่อนเพิ่มวันตีพิเศษ', 409);
+                if (!validDate(input.date)) fail('เลือกวันที่');
+                if (input.date < bangkokDate(now) || input.date > addDays(bangkokDate(now), 120))
+                  fail('เลือกวันที่ตั้งแต่วันนี้ถึง 120 วันข้างหน้า');
+                // One day = one round: never on a day that already has a round or a weekly slot.
+                if (doc.sessions.some(s => s.date === input.date))
+                  fail('วันนี้มีรอบตีอยู่แล้ว เลือกวันอื่น', 409);
+                if (doc.settings.weekdays.includes(weekdayOf(input.date)))
+                  fail('วันนี้เป็นวันตีประจำ เลือกวันอื่น', 409);
+                const s = {
+                  id: input.date,
+                  date: input.date,
+                  registrations: [],
+                  regularSeen: [],
+                  hasFilled: false,
+                  schedule: null,
+                  scheduleVersion: 0,
+                  fingerprint: '',
+                  closed: false,
+                };
+                write(s);
+                if (startsAt(s) <= +now) fail('เวลาเริ่มต้องอยู่หลังเวลาปัจจุบัน');
+                doc.sessions.push(s);
+                doc.sessions.sort((a, b) => a.date.localeCompare(b.date));
+                return { message: 'เพิ่มวันตีพิเศษแล้ว' };
+              }
+              if (input.action === 'specialDelete') {
+                const s = session(input.sessionId);
+                if (!s.special) fail('รอบนี้ไม่ใช่วันตีพิเศษ', 409);
+                if ((s.specialVersion ?? 0) !== input.specialVersion)
+                  fail('วันตีพิเศษถูกแก้จากอีกเครื่อง กรุณาโหลดใหม่', 409);
+                // Everyone to tag in the group: players on the list and the hosts of guests.
+                const ids = [
+                  ...new Set(
+                    s.registrations
+                      .map(r => (r.guest ? r.guest.hostId : r.playerId))
+                      .filter(id => players.some(p => p.id === id)),
+                  ),
+                ];
+                doc.sessions = doc.sessions.filter(x => x !== s);
+                return {
+                  message: ids.length
+                    ? `ยกเลิกวันตีพิเศษแล้ว · แจ้งคนที่ลงชื่อ ${ids.length} คน`
+                    : 'ยกเลิกวันตีพิเศษแล้ว',
+                  cancelled: {
+                    date: s.date,
+                    title: s.special.title,
+                    venue: s.special.venue,
+                    playerIds: ids,
+                    names: ids.map(id => players.find(p => p.id === id).name),
+                  },
+                };
+              }
               if (input.action === 'courtNumbers') {
                 const s = session(input.sessionId);
                 const next = normalizeCourtNumbers(input.courtNumbers);
@@ -998,10 +1124,10 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 ((r.guest?.hostId || r.invitedBy || r.playerId) === member.link.player_id ||
                   r.playerId === member.link.player_id)));
     }
-    const { withdrawn, ...result } = outcome.result ?? {};
+    const { withdrawn, cancelled, ...result } = outcome.result ?? {};
     let notice = sponsorNotice;
     try {
-      notice ??= await bookingNotice(env, club, input, outcome, withdrawn);
+      notice ??= await bookingNotice(env, club, input, outcome, withdrawn, cancelled);
     } catch (error) {
       logError('booking:notice', error);
     }
@@ -1017,7 +1143,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
   }
 }
 // Text the LIFF page posts into the LINE group after a booking or withdrawal.
-async function bookingNotice(env, club, input, outcome, withdrawn) {
+async function bookingNotice(env, club, input, outcome, withdrawn, cancelled) {
   const tag = noticeClub(club),
     { doc, players } = outcome,
     nameOf = id => players.find(p => p.id === id)?.name || 'ผู้เล่น';
@@ -1054,6 +1180,17 @@ async function bookingNotice(env, club, input, outcome, withdrawn) {
       playerId: input.playerId,
       sessionIds: booked.sort((a, b) => a.date.localeCompare(b.date)).map(s => s.id),
     });
+  } else if (input?.action === 'specialDelete' && cancelled?.playerIds.length) {
+    // Badbot answers the code by tagging everyone who was on the list.
+    text =
+      `❌ ยกเลิกตีพิเศษ ${tag} ${noticeDay(cancelled.date)}` +
+      (cancelled.title ? ' · ' + cancelled.title : '') +
+      (await codeSuffix(env, club, 'specialCancel', {
+        date: cancelled.date,
+        title: cancelled.title,
+        playerIds: cancelled.playerIds,
+        names: cancelled.names,
+      }));
   } else if (input?.action === 'cancel' && withdrawn) {
     const { sessionId, date, promotedIds } = withdrawn;
     text =

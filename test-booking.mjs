@@ -1358,8 +1358,8 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-date-bottom \.booking-withdraw-action\s*\{/);
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
-  assert.match(courtHtml, /\/booking\.css\?v=20261121-me/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-me/);
+  assert.match(courtHtml, /\/booking\.css\?v=20261121-special/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-special/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1386,4 +1386,153 @@ test('players see a one-line organizer link and a next-Cup card; organizer tools
   assert.match(app, /if \(box\.dataset\.key === key\) return;/);
   assert.match(booking, /window\.SenaNextCup = s/);
   assert.match(booking, /new CustomEvent\('sena-next-cup'\)/);
+});
+
+// Special days ("วันตีพิเศษ"): organizer-made rounds outside the weekly pattern.
+async function specialFixture(t, regularIds = []) {
+  const f = fixture();
+  t.after(() => f.db.close());
+  const cookie = await f.login();
+  const settings = {
+    ...defaultSettings(),
+    enabled: true,
+    weekdays: [2],
+    weeks: 2,
+    capacity: 8,
+    rounds: 4,
+    courtNumbers: '6, 7',
+    regularIds,
+  };
+  const r = await f.call({ action: 'settings', settingsVersion: 0, settings }, { cookie });
+  assert.equal(r.status, 200);
+  // A free day 3–9 days ahead that is not the weekly Tuesday, and the next Tuesday.
+  const day = n =>
+    new Date(Date.parse(bangkokDate() + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
+  const free = [3, 4, 5, 6, 7, 8, 9].map(day).find(d => weekday(d) !== 2);
+  const tuesday = [1, 2, 3, 4, 5, 6, 7].map(day).find(d => weekday(d) === 2);
+  const special = {
+    action: 'specialSave',
+    date: free,
+    title: 'ตีพิเศษวันเสาร์',
+    venue: 'Smash Arena',
+    start: '13:00',
+    end: '16:00',
+    courtNumbers: '3, 4',
+    capacity: 8,
+    rounds: 6,
+    mapUrl: '',
+  };
+  return { ...f, cookie, settings, free, tuesday, special };
+}
+
+test('special day: only organizers create it; never on a weekly day or a day that already has a round', async t => {
+  const f = await specialFixture(t, ['p0', 'p1']);
+  assert.equal((await f.call(f.special)).status, 401);
+  assert.equal((await f.call({ ...f.special, date: f.tuesday }, { cookie: f.cookie })).status, 409);
+  assert.equal((await f.call({ ...f.special, end: '12:00' }, { cookie: f.cookie })).status, 400);
+  const r = await f.call(f.special, { cookie: f.cookie });
+  assert.equal(r.status, 200);
+  const data = await r.json();
+  const s = data.sessions.find(s => s.id === f.free);
+  assert.deepEqual(s.special, {
+    title: 'ตีพิเศษวันเสาร์',
+    venue: 'Smash Arena',
+    mapUrl: '',
+    version: 1,
+  });
+  assert.equal(s.start, '13:00');
+  assert.equal(s.courtNumbers, '3, 4');
+  assert.equal(s.capacity, 8);
+  assert.equal(s.rounds, 6);
+  assert.equal(s.isCup, false);
+  assert.equal(s.closed, false);
+  // Regulars are never added to a special day.
+  assert.equal(s.registrations.length, 0);
+  // Sorted in with the weekly days by date.
+  const dates = data.sessions.map(s => s.date);
+  assert.deepEqual(dates, [...dates].sort());
+  // One day = one round.
+  assert.equal((await f.call(f.special, { cookie: f.cookie })).status, 409);
+});
+
+test('special day: players book it like a normal day; saving settings keeps its own time and size', async t => {
+  const f = await specialFixture(t);
+  await f.call(f.special, { cookie: f.cookie });
+  let r = await f.call({
+    action: 'book',
+    playerId: 'p3',
+    sessionIds: [f.free],
+    acceptHoliday: true,
+  });
+  assert.equal(r.status, 200);
+  r = await f.call(
+    {
+      action: 'settings',
+      settingsVersion: 1,
+      settings: { ...f.settings, start: '20:00', capacity: 12 },
+    },
+    { cookie: f.cookie },
+  );
+  assert.equal(r.status, 200);
+  const s = (await r.json()).sessions.find(s => s.id === f.free);
+  assert.equal(s.start, '13:00');
+  assert.equal(s.capacity, 8);
+  assert.equal(s.registrations[0].playerId, 'p3');
+  // Still there after a plain reload (not pruned as an off-pattern day).
+  const again = await (await f.call()).json();
+  assert.ok(again.sessions.some(s => s.id === f.free && s.special));
+});
+
+test('special day: edit needs the current version; cancel removes it and tags everyone on the list', async t => {
+  const f = await specialFixture(t);
+  await f.call(f.special, { cookie: f.cookie });
+  await f.call({ action: 'book', playerId: 'p3', sessionIds: [f.free], acceptHoliday: true });
+  await f.call({
+    action: 'book',
+    playerId: 'p4',
+    guest: { name: 'Outside', gender: 'M' },
+    sessionIds: [f.free],
+    acceptHoliday: true,
+  });
+  const edit = { ...f.special, sessionId: f.free, venue: 'Court X', specialVersion: 0 };
+  assert.equal((await f.call(edit, { cookie: f.cookie })).status, 409);
+  let r = await f.call({ ...edit, specialVersion: 1 }, { cookie: f.cookie });
+  assert.equal(r.status, 200);
+  let s = (await r.json()).sessions.find(s => s.id === f.free);
+  assert.equal(s.special.venue, 'Court X');
+  assert.equal(s.special.version, 2);
+  assert.equal(s.registrations.length, 3);
+  // Players cannot cancel it.
+  assert.equal(
+    (await f.call({ action: 'specialDelete', sessionId: f.free, specialVersion: 2 })).status,
+    401,
+  );
+  // A weekly day cannot be cancelled this way.
+  const weekly = (await (await f.call()).json()).sessions.find(s => !s.special);
+  assert.equal(
+    (
+      await f.call(
+        { action: 'specialDelete', sessionId: weekly.id, specialVersion: 0 },
+        { cookie: f.cookie },
+      )
+    ).status,
+    409,
+  );
+  r = await f.call(
+    { action: 'specialDelete', sessionId: f.free, specialVersion: 2 },
+    { cookie: f.cookie },
+  );
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.ok(!body.sessions.some(s => s.id === f.free));
+  assert.equal(body.result.cancelled, undefined);
+  const m = /^❌ ยกเลิกตีพิเศษ SENA (.+) · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(body.notice.text);
+  assert.ok(m, body.notice.text);
+  assert.equal(m[1], noticeDay(f.free));
+  const notice = await claimNotice(f.env.DB, m[2]);
+  assert.equal(notice.kind, 'specialCancel');
+  // The guest's host is tagged once (p4), not the guest.
+  assert.deepEqual(notice.payload.playerIds, ['p3', 'p4']);
+  assert.deepEqual(notice.payload.names, ['Player 3', 'Player 4']);
 });
