@@ -1653,6 +1653,62 @@ test('matchup lists show guests and invited friends by name only', async t => {
   assert.doesNotMatch(reply, /แขกของ|จองโดย|จ่ายแทน/);
 });
 
+test('matchup card for a special day shows ⭐ and its venue', async t => {
+  const f = fixture(t);
+  const round = {
+    ...session(future(1), { names: 8 }),
+    rounds: 2,
+    start: '13:00',
+    end: '16:00',
+    courtNumbers: '3, 4',
+    special: { title: '', venue: 'Smash Arena', mapUrl: '' },
+    specialVersion: 1,
+  };
+  f.seed(
+    'sena',
+    [round],
+    true,
+    Array.from({ length: 8 }, (_, i) => 'Sena ' + (i + 1)),
+  );
+  await f.hook([f.event('badbot matchup sena')]);
+  const reply = textOf(f.calls.at(-1));
+  assert.match(reply, /⭐ คู่ตีพิเศษ Sena/);
+  assert.match(reply, /13:00–16:00 น\. · Smash Arena · คอร์ต 3, 4/);
+});
+
+test("a new special-day code replies with that day's roster card", async t => {
+  const f = fixture(t);
+  const date = future(2);
+  const round = {
+    ...session(date, { names: 1 }),
+    start: '13:00',
+    end: '16:00',
+    special: { title: 'ตีพิเศษ', venue: 'Smash Arena', mapUrl: '' },
+    specialVersion: 1,
+  };
+  f.seed('sena', [session(future(1)), round]);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const code = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'specialNew',
+    payload: { sessionId: date },
+  });
+  await f.hook([f.event(`⭐ เปิดตีพิเศษ SENA ${noticeDay(date)} #${code}`)]);
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(
+    f.calls[0].messages.map(m => m.type),
+    ['flex'],
+  );
+  const card = flexText(f.calls[0].messages[0].contents);
+  assert.match(card, /⭐ ตีพิเศษ/);
+  assert.match(card, /13:00–16:00 น\. · Smash Arena/);
+  assert.match(card, /1 \/ 8 คน/);
+});
+
 test('table shortcuts with nothing to show still answer in plain text', async t => {
   const f = fixture(t);
   for (const command of ['senacup', 'matchup senacup', 'matchup sena']) {

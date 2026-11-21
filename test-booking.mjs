@@ -1359,7 +1359,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261121-special/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-special3/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-special4/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1454,6 +1454,18 @@ test('special day: only organizers create it; never on a weekly day or a day tha
   assert.deepEqual(dates, [...dates].sort());
   // One day = one round.
   assert.equal((await f.call(f.special, { cookie: f.cookie })).status, 409);
+  // The group gets a notice whose code makes Badbot post the new day's card.
+  const m =
+    /^⭐ เปิดตีพิเศษ SENA (.+) · 13:00–16:00 น\. · Smash Arena · ตีพิเศษวันเสาร์ #([a-z0-9]{5})$/.exec(
+      data.notice.text,
+    );
+  assert.ok(m, data.notice.text);
+  assert.equal(m[1], noticeDay(f.free));
+  assert.deepEqual(await claimNotice(f.env.DB, m[2]).then(n => [n.kind, n.payload]), [
+    'specialNew',
+    { sessionId: f.free },
+  ]);
+  assert.equal(data.result.created, undefined);
 });
 
 test('special day: players book it like a normal day; saving settings keeps its own time and size', async t => {
@@ -1499,7 +1511,9 @@ test('special day: edit needs the current version; cancel removes it and tags ev
   assert.equal((await f.call(edit, { cookie: f.cookie })).status, 409);
   let r = await f.call({ ...edit, specialVersion: 1 }, { cookie: f.cookie });
   assert.equal(r.status, 200);
-  let s = (await r.json()).sessions.find(s => s.id === f.free);
+  const edited = await r.json();
+  let s = edited.sessions.find(s => s.id === f.free);
+  assert.equal(edited.notice, undefined); // an edit posts nothing
   assert.equal(s.special.venue, 'Court X');
   assert.equal(s.special.version, 2);
   assert.equal(s.registrations.length, 3);

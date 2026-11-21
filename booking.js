@@ -777,6 +777,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                   message: creator
                     ? 'เพิ่มวันตีพิเศษแล้ว · ลงชื่อคุณเป็นคนแรก'
                     : 'เพิ่มวันตีพิเศษแล้ว',
+                  created: s.id,
                 };
               }
               if (input.action === 'specialDelete') {
@@ -1141,10 +1142,10 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 ((r.guest?.hostId || r.invitedBy || r.playerId) === member.link.player_id ||
                   r.playerId === member.link.player_id)));
     }
-    const { withdrawn, cancelled, ...result } = outcome.result ?? {};
+    const { withdrawn, cancelled, created, ...result } = outcome.result ?? {};
     let notice = sponsorNotice;
     try {
-      notice ??= await bookingNotice(env, club, input, outcome, withdrawn, cancelled);
+      notice ??= await bookingNotice(env, club, input, outcome, withdrawn, cancelled, created);
     } catch (error) {
       logError('booking:notice', error);
     }
@@ -1160,7 +1161,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
   }
 }
 // Text the LIFF page posts into the LINE group after a booking or withdrawal.
-async function bookingNotice(env, club, input, outcome, withdrawn, cancelled) {
+async function bookingNotice(env, club, input, outcome, withdrawn, cancelled, created) {
   const tag = noticeClub(club),
     { doc, players } = outcome,
     nameOf = id => players.find(p => p.id === id)?.name || 'ผู้เล่น';
@@ -1197,6 +1198,15 @@ async function bookingNotice(env, club, input, outcome, withdrawn, cancelled) {
       playerId: input.playerId,
       sessionIds: booked.sort((a, b) => a.date.localeCompare(b.date)).map(s => s.id),
     });
+  } else if (input?.action === 'specialSave' && created) {
+    // Badbot answers the code with the new day's roster card so the whole group sees it.
+    const s = doc.sessions.find(s => s.id === created);
+    if (!s) return;
+    text =
+      `⭐ เปิดตีพิเศษ ${tag} ${noticeDay(s.date)} · ${s.start}–${s.end} น.` +
+      (s.special.venue ? ' · ' + s.special.venue : '') +
+      (s.special.title ? ' · ' + s.special.title : '') +
+      (await codeSuffix(env, club, 'specialNew', { sessionId: s.id }));
   } else if (input?.action === 'specialDelete' && cancelled?.playerIds.length) {
     // Badbot answers the code by tagging everyone who was on the list.
     text =

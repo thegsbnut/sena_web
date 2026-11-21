@@ -323,9 +323,10 @@ async function matchupRound(env) {
   if (!session) return { error: 'ยังไม่มีรอบปกติถัดไปของ Sena' };
   const date = thaiDay.format(new Date(session.date + 'T12:00:00+07:00'));
   const heading =
-    '🏸 คู่ตี Sena · ' +
+    (session.special ? '⭐ คู่ตีพิเศษ Sena · ' : '🏸 คู่ตี Sena · ') +
     date +
     ` · ${session.start}–${session.end} น.` +
+    (session.special?.venue ? ' · ' + session.special.venue : '') +
     (session.courtNumbers ? ' · คอร์ต ' + session.courtNumbers : '');
   if (session.closed || !session.schedule?.schedule?.length)
     return { error: heading + '\nตารางคู่ยังไม่พร้อม' };
@@ -389,9 +390,10 @@ async function boardMessage(action, env, urls) {
     const day = noticeDay(session.date);
     const card = gamesBubble({
       club: 'sena',
-      title: '🆚 คู่ตี Sena · ' + day,
+      title: (session.special ? '⭐ คู่ตีพิเศษ Sena · ' : '🆚 คู่ตี Sena · ') + day,
       subtitle:
         `${session.start}–${session.end} น.` +
+        (session.special?.venue ? ' · ' + session.special.venue : '') +
         (session.courtNumbers ? ' · คอร์ต ' + session.courtNumbers : ''),
       games: session.schedule.schedule.map(m => ({
         round: m.round,
@@ -946,7 +948,16 @@ export async function replyToGroupCommand(event, env) {
         messages.push(...(await bookMessages(env, notice.club, notice.payload, now)));
       else if (notice.kind === 'withdraw')
         messages.push(...(await withdrawMessages(env, group, notice.club, notice.payload, now)));
-      else if (notice.kind === 'specialCancel')
+      else if (notice.kind === 'specialNew') {
+        // A new special day: its roster card (time, venue, who joined, booking button).
+        const data = await bookingData(env, notice.club);
+        if (!data?.sessions.some(s => s.id === notice.payload.sessionId && s.special)) return;
+        const card = await rosterCard(env, notice.club, now, {
+          data,
+          sessionId: notice.payload.sessionId,
+        });
+        messages.push(flexMessage([card.bubble], card.alt));
+      } else if (notice.kind === 'specialCancel')
         messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
       else if (notice.kind === 'bill') {
         const owed = await billingLineMessages(
