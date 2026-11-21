@@ -701,6 +701,28 @@ test('roster postback shows the nearest upcoming round for both courts and refre
   assert.notEqual(f.calls[0].replyToken, f.calls[1].replyToken);
 });
 
+test('roster card buttons open that round, also through the LIFF app', async t => {
+  const f = fixture(t),
+    date = future(1);
+  f.seed('sena', [session(future(6)), session(date)]);
+  await f.hook([f.event('badbot รายชื่อ sena')]);
+  const button = JSON.stringify(f.calls[0].messages[0]).match(
+    /"label":"จอง \/ ถอน","uri":"([^"]+)"/,
+  );
+  const url = new URL(button[1]);
+  assert.equal(url.searchParams.get('date'), date);
+  assert.equal(url.hash, '#booking');
+  f.env.LINE_MEMBER_AUTH_ENABLED = 'true';
+  f.env.LINE_LIFF_ID = '12345-test';
+  await f.hook([f.event('badbot รายชื่อ sena')]);
+  const liff = new URL(
+    JSON.stringify(f.calls[1].messages[0]).match(/"label":"จอง \/ ถอน","uri":"([^"]+)"/)[1],
+  );
+  assert.equal(liff.origin, 'https://liff.line.me');
+  assert.equal(liff.searchParams.get('page'), 'book');
+  assert.equal(liff.searchParams.get('date'), date);
+});
+
 test('roster shows a special day when it is the nearest round, with ⭐ and its venue', async t => {
   const f = fixture(t);
   const special = {
@@ -2255,6 +2277,15 @@ test('badbot sponsor shows the card and tags nobody', async t => {
     ['flex'],
   );
   assert.match(flexText(f.calls[0].messages[0].contents), /สปอนเซอร์วันนี้ทั้งหมด 1 คน/);
+});
+
+test('the sponsor card button opens the prize form of that Cup day', async t => {
+  const { f, date } = await sponsorFixture(t);
+  await f.hook([f.event('badbot sponsor sena')]);
+  const uri = JSON.stringify(f.calls[0].messages[0]).match(/"uri":"([^"]+)"/)[1];
+  const url = new URL(uri);
+  assert.equal(url.searchParams.get('date'), date);
+  assert.equal(url.searchParams.get('open'), 'sponsor');
 });
 
 test('club cards carry the sponsor strip; the menu does not', async t => {

@@ -8,7 +8,7 @@ import {
   mentionNameRisk,
   planMentionMessages,
 } from './line-mentions.js';
-import { memberMode, liffUrl, prepareMembers } from './member.js';
+import { memberMode, liffUrl, prepareMembers, setTarget } from './member.js';
 import { NOTICE_CODE, claimNotice, releaseNotice, noticeClub, noticeDay } from './line-notices.js';
 import { logError } from './log.js';
 import { billingLineText, billingLineMessages, paidSummary, resubmitMessages } from './billing.js';
@@ -112,18 +112,20 @@ export function groupCommand(event) {
   };
 }
 
-function bookingUrl(env, club = DEFAULT_CLUB) {
-  if (memberMode(env) && env.LINE_LIFF_ID) return liffUrl(env, club);
-  return courtUrl(env, club);
+// `target` ({ date, open }): the card's round, so the button opens that day.
+function bookingUrl(env, club = DEFAULT_CLUB, target = {}) {
+  if (memberMode(env) && env.LINE_LIFF_ID) return liffUrl(env, club, 'book', '', target);
+  return courtUrl(env, club, target);
 }
 // Where the web app (and its public/ images) lives. Not the booking link: with
 // LINE login that is liff.line.me, which does not serve our mascot or badges.
 export const siteOrigin = env => new URL(courtUrl(env)).origin;
-function courtUrl(env, club = DEFAULT_CLUB) {
+function courtUrl(env, club = DEFAULT_CLUB, target = {}) {
   const url = new URL(env.LINE_BOOKING_URL || defaultBookingUrl);
   if (url.protocol !== 'https:' || url.username || url.password) throw Error('Invalid booking URL');
   if (club !== DEFAULT_CLUB) url.searchParams.set('club', club);
   else url.searchParams.delete('club');
+  setTarget(url, target);
   return url.href;
 }
 
@@ -306,6 +308,7 @@ async function rosterCard(env, club, now, { data, sessionId, highlight, extra } 
   const session = pickRound(data, now, sessionId);
   if (!session)
     return { bubble: emptyBubble(club, 'ยังไม่มีรอบเปิดรับ', opts), alt: rosterAlt(club) };
+  opts.bookUrl = bookingUrl(env, club, { date: session.id });
   return { bubble: rosterBubble(data, club, session, opts), alt: rosterAlt(club, session) };
 }
 
@@ -859,7 +862,7 @@ async function sponsorMessages(env, group, sponsorId, { tagsFrom = 0, card = tru
               cupDate: row.cup_date,
               rows: sameDay,
               highlightId: row.id,
-              joinUrl: bookingUrl(env, club),
+              joinUrl: bookingUrl(env, club, { date: row.cup_date, open: 'sponsor' }),
             }),
           ],
           sponsorAlt(club, row.cup_date, sameDay),
@@ -954,7 +957,14 @@ async function sponsorList(env, scope, now) {
       cupDate = data?.sessions.find(s => s.isCup && !s.started && !s.closed)?.date;
     }
     if (!cupDate) continue;
-    cards.push(sponsorBubble({ club, cupDate, rows, joinUrl: bookingUrl(env, club) }));
+    cards.push(
+      sponsorBubble({
+        club,
+        cupDate,
+        rows,
+        joinUrl: bookingUrl(env, club, { date: cupDate, open: 'sponsor' }),
+      }),
+    );
     alts.push(sponsorAlt(club, cupDate, rows));
   }
   return cards.length

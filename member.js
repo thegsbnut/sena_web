@@ -9,13 +9,19 @@ const json = (data, status = 200, headers = {}) =>
   });
 export const memberMode = env => env.LINE_MEMBER_AUTH_ENABLED === 'true';
 export const loginEnabled = env => memberMode(env) || env.LINE_LOGIN_ENABLED === 'true';
-export const liffUrl = (env, club = DEFAULT_CLUB, page = 'book', bill = '') => {
+// `target` ({ date, open }) opens one booking round, or its sponsor form (open: 'sponsor').
+export const liffUrl = (env, club = DEFAULT_CLUB, page = 'book', bill = '', target = {}) => {
   const url = new URL('https://liff.line.me/' + env.LINE_LIFF_ID);
   url.searchParams.set('club', club);
   url.searchParams.set('page', page);
   if (bill) url.searchParams.set('bill', bill);
+  setTarget(url, target);
   return url.href;
 };
+export function setTarget(url, { date, open } = {}) {
+  if (date) url.searchParams.set('date', date);
+  if (open) url.searchParams.set('open', open);
+}
 const random = () =>
   crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
 const hash = async text =>
