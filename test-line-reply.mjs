@@ -701,6 +701,24 @@ test('roster postback shows the nearest upcoming round for both courts and refre
   assert.notEqual(f.calls[0].replyToken, f.calls[1].replyToken);
 });
 
+test('roster shows a special day when it is the nearest round, with ⭐ and its venue', async t => {
+  const f = fixture(t);
+  const special = {
+    ...session(future(1), { names: 1 }),
+    start: '13:00',
+    end: '16:00',
+    courtNumbers: '3, 4',
+    special: { title: 'ตีพิเศษ', venue: 'Smash Arena', mapUrl: '' },
+    specialVersion: 1,
+  };
+  f.seed('sena', [session(future(3)), special]);
+  assert.equal((await f.hook([f.event('badbot รายชื่อ sena')])).status, 200);
+  const text = textOf(f.calls[0]);
+  assert.match(text, /⭐ ตีพิเศษ/);
+  assert.match(text, /13:00–16:00 น\. · Smash Arena · คอร์ต 3, 4/);
+  assert.match(text, /1 \/ 8 คน/);
+});
+
 test('roster buttons return scoped text only and old menu actions still work', async t => {
   const f = fixture(t),
     date = future(1);
