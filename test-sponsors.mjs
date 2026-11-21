@@ -864,3 +864,29 @@ test('special day: the LINE organizer who creates it joins first; a password adm
   assert.equal(r.data.result.message, 'เพิ่มวันตีพิเศษแล้ว');
   assert.equal(r.data.sessions.find(s => s.id === second).registrations.length, 0);
 });
+
+test('special day: organizer picks players on create; order kept, creator first, extras wait', async t => {
+  const f = bookingFixture(t);
+  const settings = { ...defaultSettings(), enabled: true, weekdays: [2], weeks: 2 };
+  await f.call({ action: 'settings', settingsVersion: 0, settings }, { admin: true });
+  const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
+  const date = [3, 4, 5, 6, 7, 8, 9].map(day).find(d => weekday(d) !== 2);
+  const base = {
+    action: 'specialSave',
+    date,
+    start: '13:00',
+    end: '16:00',
+    capacity: 4,
+    rounds: 6,
+  };
+  let r = await f.call({ ...base, playerIds: ['p1', 'nobody'] }, { admin: true, as: 'p2' });
+  assert.equal(r.status, 400);
+  r = await f.call({ ...base, playerIds: ['p3', 'p2', 'p0', 'p1'] }, { admin: true, as: 'p2' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.result.message, 'เพิ่มวันตีพิเศษแล้ว · ลงชื่อคุณเป็นคนแรก · ลงชื่อแล้ว 4 คน');
+  const s = r.data.sessions.find(s => s.id === date);
+  assert.deepEqual(
+    s.registrations.map(r => r.playerId),
+    ['p2', 'p3', 'p0', 'p1'],
+  );
+});

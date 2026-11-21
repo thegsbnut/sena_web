@@ -1725,3 +1725,96 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   font: inherit;
   font-size: 14px;
 }
+.booking-special-players {
+  margin: 12px 0 0;
+  padding: 10px 12px 4px;
+  border: 1px solid #c6d0b4;
+  border-radius: 12px;
+  background: #fffef6;
+}
+.booking-special-players[hidden] {
+  display: none;
+}
+.booking-special-players legend {
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 850;
+}
+.booking-special-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.booking-special-pick-head input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 16px;
+}
+#specialPickCount {
+  flex: none;
+  color: #2d5a1e;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.booking-special-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.booking-special-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid #c6d0b4;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.booking-special-chip[hidden] {
+  display: none;
+}
+.booking-special-chip input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #173f35;
+}
+.booking-special-chip span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.booking-special-chip small {
+  color: #50655a;
+}
+.booking-special-chip b {
+  flex: none;
+  min-width: 20px;
+  color: #173f35;
+  font-size: 12px;
+  text-align: right;
+}
+.booking-special-chip.is-picked {
+  border-color: #42632e;
+  background: #eef6d8;
+}
+.booking-special-chip.is-me {
+  cursor: default;
+}
+.booking-special-chip:focus-within {
+  outline: 2px solid #42632e;
+  outline-offset: 1px;
+}

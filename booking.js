@@ -762,10 +762,23 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 const creator =
                   member?.link?.status === 'approved' &&
                   players.find(p => p.id === member.link.player_id);
-                if (creator)
+                // Then the players the organizer ticked, in the order they were ticked.
+                const picked = input.playerIds ?? [];
+                if (
+                  !Array.isArray(picked) ||
+                  picked.length > 60 ||
+                  new Set(picked).size !== picked.length ||
+                  !picked.every(id => players.some(p => p.id === id))
+                )
+                  fail('รายชื่อที่เลือกไม่ถูกต้อง กรุณาโหลดใหม่');
+                const ids = [
+                  ...(creator ? [creator.id] : []),
+                  ...picked.filter(id => id !== creator?.id),
+                ];
+                for (const playerId of ids)
                   s.registrations.push({
                     id: crypto.randomUUID(),
-                    playerId: creator.id,
+                    playerId,
                     seq: ++doc.seq,
                     source: 'manual',
                     ownerHash: owner,
@@ -774,9 +787,10 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 doc.sessions.push(s);
                 doc.sessions.sort((a, b) => a.date.localeCompare(b.date));
                 return {
-                  message: creator
-                    ? 'เพิ่มวันตีพิเศษแล้ว · ลงชื่อคุณเป็นคนแรก'
-                    : 'เพิ่มวันตีพิเศษแล้ว',
+                  message:
+                    'เพิ่มวันตีพิเศษแล้ว' +
+                    (creator ? ' · ลงชื่อคุณเป็นคนแรก' : '') +
+                    (ids.length > (creator ? 1 : 0) ? ` · ลงชื่อแล้ว ${ids.length} คน` : ''),
                   created: s.id,
                 };
               }
