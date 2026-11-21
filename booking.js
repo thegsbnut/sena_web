@@ -537,7 +537,7 @@ export function publicBooking(
           : {}),
         status: i < s.capacity ? 'confirmed' : 'waitlist',
         position: i < s.capacity ? i + 1 : i - s.capacity + 1,
-        canCancel: startsAt(s) > +now,
+        canCancel: startsAt(s) > +now && !s.cancelled,
       })),
     })),
   };
@@ -1118,6 +1118,8 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 const s = session(input.sessionId),
                   r = s.registrations.find(r => r.id === input.registrationId);
                 if (!r) fail('รายการนี้ถูกถอนแล้ว กรุณาโหลดใหม่', 409);
+                // A cancelled round keeps its list (for a reopen): nobody withdraws from it.
+                if (s.cancelled) fail('รอบนี้ถูกยกเลิกแล้ว ไม่ต้องถอนชื่อ', 409);
                 if (
                   memberMode(env) &&
                   !admin &&
