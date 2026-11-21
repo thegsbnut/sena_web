@@ -758,9 +758,26 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 };
                 write(s);
                 if (startsAt(s) <= +now) fail('เวลาเริ่มต้องอยู่หลังเวลาปัจจุบัน');
+                // The organizer who made it (LINE login linked to a player) is the first to join.
+                const creator =
+                  member?.link?.status === 'approved' &&
+                  players.find(p => p.id === member.link.player_id);
+                if (creator)
+                  s.registrations.push({
+                    id: crypto.randomUUID(),
+                    playerId: creator.id,
+                    seq: ++doc.seq,
+                    source: 'manual',
+                    ownerHash: owner,
+                    createdAt: now.toISOString(),
+                  });
                 doc.sessions.push(s);
                 doc.sessions.sort((a, b) => a.date.localeCompare(b.date));
-                return { message: 'เพิ่มวันตีพิเศษแล้ว' };
+                return {
+                  message: creator
+                    ? 'เพิ่มวันตีพิเศษแล้ว · ลงชื่อคุณเป็นคนแรก'
+                    : 'เพิ่มวันตีพิเศษแล้ว',
+                };
               }
               if (input.action === 'specialDelete') {
                 const s = session(input.sessionId);
