@@ -843,6 +843,7 @@ test('special day: the LINE organizer who creates it joins first; a password adm
   const special = date => ({
     action: 'specialSave',
     date,
+    title: 'ตีวันเสาร์',
     venue: 'Smash Arena',
     start: '13:00',
     end: '16:00',
@@ -874,6 +875,7 @@ test('special day: organizer picks players on create; order kept, creator first,
   const base = {
     action: 'specialSave',
     date,
+    title: 'ตีวันเสาร์',
     start: '13:00',
     end: '16:00',
     capacity: 4,

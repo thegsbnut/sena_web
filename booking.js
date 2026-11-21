@@ -108,6 +108,7 @@ function shortText(value, max, label) {
 }
 // Organizer input for a special day ("วันตีพิเศษ"): its own time, venue, courts and size.
 function validateSpecial(input) {
+  if (!shortText(input.title, 40, 'ชื่อรายการ')) fail('กรอกชื่อรายการ เช่น ตีวันเสาร์');
   if (!validTime(input.start) || !validTime(input.end) || input.start >= input.end)
     fail('ตรวจเวลาเริ่มและเวลาสิ้นสุดอีกครั้ง');
   if (!integer(input.capacity, 4, 24)) fail('จำนวนตัวจริง 4–24 คน');

@@ -1359,7 +1359,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261121-special5/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261121-special5/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261121-special6/);
 });
 
 test('players see a one-line organizer link and a next-Cup card; organizer tools fold away', () => {
@@ -1431,6 +1431,8 @@ test('special day: only organizers create it; never on a weekly day or a day tha
   assert.equal((await f.call(f.special)).status, 401);
   assert.equal((await f.call({ ...f.special, date: f.tuesday }, { cookie: f.cookie })).status, 409);
   assert.equal((await f.call({ ...f.special, end: '12:00' }, { cookie: f.cookie })).status, 400);
+  // A title is required (it heads the LINE cards).
+  assert.equal((await f.call({ ...f.special, title: '  ' }, { cookie: f.cookie })).status, 400);
   const r = await f.call(f.special, { cookie: f.cookie });
   assert.equal(r.status, 200);
   const data = await r.json();
