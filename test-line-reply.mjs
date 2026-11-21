@@ -708,14 +708,17 @@ test('roster shows a special day when it is the nearest round, with ⭐ and its 
     start: '13:00',
     end: '16:00',
     courtNumbers: '3, 4',
-    special: { title: 'ตีพิเศษ', venue: 'Smash Arena', mapUrl: '' },
+    special: { title: 'ตีวันเสาร์', venue: 'Smash Arena', mapUrl: '' },
     specialVersion: 1,
   };
   f.seed('sena', [session(future(3)), special]);
   assert.equal((await f.hook([f.event('badbot รายชื่อ sena')])).status, 200);
   const text = textOf(f.calls[0]);
-  assert.match(text, /⭐ ตีพิเศษ/);
+  // The special day's own title replaces "ตีพิเศษ เสนา"; the button has no club name.
+  assert.match(text, /⭐ ตีวันเสาร์ · /);
+  assert.doesNotMatch(text, /ตีพิเศษ เสนา/);
   assert.match(text, /13:00–16:00 น\. · Smash Arena · คอร์ต 3, 4/);
+  assert.match(JSON.stringify(f.calls[0].messages[0]), /"label":"จอง \/ ถอน"/);
   assert.match(text, /1 \/ 8 คน/);
 });
 

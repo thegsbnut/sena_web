@@ -136,7 +136,7 @@ function footer(club, bookUrl, updated) {
         style: 'primary',
         color: COLORS[club] || COLORS.sena,
         height: 'sm',
-        action: { type: 'uri', label: 'จอง / ถอน ' + clubOf(club).label, uri: bookUrl },
+        action: { type: 'uri', label: 'จอง / ถอน', uri: bookUrl },
       },
       ...(updated
         ? [text('อัปเดต ' + updated + ' น.', { size: 'xxs', color: GREY, align: 'end' })]
@@ -212,8 +212,10 @@ export function rosterBubble(data, club, session, opts) {
       size: 'mega',
       header: header(
         club,
-        (session.special ? '⭐ ตีพิเศษ ' : '📍 ') +
-          clubOf(club).heading +
+        // A special day shows its own title (e.g. "ตีพิเศษวันเสาร์") instead of the club name.
+        (session.special
+          ? '⭐ ' + (session.special.title || 'ตีพิเศษ ' + clubOf(club).heading)
+          : '📍 ' + clubOf(club).heading) +
           ' · ' +
           day +
           (session.isCup ? ' · CUP' : ''),

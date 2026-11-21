@@ -323,7 +323,9 @@ async function matchupRound(env) {
   if (!session) return { error: 'ยังไม่มีรอบปกติถัดไปของ Sena' };
   const date = thaiDay.format(new Date(session.date + 'T12:00:00+07:00'));
   const heading =
-    (session.special ? '⭐ คู่ตีพิเศษ Sena · ' : '🏸 คู่ตี Sena · ') +
+    (session.special
+      ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ Sena') + ' · '
+      : '🏸 คู่ตี Sena · ') +
     date +
     ` · ${session.start}–${session.end} น.` +
     (session.special?.venue ? ' · ' + session.special.venue : '') +
@@ -390,7 +392,10 @@ async function boardMessage(action, env, urls) {
     const day = noticeDay(session.date);
     const card = gamesBubble({
       club: 'sena',
-      title: (session.special ? '⭐ คู่ตีพิเศษ Sena · ' : '🆚 คู่ตี Sena · ') + day,
+      title:
+        (session.special
+          ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ Sena') + ' · '
+          : '🆚 คู่ตี Sena · ') + day,
       subtitle:
         `${session.start}–${session.end} น.` +
         (session.special?.venue ? ' · ' + session.special.venue : '') +
