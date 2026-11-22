@@ -13,6 +13,7 @@
   const paymentQr = document.querySelector('#paymentQr');
   const qrImage = paymentQr.querySelector('img');
   const qrSaveHint = paymentQr.querySelector('#paymentQrSaveHint');
+  const qrShareHint = 'ในเมนูแชร์ แตะแอปธนาคาร (เช่น K PLUS) เพื่อจ่ายทันที หรือเลือกบันทึกรูปภาพ';
   const qrPhotoFallback =
     'กดค้างที่รูป QR แล้วเลือกบันทึกรูปภาพ ถ้าเปิดจาก LINE แล้วไม่มีตัวเลือกนี้ ให้เปิดหน้าบิลใน Safari หรือ Chrome';
   let qrPhoto, qrPhotoUrl;
@@ -166,15 +167,17 @@
     qrPhoto = qrPhotoUrl = undefined;
     qrImage.removeAttribute('src');
   });
-  // Share/save the QR image: the system share sheet offers "Save Image"; otherwise show the hint.
+  // Share the QR image: the share sheet lists bank apps (e.g. K PLUS opens its pay screen) and
+  // "Save Image"; without Web Share (some in-app browsers) show the save hint instead.
+  const canShareQr = photo =>
+    !!(photo && navigator.share && navigator.canShare?.({ files: [photo] }));
   async function shareQrPhoto(photo, hint) {
-    const data = { files: [photo] };
-    if (!photo || !navigator.share || !navigator.canShare?.(data)) {
+    if (!canShareQr(photo)) {
       hint.textContent = qrPhotoFallback;
       return;
     }
     try {
-      await navigator.share(data);
+      await navigator.share({ files: [photo] });
     } catch (error) {
       if (error.name !== 'AbortError') hint.textContent = qrPhotoFallback;
     }
@@ -917,14 +920,14 @@
     const body = item && root.querySelector(`[data-body="${item.id}"]`);
     if (!body) return;
     try {
-      const { detail, payer, photoUrl } = await mineDetail(item);
+      const { detail, payer, photo, photoUrl } = await mineDetail(item);
       const slipButton = `<button type="button" data-action="mine-slip" data-bill="${item.id}">แนบสลิป</button>`;
       const cashButton = payer?.hasSlip
         ? ''
         : `<button type="button" data-action="mine-cash" data-bill="${item.id}">จ่ายเงินสด</button>`;
       const actions = `<div class="pay-actions">${
         photoUrl
-          ? `<button type="button" class="primary" data-action="save-qr" data-bill="${item.id}">บันทึกลงรูปภาพ</button>`
+          ? `<button type="button" class="primary" data-action="save-qr" data-bill="${item.id}">แชร์ไปแอปธนาคาร</button>`
           : ''
       }${slipButton}${cashButton}</div><input type="file" id="mineSlip" accept="image/*" hidden>`;
       const note =
@@ -940,7 +943,7 @@
         : '';
       body.innerHTML = `${note}${split}${
         photoUrl
-          ? `<img class="qr" src="${photoUrl}" alt="QR พร้อมเพย์สำหรับยอดของคุณ"><p class="qrnote">ตรวจชื่อผู้รับและยอดก่อนยืนยัน</p><p id="mineSaveHint" class="muted" role="status"></p>`
+          ? `<img class="qr" src="${photoUrl}" alt="QR พร้อมเพย์สำหรับยอดของคุณ"><p class="qrnote">ตรวจชื่อผู้รับและยอดก่อนยืนยัน</p><p id="mineSaveHint" class="muted" role="status">${escape(canShareQr(photo) ? qrShareHint : '')}</p>`
           : ''
       }${copies}${photoUrl ? '' : detail.transfer && !copies ? `<p>ช่องทางโอนเงิน</p><div class="transfer">${escape(detail.transfer)}</div>` : ''}${actions}`;
     } catch (error) {
@@ -1599,9 +1602,7 @@
           await request('qr', {}, payer.id, payer.amount, bill.paymentRevision),
         );
         qrImage.src = qrPhotoUrl = URL.createObjectURL(qrPhoto);
-        qrSaveHint.textContent = navigator.canShare?.({ files: [qrPhoto] })
-          ? 'ในเมนูแชร์ เลือกบันทึกรูปภาพ (Save Image)'
-          : qrPhotoFallback;
+        qrSaveHint.textContent = canShareQr(qrPhoto) ? qrShareHint : qrPhotoFallback;
         paymentQr.querySelector('#paymentQrAmount').textContent =
           payer.name + ' · ' + money(payer.amount) + ' บาท';
         paymentQr.showModal();
