@@ -392,7 +392,7 @@
      <div class="row"><div><strong>${escape(p.name)}</strong>${p.shares > 1 ? ` <small>รวม ${p.shares} คน</small>` : ''}
       <div class="${p.status === 'paid' ? 'paid' : 'due'}">${money(p.amount)} บาท · ${p.method === 'owner' ? 'คนออกเงิน ✓' : p.method === 'cash' ? (p.status === 'paid' ? 'จ่ายเงินสดแล้ว' : 'แจ้งจ่ายเงินสด รอผู้จัดยืนยัน') : states[p.status]}</div>
       ${organizer ? aiLines(p) : ''}
-      ${organizer && p.withdrawals?.length ? p.withdrawals.map(r => `<small class="withdrawal-time">${escape(r.name)} · ถอน ${escape(withdrawalTime(r.withdrawnAt))}</small>`).join('') : ''}${p.note && p.status !== 'paid' ? `<small>${escape(p.note)}</small>` : ''}${p.names && p.shares > 1 ? `<small>${escape(p.names.join(', '))}</small>` : ''}</div>
+      ${organizer && p.withdrawals?.length ? p.withdrawals.map(r => `<small class="withdrawal-time">${escape(r.name)} · ถอน ${escape(withdrawalTime(r.withdrawnAt))}</small>`).join('') : ''}${p.note && p.status !== 'paid' ? `<small>${escape(p.note)}</small>` : ''}${p.slipExpired ? '<small class="muted">สลิปถูกลบตามอายุการเก็บแล้ว</small>' : ''}${p.names && p.shares > 1 ? `<small>${escape(p.names.join(', '))}</small>` : ''}</div>
       <div class="actions">
        ${p.hasSlip ? `<button type="button" data-action="slip" data-payer="${p.id}">ดูสลิป</button>` : ''}
        ${organizer && p.hasSlip && p.aiCheck && window.SlipCheckText?.stale(p.aiCheck) ? `<button type="button" data-action="ai-recheck" data-payer="${p.id}">ตรวจอีกครั้ง</button>` : ''}
@@ -716,9 +716,23 @@
          `<details><summary>${title} (${list.length})</summary>${list.map(billRow).join('')}</details>`,
      )
      .join('')}
+   ${slipStorageBar(adminList.slipStorage)}
    <details class="tools"><summary>⋯ ตั้งค่า</summary>
     <div class="actions"><button type="button" data-action="reload">อัปเดต</button><button type="button" data-action="set-promptpay">ตั้งค่าเลขพร้อมเพย์เริ่มต้น</button><button type="button" data-action="mention-diagnostics">ตรวจแท็กบิล LINE</button></div></details>`;
     return zone('admin', 'ผู้จัดการ · รีวิวบิล', 'สำหรับผู้จัด', inner);
+  }
+  // Slip storage use (organizer home) with the "clear old slips now" button; the
+  // confirmation is drawn into #slipPruneBox, never a browser dialog.
+  const megabytes = bytes => (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0);
+  function slipStorageBar(storage) {
+    if (!storage) return '';
+    const pct = Math.min(100, Math.round((storage.used / storage.limit) * 100));
+    return `<div class="slip-storage${pct >= 80 ? ' warn' : ''}">
+     <div class="h"><span>พื้นที่เก็บสลิป ${megabytes(storage.used)} / ${megabytes(storage.limit)} MB (${pct}%)</span>
+     <button type="button" data-action="slip-prune-preview">🧹 ล้างสลิปเก่าเดี๋ยวนี้</button></div>
+     <span class="bar"><i style="width:${pct}%"></i></span>
+     ${pct >= 80 ? '<small>พื้นที่ใกล้เต็ม ถ้าเต็มแล้วจะแนบสลิปไม่ได้ ลองกดล้างสลิปเก่า</small>' : ''}
+     <div id="slipPruneBox" hidden></div></div>`;
   }
   async function openDraft() {
     if (!adminList) throw Error('กรุณาเข้าสู่ระบบผู้จัด');
@@ -1261,6 +1275,28 @@
     if (!target || busy) return;
     const action = target.dataset.action;
     const payer = bill?.payers.find(p => p.id === target.dataset.payer);
+    if (action === 'slip-prune-preview')
+      return run(async () => {
+        const box = root.querySelector('#slipPruneBox');
+        const { prunable } = await request('slip-storage');
+        box.hidden = false;
+        box.innerHTML = prunable.slips
+          ? `<p>จะลบสลิป ${prunable.slips} ใบ ได้พื้นที่คืนประมาณ ${megabytes(prunable.bytes)} MB ลบแล้วเปิดดูสลิปเหล่านี้ไม่ได้อีก</p>
+             <div class="actions"><button type="button" class="primary" data-action="slip-prune">ยืนยันลบ</button><button type="button" data-action="slip-prune-cancel">ยกเลิก</button></div>`
+          : '<p>ยังไม่มีสลิปที่ครบกำหนดลบ (บิลจ่ายครบหรือยกเลิกเกิน 30 วัน, คนที่จ่ายแล้วในบิลที่ยังค้างเกิน 60 วัน)</p>';
+      });
+    if (action === 'slip-prune-cancel') {
+      root.querySelector('#slipPruneBox').hidden = true;
+      return;
+    }
+    if (action === 'slip-prune')
+      return run(async () => {
+        const result = await post('slip-prune', {});
+        await load();
+        message(
+          `ลบสลิปแล้ว ${result.removed.slips} ใบ · ได้พื้นที่คืน ${megabytes(result.removed.bytes)} MB`,
+        );
+      });
     if (action === 'mention-diagnostics')
       return run(async () => {
         const response = await fetch('/api/line?mentionDiagnostics=1&club=' + club, {
