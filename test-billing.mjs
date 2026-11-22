@@ -396,7 +396,7 @@ test('public uploads auto-pay the selected row, slips stay private, and only clo
   await prunePaidSlips(f.env);
   assert.equal(countSlips(), 1);
   const fill = f.slips.prepare('INSERT INTO bill_slips VALUES (?, ?, ?, ?, ?)');
-  fill.run('full', 'another-bill', 'image/jpeg', 250_000_000, slip);
+  fill.run('full', 'another-bill', 'image/jpeg', 400_000_000, slip);
   assert.equal((await upload(bua)).status, 507);
   assert.equal((await read())[1].status, 'unpaid');
   f.slips.prepare("DELETE FROM bill_slips WHERE key='full'").run();
@@ -708,4 +708,139 @@ test('organizer changes after payments announce themselves: PromptPay, undo cash
     kind: 'resubmit',
     payload: { billId: id, payerId: nut.id },
   });
+});
+
+// ---- slip retention (M6): cancelled bills, long-open bills, storage use, clear-now ----
+async function billWithSlips(f, cookie, date = '2026-10-01') {
+  const { id } = await (
+    await f.request('/api/billing', { method: 'POST', payload: { ...draft, date }, cookie })
+  ).json();
+  const path = '/api/billing?bill=' + id;
+  const view = await (await f.request(path, { cookie })).json();
+  const pay = p =>
+    f.request(
+      path +
+        '&action=upload&' +
+        new URLSearchParams({ amount: p.amount, paymentRevision: view.paymentRevision }),
+      { method: 'POST', token: p.token, body: slip },
+    );
+  return { id, path, view, pay };
+}
+const slipCount = f => f.slips.prepare('SELECT COUNT(*) AS n FROM bill_slips').get().n;
+const payloadOf = (f, id) =>
+  JSON.parse(f.db.prepare('SELECT payload FROM bills WHERE id=?').get(id).payload);
+
+test('slips of a cancelled bill are removed 30 days after it was cancelled', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  const b = await billWithSlips(f, cookie);
+  assert.equal((await b.pay(b.view.payers[0])).status, 200);
+  const revision = (await (await f.request(b.path, { cookie })).json()).revision;
+  const cancel = await f.request(b.path + '&action=cancel', {
+    method: 'POST',
+    cookie,
+    payload: { revision },
+  });
+  assert.equal(cancel.status, 200);
+  const cancelledAt = payloadOf(f, b.id).cancelledAt;
+  assert(Number.isFinite(cancelledAt));
+  await prunePaidSlips(f.env, cancelledAt + 29 * 86400000);
+  assert.equal(slipCount(f), 1);
+  await prunePaidSlips(f.env, cancelledAt + 31 * 86400000);
+  assert.equal(slipCount(f), 0);
+  assert.equal(
+    f.db.prepare('SELECT slips_removed FROM bills WHERE id=?').get(b.id).slips_removed,
+    1,
+  );
+});
+
+test('a cancelled bill without cancelledAt (older data) loses its slips 60 days after its date', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  const b = await billWithSlips(f, cookie, '2026-10-01');
+  assert.equal((await b.pay(b.view.payers[0])).status, 200);
+  const payload = payloadOf(f, b.id);
+  payload.cancelled = true;
+  f.db.prepare('UPDATE bills SET payload=? WHERE id=?').run(JSON.stringify(payload), b.id);
+  await prunePaidSlips(f.env, Date.parse('2026-11-25T12:00:00+07:00'));
+  assert.equal(slipCount(f), 1);
+  await prunePaidSlips(f.env, Date.parse('2026-12-02T12:00:00+07:00'));
+  assert.equal(slipCount(f), 0);
+});
+
+test('in a bill still open, a paid row loses its slip after 60 days; the others keep theirs', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  const b = await billWithSlips(f, cookie);
+  const [nut] = b.view.payers;
+  assert.equal((await b.pay(nut)).status, 200);
+  const paidAt = payloadOf(f, b.id).payers[0].paidAt;
+  await prunePaidSlips(f.env, paidAt + 59 * 86400000);
+  assert.equal(slipCount(f), 1);
+  // Bua (unpaid) keeps the bill open; a second slip from Bua uploaded later stays.
+  const [, bua] = b.view.payers;
+  assert.equal((await b.pay(bua)).status, 200);
+  const payload = payloadOf(f, b.id);
+  payload.payers[1].status = 'review';
+  f.db
+    .prepare('UPDATE bills SET payload=?, closed_at=NULL WHERE id=?')
+    .run(JSON.stringify(payload), b.id);
+  await prunePaidSlips(f.env, paidAt + 61 * 86400000);
+  assert.equal(slipCount(f), 1);
+  const after = payloadOf(f, b.id);
+  assert.equal(after.payers[0].slipGone, true);
+  assert.equal(after.payers[0].status, 'paid');
+  assert.equal(after.payers[1].slipGone, undefined);
+  const view = await (await f.request(b.path, { cookie })).json();
+  assert.equal(view.payers[0].hasSlip, false);
+  assert.equal(view.payers[0].slipExpired, true);
+  assert.equal(view.payers[1].hasSlip, true);
+  const slipPath = b.path + '&action=slip&payer=' + nut.id;
+  assert.equal((await f.request(slipPath, { cookie })).status, 404);
+  const reject = await f.request(b.path + '&action=review', {
+    method: 'POST',
+    cookie,
+    payload: { payer: nut.id, status: 'rejected', note: 'x', receiptId: view.payers[0].receiptId },
+  });
+  assert.equal(reject.status, 409);
+});
+
+test('organizers see slip storage use and can clear old slips at once', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  const b = await billWithSlips(f, cookie);
+  for (const p of b.view.payers) assert.equal((await b.pay(p)).status, 200);
+  const list = await (await f.request('/api/billing', { cookie })).json();
+  assert.deepEqual(list.slipStorage, { used: slip.length * 2, limit: 400e6 });
+  // Not old enough yet: nothing to clear.
+  let preview = await (await f.request('/api/billing?action=slip-storage', { cookie })).json();
+  assert.deepEqual(preview.prunable, { slips: 0, bytes: 0 });
+  f.db.prepare('UPDATE bills SET closed_at=? WHERE id=?').run(Date.now() - 31 * 86400000, b.id);
+  preview = await (await f.request('/api/billing?action=slip-storage', { cookie })).json();
+  assert.deepEqual(preview.prunable, { slips: 2, bytes: slip.length * 2 });
+  assert.equal(slipCount(f), 2);
+  assert.equal(
+    (await f.request('/api/billing?action=slip-prune', { method: 'POST', payload: {} })).status,
+    401,
+  );
+  const cleared = await (
+    await f.request('/api/billing?action=slip-prune', { method: 'POST', payload: {}, cookie })
+  ).json();
+  assert.deepEqual(cleared.removed, { slips: 2, bytes: slip.length * 2 });
+  assert.equal(cleared.used, 0);
+  assert.equal(slipCount(f), 0);
+});
+
+test('SLIP_STORAGE_MB sets the slip storage cap', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  f.env.SLIP_STORAGE_MB = '1';
+  const b = await billWithSlips(f, cookie);
+  await f.request('/api/billing', { cookie }); // creates the slip table
+  f.slips
+    .prepare('INSERT INTO bill_slips VALUES (?, ?, ?, ?, ?)')
+    .run('big', 'other', 'image/jpeg', 1e6 - 5, slip);
+  assert.equal((await b.pay(b.view.payers[0])).status, 507);
+  f.env.SLIP_STORAGE_MB = 'oops';
+  assert.equal((await b.pay(b.view.payers[0])).status, 200);
 });

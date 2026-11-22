@@ -16,6 +16,7 @@
     "LINE_MEMBER_AUTH_ENABLED": "true",
     "ATTENDANCE_START": "2026-11-17",
     "SLIP_AI_ENABLED": "true",
+    "SLIP_STORAGE_MB": "400",
     "SLIP_AI_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct"
   },
   "ai": { "binding": "AI" },

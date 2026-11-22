@@ -370,7 +370,7 @@ async function route(req, env, admin, club) {
         amount: p.amount,
         status: p.status,
         ...(p.method ? { method: p.method } : {}),
-        hasSlip: Boolean(p.slipKey) && !row.slips_removed,
+        hasSlip: Boolean(p.slipKey) && !row.slips_removed && !p.slipGone,
         url: link.href,
       };
     });

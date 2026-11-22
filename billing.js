@@ -16,7 +16,20 @@ import { SLIPS_SQL, SQL } from './schema.js';
 
 const day = 86400000;
 const maxSlipBytes = 1024 * 1024;
-const maxStoredSlipBytes = 250 * 1000 * 1000;
+// Slip storage cap in MB (env SLIP_STORAGE_MB). The default leaves room under the
+// 500 MB per-database limit of Cloudflare's free D1 plan for indexes and overhead.
+const DEFAULT_SLIP_STORAGE_MB = 400;
+export const slipLimitBytes = env => {
+  const mb = Number(env?.SLIP_STORAGE_MB);
+  return (Number.isInteger(mb) && mb >= 1 && mb <= 10000 ? mb : DEFAULT_SLIP_STORAGE_MB) * 1e6;
+};
+// How long slips are kept: a paid-in-full or cancelled bill keeps them 30 days; a
+// cancelled bill from before `cancelledAt` was recorded counts from its date (60 days);
+// in a bill still open because someone never paid, a paid row keeps its slip 60 days.
+const KEEP_CLOSED_DAYS = 30,
+  KEEP_CANCELLED_DAYS = 30,
+  KEEP_OLD_CANCELLED_DAYS = 60,
+  KEEP_PAID_ROW_DAYS = 60;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const idPattern = /^[a-f0-9]{32}$/;
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -180,7 +193,13 @@ function paymentView(p, privateView, admin, slipsRemoved) {
     shares: shares.length,
     ...(p.method ? { method: p.method } : {}),
     ...(privateView
-      ? { names: shares.map(x => x.name), note, paidAt, hasSlip: Boolean(slipKey) && !slipsRemoved }
+      ? {
+          names: shares.map(x => x.name),
+          note,
+          paidAt,
+          hasSlip: Boolean(slipKey) && !slipsRemoved && !p.slipGone,
+          ...(slipKey && (slipsRemoved || p.slipGone) ? { slipExpired: true } : {}),
+        }
       : {}),
     ...(admin
       ? {
@@ -733,6 +752,12 @@ export async function billingRoute(req, env, admin, club, ctx) {
         getMemberPromptPay(db, member?.userId),
       ]);
       const promptpay = myPromptpay || setting?.promptpay || env.BILL_PROMPTPAY || '';
+      // Preview of the "clear old slips now" button: what the rules would remove today.
+      if (action === 'slip-storage')
+        return json({
+          ...(await slipStorage(env)),
+          prunable: await prunePaidSlips(env, Date.now(), { limit: 500, dryRun: true }),
+        });
       if (action === 'sessions') {
         const date = url.searchParams.get('date');
         const existing = validDate(date)
@@ -762,7 +787,12 @@ export async function billingRoute(req, env, admin, club, ctx) {
         try {
           const keys = parsed
             .filter(b => !b.cancelled && !b.closed_at && !b.slips_removed)
-            .flatMap(b => b.payers.map(p => p.slipKey).filter(Boolean))
+            .flatMap(b =>
+              b.payers
+                .filter(p => !p.slipGone)
+                .map(p => p.slipKey)
+                .filter(Boolean),
+            )
             .slice(0, 150);
           for (const [key, value] of await slipChecksFor(db, keys)) checks.set(key, value);
         } catch (error) {
@@ -784,15 +814,22 @@ export async function billingRoute(req, env, admin, club, ctx) {
               amount: p.amount,
               status: p.status,
               ...(p.method ? { method: p.method } : {}),
-              hasSlip: Boolean(p.slipKey),
+              hasSlip: Boolean(p.slipKey) && !p.slipGone,
             })),
           };
         }),
         storageReady: Boolean(env.SLIPS_DB),
+        slipStorage: await slipStorage(env),
         promptpay,
       });
     }
     if (req.method !== 'POST') return fail('Method not allowed', 405);
+    // The organizer's "clear old slips now": the nightly rules, run at once.
+    if (action === 'slip-prune') {
+      if (!env.SLIPS_DB) return fail('ระบบรับสลิปยังไม่พร้อม', 503);
+      const removed = await prunePaidSlips(env, Date.now(), { limit: 500 });
+      return json({ ok: true, removed, ...(await slipStorage(env)) });
+    }
     const input = await readLimitedJson(req);
     if (action === 'promptpay') {
       if (!promptPayPattern.test(input?.promptpay || ''))
@@ -900,7 +937,8 @@ export async function billingRoute(req, env, admin, club, ctx) {
     const target =
       payer || (manager ? bill.payers.find(p => p.id === url.searchParams.get('payer')) : null);
     if (!target) return fail('ไม่มีสิทธิ์ดูสลิป', 403);
-    if (bill.slips_removed || !target.slipKey || !env.SLIPS_DB) return fail('ไม่พบสลิป', 404);
+    if (bill.slips_removed || target.slipGone) return fail('สลิปนี้ถูกลบตามอายุการเก็บแล้ว', 404);
+    if (!target.slipKey || !env.SLIPS_DB) return fail('ไม่พบสลิป', 404);
     const slip = await env.SLIPS_DB.prepare('SELECT content_type, body FROM bill_slips WHERE key=?')
       .bind(target.slipKey)
       .first();
@@ -970,11 +1008,12 @@ export async function billingRoute(req, env, admin, club, ctx) {
         `INSERT INTO bill_slips (key, bill_id, content_type, bytes, body)
    SELECT ?, ?, ?, ?, ? WHERE (SELECT COALESCE(SUM(bytes), 0) FROM bill_slips) + ? <= ?`,
       )
-      .bind(key, id, type, bytes.length, bytes.buffer, bytes.length, maxStoredSlipBytes)
+      .bind(key, id, type, bytes.length, bytes.buffer, bytes.length, slipLimitBytes(env))
       .run();
     if (!stored.meta.changes) return fail('พื้นที่เก็บสลิปเต็ม กรุณาแจ้งผู้จัด', 507);
     const oldKey = target.slipKey,
       now = Date.now();
+    delete target.slipGone;
     Object.assign(target, {
       status: 'paid',
       method: 'transfer',
@@ -1016,7 +1055,7 @@ export async function billingRoute(req, env, admin, club, ctx) {
     if (!slipAiEnabled(env)) return fail('ยังไม่เปิดใช้การตรวจสลิปด้วย AI', 503);
     const target = payload.payers.find(p => p.id === input?.payer);
     const stored =
-      target?.slipKey && !bill.slips_removed && env.SLIPS_DB
+      target?.slipKey && !target.slipGone && !bill.slips_removed && env.SLIPS_DB
         ? await env.SLIPS_DB.prepare('SELECT content_type, body FROM bill_slips WHERE key=?')
             .bind(target.slipKey)
             .first()
@@ -1034,6 +1073,9 @@ export async function billingRoute(req, env, admin, club, ctx) {
   if (action === 'cancel' || action === 'restore') {
     if (input?.revision !== bill.revision) return fail('บิลเปลี่ยนแล้ว กรุณาโหลดใหม่', 409);
     payload.cancelled = action === 'cancel';
+    // When it was cancelled: its slips are removed 30 days later (prunePaidSlips).
+    if (payload.cancelled) payload.cancelledAt = Date.now();
+    else delete payload.cancelledAt;
     payload.paymentRevision = bill.revision + 1;
     if (!(await updateBill(db, bill, payload))) return fail('บิลเปลี่ยนแล้ว กรุณาโหลดใหม่', 409);
     const label = billLabel(bill),
@@ -1147,6 +1189,7 @@ export async function billingRoute(req, env, admin, club, ctx) {
       (target.status !== 'review' &&
         !(target.status === 'paid' && target.method !== 'cash' && input.status === 'rejected')) ||
       bill.slips_removed ||
+      target.slipGone ||
       !target.slipKey ||
       target.slipKey.split('/').at(-1) !== input.receiptId
     )
@@ -1340,17 +1383,48 @@ export async function billingLineText(env, scope, origin) {
   ].join('\n\n');
 }
 
-export async function prunePaidSlips(env) {
-  if (!env.DB || !env.SLIPS_DB) return;
-  await prepare(env.DB);
-  const { results } = await env.DB.prepare(
-    'SELECT id, revision, slips_removed FROM bills WHERE closed_at<=? AND slips_removed<>1 ORDER BY closed_at LIMIT 10',
-  )
-    .bind(Date.now() - 30 * day)
-    .all();
-  if (!results.length) return;
+// Slip storage in use (bytes) and its cap, for the organizer's bills page.
+async function slipStorage(env) {
+  if (!env.SLIPS_DB) return null;
   await prepareSlips(env.SLIPS_DB);
-  for (const { id, revision, slips_removed } of results) {
+  const row = await env.SLIPS_DB.prepare(
+    'SELECT COALESCE(SUM(bytes),0) AS used FROM bill_slips',
+  ).first();
+  return { used: row.used, limit: slipLimitBytes(env) };
+}
+const marksFor = list => list.map(() => '?').join(',');
+// Removes slips past their keeping time (see KEEP_* above), at most `limit` bills per
+// call: whole bills (paid in full, or cancelled), then single paid rows of bills still
+// open. Returns { slips, bytes } removed, or what would be removed with `dryRun`.
+export async function prunePaidSlips(env, now = Date.now(), { limit = 30, dryRun = false } = {}) {
+  const total = { slips: 0, bytes: 0 };
+  if (!env.DB || !env.SLIPS_DB) return total;
+  await prepare(env.DB);
+  await prepareSlips(env.SLIPS_DB);
+  const count = async (where, values) => {
+    const row = await env.SLIPS_DB.prepare(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(bytes),0) AS bytes FROM bill_slips WHERE ' + where,
+    )
+      .bind(...values)
+      .first();
+    total.slips += row.n;
+    total.bytes += row.bytes;
+  };
+  const oldCancelledBefore = new Date(now + 7 * 3600000 - KEEP_OLD_CANCELLED_DAYS * day)
+    .toISOString()
+    .slice(0, 10);
+  const { results: whole } = await env.DB.prepare(
+    `SELECT id, revision, slips_removed FROM bills WHERE slips_removed<>1 AND (closed_at<=? OR (
+       COALESCE(json_extract(payload,'$.cancelled'),0)=1 AND COALESCE(json_extract(payload,'$.cancelledAt'),
+         CASE WHEN substr(session_date,1,10)<? THEN 0 END)<=?)) ORDER BY COALESCE(closed_at,0) LIMIT ?`,
+  )
+    .bind(now - KEEP_CLOSED_DAYS * day, oldCancelledBefore, now - KEEP_CANCELLED_DAYS * day, limit)
+    .all();
+  for (const { id, revision, slips_removed } of whole) {
+    if (dryRun) {
+      await count('bill_id=?', [id]);
+      continue;
+    }
     if (!slips_removed) {
       const claim = await env.DB.prepare(
         'UPDATE bills SET slips_removed=2, revision=revision+1 WHERE id=? AND revision=? AND slips_removed=0',
@@ -1359,11 +1433,40 @@ export async function prunePaidSlips(env) {
         .run();
       if (!claim.meta.changes) continue;
     }
+    await count('bill_id=?', [id]);
     await env.SLIPS_DB.prepare('DELETE FROM bill_slips WHERE bill_id=?').bind(id).run();
     await env.DB.prepare('UPDATE bills SET slips_removed=1 WHERE id=? AND slips_removed=2')
       .bind(id)
       .run();
   }
+  const { results: rows } = await env.DB.prepare(
+    `SELECT b.id, json_extract(p.value,'$.slipKey') AS slip_key FROM bills b, json_each(b.payload,'$.payers') p
+     WHERE b.closed_at IS NULL AND b.slips_removed=0 AND COALESCE(json_extract(b.payload,'$.cancelled'),0)=0
+       AND json_extract(p.value,'$.status')='paid' AND json_extract(p.value,'$.slipKey') IS NOT NULL
+       AND COALESCE(json_extract(p.value,'$.slipGone'),0)=0 AND json_extract(p.value,'$.paidAt')<=?
+     LIMIT ?`,
+  )
+    .bind(now - KEEP_PAID_ROW_DAYS * day, limit * 20)
+    .all();
+  const byBill = new Map();
+  for (const r of rows) byBill.set(r.id, [...(byBill.get(r.id) ?? []), r.slip_key]);
+  for (const [id, keys] of [...byBill].slice(0, limit)) {
+    await count('key IN (' + marksFor(keys) + ')', keys);
+    if (dryRun) continue;
+    // Slips first, then the marks: a mark lost to a conflict is retried on the next run
+    // (deleting an already deleted slip is a no-op), and no stored image is left behind.
+    await env.SLIPS_DB.prepare('DELETE FROM bill_slips WHERE key IN (' + marksFor(keys) + ')')
+      .bind(...keys)
+      .run();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const bill = await readBill(env.DB, id);
+      if (!bill) break;
+      const payload = JSON.parse(bill.payload);
+      for (const p of payload.payers) if (keys.includes(p.slipKey)) p.slipGone = true;
+      if (await updateBill(env.DB, bill, payload)) break;
+    }
+  }
+  return total;
 }
 
 // No private payer tokens are placed in group messages. The LIFF destination
