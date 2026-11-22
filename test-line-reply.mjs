@@ -11,8 +11,9 @@ import { createNotice, noticeDay } from './line-notices.js';
 import { badgeImage, rosterBubble } from './line-roster-card.js';
 import { owedMessage, paidBubble } from './line-bill-card.js';
 import { cupResultBubble, gamesBubble, leaderboardBubble } from './line-board-cards.js';
-import { nudgeDay, claimNudge, releaseNudge } from './line-nudge.js';
+import { nudgeDay, claimNudge, releaseNudge, pruneLineRows } from './line-nudge.js';
 import { flexProblems } from './scripts/flex-problems.mjs';
+import { SQL } from './schema.js';
 
 const origin = 'https://example.com',
   group = 'C' + 'a'.repeat(32);
@@ -1979,7 +1980,7 @@ test('nudgeDay: the Thai day only starts at 08:00', () => {
   assert.equal(at('2026-11-18T00:30:00+07:00'), null);
 });
 
-test('claimNudge: one claim per group per day, releasable, old rows pruned', async t => {
+test('claimNudge: one claim per group per day, releasable', async t => {
   const f = fixture(t);
   assert.equal(await claimNudge(f.env, group, '2026-11-18'), true);
   assert.equal(await claimNudge(f.env, group, '2026-11-18'), false);
@@ -1987,14 +1988,30 @@ test('claimNudge: one claim per group per day, releasable, old rows pruned', asy
   assert.equal(await claimNudge(f.env, 'C' + 'b'.repeat(32), '2026-11-18'), true);
   await releaseNudge(f.env, group, '2026-11-18');
   assert.equal(await claimNudge(f.env, group, '2026-11-18'), true);
-  f.db
-    .prepare('INSERT INTO line_daily_nudges VALUES (?,?,?)')
-    .run(group, '2026-11-01', Date.now() - 8 * 86400000);
-  await claimNudge(f.env, group, '2026-11-20');
-  assert.equal(
-    f.db.prepare('SELECT COUNT(*) n FROM line_daily_nudges WHERE day=?').get('2026-11-01').n,
-    0,
-  );
+});
+
+test('pruneLineRows: the nightly cron drops week-old nudge claims, event ids and notice codes', async t => {
+  const f = fixture(t);
+  const now = Date.now(),
+    old = now - 8 * 86400000,
+    recent = now - 86400000;
+  await claimNudge(f.env, group, '2026-11-20', recent);
+  f.db.prepare('INSERT INTO line_daily_nudges VALUES (?,?,?)').run(group, '2026-11-01', old);
+  f.db.prepare(SQL.lineReplyEvents).run();
+  f.db.prepare('INSERT INTO line_reply_events VALUES (?,?)').run('old', old);
+  f.db.prepare('INSERT INTO line_reply_events VALUES (?,?)').run('new', recent);
+  f.db.prepare(SQL.lineNotices).run();
+  f.db.prepare("INSERT INTO line_notices VALUES ('aaaaa','sena','paid','{}',?,NULL)").run(old);
+  f.db.prepare("INSERT INTO line_notices VALUES ('bbbbb','sena','paid','{}',?,NULL)").run(recent);
+  await pruneLineRows(f.env, now);
+  const ids = sql =>
+    f.db
+      .prepare(sql)
+      .all()
+      .map(r => Object.values(r)[0]);
+  assert.deepEqual(ids('SELECT day FROM line_daily_nudges'), ['2026-11-20']);
+  assert.deepEqual(ids('SELECT id FROM line_reply_events'), ['new']);
+  assert.deepEqual(ids('SELECT code FROM line_notices'), ['bbbbb']);
 });
 
 // --- morning bill nudge: first plain message of the Thai day gets the open bills ---
@@ -2040,15 +2057,36 @@ test('morning nudge: the next Thai day reminds again while bills stay open', asy
   assert.equal(f.calls.length, 2);
 });
 
-test('morning nudge: silent without open bills, reminds once one appears', async t => {
+test('morning nudge: without open bills it checks once, stays quiet all day, reminds the next day', async t => {
   const f = await billFixture(t);
   f.db.prepare('UPDATE bills SET closed_at=1').run();
   await f.hook([morning(f)]);
   assert.equal(f.calls.length, 0);
-  assert.equal(nudgeRows(f), 0);
+  assert.equal(nudgeRows(f), 1);
+  // Later messages that day neither search the bills nor write anything.
   f.db.prepare('UPDATE bills SET closed_at=NULL').run();
+  const seen = [];
+  const prepare = f.env.DB.prepare.bind(f.env.DB);
+  f.env.DB.prepare = sql => (seen.push(sql), prepare(sql));
   await f.hook([morning(f, 'อีกที', '09:10')]);
+  f.env.DB.prepare = prepare;
+  assert.equal(f.calls.length, 0);
+  assert(!seen.some(sql => /FROM bills|^\s*(INSERT|UPDATE|DELETE)/i.test(sql)), seen.join('\n'));
+  await f.hook([morning(f, 'พรุ่งนี้', '09:00', future(1))]);
   assert.equal(f.calls.length, 1);
+});
+
+test('morning nudge: once the day is used, a message makes no database writes', async t => {
+  const f = await billFixture(t);
+  await f.hook([morning(f)]);
+  assert.equal(f.calls.length, 1);
+  const seen = [];
+  const prepare = f.env.DB.prepare.bind(f.env.DB);
+  f.env.DB.prepare = sql => (seen.push(sql), prepare(sql));
+  await f.hook([morning(f, 'คุยต่อ', '10:00')]);
+  f.env.DB.prepare = prepare;
+  assert.equal(f.calls.length, 1);
+  assert(!seen.some(sql => /^\s*(INSERT|UPDATE|DELETE)/i.test(sql)), seen.join('\n'));
 });
 
 test('morning nudge: a failed reply is retried by the next message', async t => {

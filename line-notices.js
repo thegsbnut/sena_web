@@ -38,11 +38,8 @@ async function prepare(db) {
 }
 
 export async function createNotice(db, { club, kind, payload }, now = Date.now()) {
+  // Week-old codes are removed by the nightly cron (pruneLineRows in line-nudge.js).
   await prepare(db);
-  await db
-    .prepare('DELETE FROM line_notices WHERE created_at<?')
-    .bind(now - 7 * day)
-    .run();
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomCode();
     const inserted = await db

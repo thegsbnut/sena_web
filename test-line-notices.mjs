@@ -66,13 +66,13 @@ test('a notice is claimed once, expires after a day and can be released', async 
   assert.equal(await claimNotice(db, 'zzzzz', now), null);
 });
 
-test('old notices are pruned when a new one is created', async t => {
+test('creating a notice writes only its own row (old codes go in the nightly cron)', async t => {
   const db = d1(t),
     now = Date.parse('2026-11-14T10:00:00Z');
   const old = await createNotice(db, { club: 'sena', kind: 'paid', payload: {} }, now);
   await createNotice(db, { club: 'sena', kind: 'paid', payload: {} }, now + 8 * 86400000);
   const row = await db.prepare('SELECT code FROM line_notices WHERE code=?').bind(old).first();
-  assert.equal(row, undefined);
+  assert.equal(row?.code, old);
 });
 
 test('notice reports from the phone are logged with whitelisted fields only', async () => {

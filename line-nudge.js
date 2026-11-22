@@ -3,6 +3,7 @@ import { billingLineMessages } from './billing.js';
 import { flexRejected, rosterOf, siteOrigin } from './line-reply.js';
 import { flexFallback } from './line-roster-card.js';
 import { logError } from './log.js';
+import { memberMode } from './member.js';
 import { SQL } from './schema.js';
 
 const DAY_MS = 86400000;
@@ -25,11 +26,10 @@ async function prepare(db) {
 }
 
 // True only for the caller that gets to send today's reminder for this group.
+// Old rows are removed by the nightly cron (pruneLineRows), not here: this runs for
+// chat messages and every write counts against D1's daily write limit.
 export async function claimNudge(env, group, day, now = Date.now()) {
   await prepare(env.DB);
-  await env.DB.prepare('DELETE FROM line_daily_nudges WHERE claimed_at<?')
-    .bind(now - 7 * DAY_MS)
-    .run();
   const claim = await env.DB.prepare(
     'INSERT OR IGNORE INTO line_daily_nudges (group_id,day,claimed_at) VALUES (?,?,?)',
   )
@@ -99,15 +99,24 @@ export async function morningNudge(event, env) {
     !group ||
     !event.replyToken ||
     event.mode === 'standby' ||
-    !env.LINE_CHANNEL_ACCESS_TOKEN
+    !env.LINE_CHANNEL_ACCESS_TOKEN ||
+    // Bill replies need member login (billingLineMessages): nothing to send without it.
+    !memberMode(env) ||
+    !env.LINE_LIFF_ID
   )
     return;
   const day = nudgeDay(Number.isFinite(event.timestamp) ? event.timestamp : Date.now());
   if (!day) return;
-  const { results } = await env.DB.prepare('SELECT club FROM line_groups WHERE group_id=?')
-    .bind(group)
+  // One read answers both questions (is the group linked, was today handled), so a
+  // chatty group costs one read per message and no writes once the day is claimed.
+  await env.DB.prepare(SQL.lineGroups).run();
+  await prepare(env.DB);
+  const { results } = await env.DB.prepare(
+    'SELECT g.club, EXISTS(SELECT 1 FROM line_daily_nudges n WHERE n.group_id=g.group_id AND n.day=?) AS done FROM line_groups g WHERE g.group_id=?',
+  )
+    .bind(day, group)
     .all();
-  if (!results.length) return;
+  if (!results.length || results.some(r => r.done)) return;
   const scope = results.length > 1 ? 'all' : results[0].club;
   if (!(await claimNudge(env, group, day))) return;
   try {
@@ -115,7 +124,9 @@ export async function morningNudge(event, env) {
       rosterOf: rosterOf(env),
       quietIfEmpty: true,
     });
-    if (!messages?.length) return await releaseNudge(env, group, day);
+    // No open bills: keep the claim so later messages today do not search again.
+    // A bill opened later today is announced by its own notice card.
+    if (!messages?.length) return;
     await reply(env, event, messages);
   } catch (error) {
     logError('line-nudge:send', error);
@@ -123,5 +134,20 @@ export async function morningNudge(event, env) {
       logError('line-nudge:release', releaseError),
     );
     throw error;
+  }
+}
+
+// Nightly cron: drop week-old bookkeeping rows of the LINE bot (daily nudge claims,
+// answered webhook events, notice codes) in one place instead of on every message.
+export async function pruneLineRows(env, now = Date.now()) {
+  if (!env.DB) return;
+  const before = now - 7 * DAY_MS;
+  for (const [schema, sql] of [
+    [SQL.lineDailyNudges, 'DELETE FROM line_daily_nudges WHERE claimed_at<?'],
+    [SQL.lineReplyEvents, 'DELETE FROM line_reply_events WHERE created_at<?'],
+    [SQL.lineNotices, 'DELETE FROM line_notices WHERE created_at<?'],
+  ]) {
+    await env.DB.prepare(schema).run();
+    await env.DB.prepare(sql).bind(before).run();
   }
 }

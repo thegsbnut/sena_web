@@ -4,6 +4,7 @@ import { clubOf, isClub, DEFAULT_CLUB } from './clubs.js';
 import { memberRoute, memberFor, memberMode, memberIsAdmin } from './member.js';
 import { billingRoute, prunePaidSlips, billIdFromCode } from './billing.js';
 import { pruneSlipChecks } from './slip-check.js';
+import { pruneLineRows } from './line-nudge.js';
 import { lineAdmin, lineWebhook } from './line.js';
 import { bookingRoute, scheduledBookings } from './booking.js';
 import { backupsRoute, prepareBackups } from './backups.js';
@@ -191,6 +192,7 @@ export default {
       ctx.waitUntil(scheduledBookings(env).catch(error => logError('cron:bookings', error)));
       ctx.waitUntil(prunePaidSlips(env).catch(error => logError('cron:prune-slips', error)));
       ctx.waitUntil(pruneSlipChecks(env).catch(error => logError('cron:prune-slip-checks', error)));
+      ctx.waitUntil(pruneLineRows(env).catch(error => logError('cron:prune-line-rows', error)));
     }
   },
   async fetch(req, env, ctx) {

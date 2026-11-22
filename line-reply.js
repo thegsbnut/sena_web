@@ -30,7 +30,6 @@ import {
 
 const defaultBookingUrl = 'https://sena-web.thegsbnut.workers.dev/court#booking';
 const clubs = CLUB_IDS;
-const day = 86400000;
 const thaiDay = new Intl.DateTimeFormat('th-TH', {
   weekday: 'long',
   day: 'numeric',
@@ -1011,11 +1010,8 @@ export async function replyToGroupCommand(event, env) {
     collectUrls = Object.fromEntries(clubs.map(club => [club, collectUrl(env, club)])),
     now = new Date();
   const db = env.DB;
+  // Week-old event ids are removed by the nightly cron (pruneLineRows in line-nudge.js).
   await db.prepare(SQL.lineReplyEvents).run();
-  await db
-    .prepare('DELETE FROM line_reply_events WHERE created_at<?')
-    .bind(+now - 7 * day)
-    .run();
   const id = await eventKey(event);
   const claim = await db
     .prepare('INSERT OR IGNORE INTO line_reply_events (id,created_at) VALUES (?,?)')
