@@ -218,6 +218,41 @@ test('round robin covers every pair once and separates consecutive teams', () =>
     if (n === 3 || n === 4) assert.equal(globalThis.Sena.cupRestConflicts(matches), 2);
   }
 });
+test('eight players on one court rotate through everyone instead of two fixed groups of four', () => {
+  // Strict resting with eight players forced games 1,3,5,… and 2,4,6,… to be the same two groups
+  // all night. Now up to two players may stay on so everyone shares a court with everyone.
+  const womens = t => t.every(p => p.gender === 'F');
+  const bookingRule = (a, b) => womens(a) === womens(b);
+  const lock = { round: 5, ids: ['p0', 'p1', 'p2', 'p3'] };
+  for (let run = 0; run < 24; run++) {
+    const genders = ['MMMMMMMM', 'FFMMMMMM', 'FFFFMMMM'][run % 3];
+    const players = [...genders].map((g, i) => ({ id: 'p' + i, lv: 3 + (i % 4), gender: g }));
+    const { schedule, counts } =
+      run % 4 === 3
+        ? globalThis.Sena.generate(players, 10, [lock])
+        : globalThis.Sena.generate(players, 10, [], 3, 40, {
+            matchAllowed: run % 2 ? bookingRule : globalThis.Sena.valid,
+            randomWeight: 3,
+          });
+    assert(
+      Object.values(counts).every(c => c === 5),
+      JSON.stringify(counts),
+    );
+    const met = new Set(),
+      doubles = {};
+    schedule.forEach(({ ids, locked }, r) => {
+      for (let a = 0; a < 4; a++)
+        for (let b = a + 1; b < 4; b++) met.add([ids[a], ids[b]].sort().join('|'));
+      if (!r) return;
+      const carried = ids.filter(id => schedule[r - 1].ids.includes(id));
+      assert(carried.length <= (locked || schedule[r - 1].locked ? 0 : 2));
+      assert(!carried.some(id => schedule[r - 2]?.ids.includes(id)), 'three in a row');
+      for (const id of carried) doubles[id] = (doubles[id] || 0) + 1;
+    });
+    assert(met.size >= 26, `pairs met: ${met.size} of 28`);
+    if (genders === 'MMMMMMMM') assert(Object.values(doubles).every(d => d <= 1));
+  }
+});
 test('pairing spreads partners and opponents across ten players without breaking the rules', () => {
   const lv = [3, 4, 5, 5, 6, 6, 7, 7, 8, 4];
   const players = lv.map((l, i) => ({ id: 'p' + i, lv: l, gender: i % 5 === 1 ? 'F' : 'M' }));

@@ -771,6 +771,13 @@ test('Bangkok date boundary, holiday acknowledgement, skip and organizer closure
     409,
   );
 });
+// With exactly eight players (the only size these tests use) up to two may stay on for the next
+// game so the groups mix, but nobody plays three games in a row.
+const assertRest = (rounds, i) => {
+  const carried = rounds[i].ids.filter(id => rounds[i - 1].ids.includes(id));
+  assert(carried.length <= 2, 'at most two players stay on');
+  assert(!carried.some(id => rounds[i - 2]?.ids.includes(id)), 'nobody plays three in a row');
+};
 test('a full regular roster saves schedules respecting rest and mixed-gender rules without exposing levels', async () => {
   const f = fixture(),
     { data } = await f.open(players.slice(0, 8).map(p => p.id));
@@ -780,7 +787,7 @@ test('a full regular roster saves schedules respecting rest and mixed-gender rul
     for (let i = 0; i < rounds.length; i++) {
       const ids = rounds[i].ids;
       assert.equal(new Set(ids).size, 4);
-      if (i) assert(!ids.some(id => rounds[i - 1].ids.includes(id)));
+      if (i) assertRest(rounds, i);
       assert(
         globalThis.Sena.valid(
           ids.slice(0, 2).map(id => players.find(p => p.id === id)),
@@ -973,7 +980,7 @@ test('updated booking draw balances levels, preserves rest and pairs women’s d
       const ids = round.ids;
       const women = team => team.every(id => roster.find(p => p.id === id).gender === 'F');
       assert.equal(women(ids.slice(0, 2)), women(ids.slice(2)));
-      if (i) assert(!ids.some(id => session.schedule.schedule[i - 1].ids.includes(id)));
+      if (i) assertRest(session.schedule.schedule, i);
     }
     return session.schedule.schedule;
   };

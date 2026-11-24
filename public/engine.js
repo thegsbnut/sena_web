@@ -15,6 +15,13 @@
     // Stepping on court and seeing nobody new (all three already met today) is what feels repetitive.
     STALE_STEP = 150,
     STALE_SCORE = 150,
+    // Exactly eight players on one court: strict resting forces the same two groups of four all
+    // night, so up to two players may stay on for the next game. Spread those doubles out and
+    // try to have every pair share a court at least once.
+    CARRY_STEP = 60,
+    CARRY_SCORE = 600,
+    UNMET_STEP = 40,
+    UNMET_SCORE = 400,
     // Cap the polish work so a big roster stays cheap inside the Worker.
     POLISH_BUDGET = 2500;
   const pairings = ([a, b, c, d]) => [
@@ -34,7 +41,8 @@
     const sampleAbove = matchAllowed !== valid && players.length > 8 ? 7 : 8;
     if (players.length > 24) throw Error('รองรับผู้เล่นที่เลือกสูงสุด 24 คนต่อครั้ง');
     if (players.length < 8) throw Error('ต้องมีอย่างน้อย 8 คน เพื่อให้ทุกคนพักในรอบถัดไป');
-    const ids = new Set(players.map(p => p.id));
+    const n8 = players.length === 8,
+      ids = new Set(players.map(p => p.id));
     const lm = {};
     for (const l of locks) {
       if (l.round < 1 || l.round > rounds || lm[l.round]) throw Error('รอบล็อกซ้ำหรืออยู่นอกตาราง');
@@ -47,8 +55,10 @@
     for (let r = 2; r <= rounds; r++)
       if (lm[r] && lm[r - 1] && lm[r].some(p => lm[r - 1].includes(p)))
         throw Error('คู่พิเศษทำให้ผู้เล่นลงติดกัน');
+    let maxCarry = n8 ? 2 : 0;
     const n = players.length,
       fair = (rounds * 4) / n,
+      cap = Math.ceil(fair),
       at = new Map(players.map((p, i) => [p, i]));
     const key = (a, b) => {
       const i = at.get(a),
@@ -67,16 +77,34 @@
     const staleIn = (q, met) =>
       q.filter((p, i) => q.every((o, j) => i === j || met[key(p, o)] > 0)).length;
     const seen = new Uint8Array(n * n);
-    // How many times, over the whole schedule in order, someone steps on court with no new face.
-    function staleCount(games) {
+    const doubles = new Int16Array(n);
+    // Order-dependent penalty over the whole schedule: someone stepping on court with no new face,
+    // plus (eight players only) back-to-back games, squared per player, and pairs that never met.
+    function orderScore(games) {
       seen.fill(0);
-      let stale = 0;
-      for (const q of games) {
-        stale += staleIn(q, seen);
+      doubles.fill(0);
+      let score = 0;
+      games.forEach((q, r) => {
+        score += staleIn(q, seen) * STALE_SCORE;
         for (const k of meetings(q)) seen[k] = 1;
-      }
-      return stale;
+        if (maxCarry && r)
+          for (const p of q)
+            if (games[r - 1].includes(p)) score += (2 * doubles[at.get(p)]++ + 1) * CARRY_SCORE;
+      });
+      if (maxCarry)
+        for (let i = 0; i < n; i++)
+          for (let j = i + 1; j < n; j++) if (!seen[i * n + j]) score += UNMET_SCORE;
+      return score;
     }
+    // Game q may follow prev (and prev2 before it): nobody plays three in a row, at most maxCarry
+    // players stay on, and locked games always get fully rested players.
+    const carryOk = (q, prev, prev2, locked) => {
+      if (!prev) return true;
+      const carried = q.filter(p => prev.includes(p));
+      return carried.length <= (locked ? 0 : maxCarry) && !carried.some(p => prev2?.includes(p));
+    };
+    const orderOk = games =>
+      games.every((q, r) => !r || carryOk(q, games[r - 1], games[r - 2], lm[r] || lm[r + 1]));
     const diffOf = q => Math.abs(q[0].lv + q[1].lv - q[2].lv - q[3].lv);
     // Running tallies for one schedule; add(q, ±1) updates them and returns the score change,
     // so the polish step can try thousands of swaps cheaply.
@@ -114,8 +142,7 @@
     // so afterwards try swapping a resting player in, or re-pairing a game, and keep any change
     // that lowers the whole-schedule score (fewer repeat partners/opponents, same fairness).
     function polish(games, t) {
-      let stale = staleCount(games);
-      const rests = (r, p) => !games[r - 1]?.includes(p) && !games[r + 1]?.includes(p);
+      let stale = orderScore(games);
       // Try a list of edits ([[round, newGame], ...]); keep it if every game stays legal and the score drops.
       let budget = POLISH_BUDGET;
       const attempt = edits => {
@@ -126,9 +153,9 @@
           d += t.add(olds[i], -1) + t.add(o, 1);
           games[r] = o;
         });
-        const restOk = edits.every(([r, o]) => o.every(p => rests(r, p)));
-        const nextStale = restOk ? staleCount(games) : stale;
-        d += (nextStale - stale) * STALE_SCORE;
+        const restOk = orderOk(games);
+        const nextStale = restOk ? orderScore(games) : stale;
+        d += nextStale - stale;
         if (restOk && d < -1e-9) {
           stale = nextStale;
           return true;
@@ -141,6 +168,25 @@
         return false;
       };
       const swap = (q, from, to) => q.map(p => (p === from ? to : p));
+      // Eight players may end up with unequal game counts after carrying someone on: first let a
+      // player with too many games hand a seat to one with too few (outside the polish budget).
+      const count = p => t.counts[at.get(p)];
+      for (let fixed = maxCarry > 0; fixed;) {
+        fixed = false;
+        for (let r = 0; r < games.length && !fixed; r++) {
+          if (lm[r + 1]) continue;
+          for (const x of games[r]) {
+            if (count(x) <= fair) continue;
+            fixed = players.some(
+              y =>
+                count(y) < fair &&
+                !games[r].includes(y) &&
+                pairings(swap(games[r], x, y)).some(o => (budget++, attempt([[r, o]]))),
+            );
+            if (fixed) break;
+          }
+        }
+      }
       for (let pass = 0, improved = true; improved && budget > 0; pass++) {
         improved = false;
         for (let r = 0; r < games.length; r++) {
@@ -183,12 +229,26 @@
         locked: !!lm[i + 1],
       }));
     const drafts = [];
-    for (let trial = 0; trial < trials; trial++) {
+    // Carrying players on can paint the greedy pass into a corner (e.g. the only players left with
+    // games to play can't form a legal match), so allow extra attempts; if none ever completes,
+    // fall back to strict resting.
+    for (
+      let trial = 0;
+      drafts.length < trials && (trial < trials || (maxCarry && trial < trials + 300));
+      trial++
+    ) {
+      if (maxCarry && trial === trials + 299 && !drafts.length) {
+        maxCarry = 0;
+        trial = -1;
+        continue;
+      }
       const t = tally(),
         { counts, pairs, met } = t,
         games = [];
       let prev = [],
+        prev2 = [],
         failed = false;
+      const carried = new Int16Array(n);
       for (let r = 1; r <= rounds; r++) {
         let candidates = [];
         const next = lm[r + 1] || [];
@@ -199,7 +259,7 @@
           }
           candidates = [lm[r]];
         } else {
-          const avail = players.filter(p => !prev.includes(p) && !next.includes(p));
+          const avail = players.filter(p => (maxCarry || !prev.includes(p)) && !next.includes(p));
           if (candidateLimit && avail.length > sampleAbove) {
             for (let sample = 0; sample < candidateLimit; sample++) {
               const pool = avail.slice(),
@@ -225,7 +285,12 @@
         let chosen = null,
           min = Infinity;
         for (const q of candidates) {
-          if (!allowed(q)) continue;
+          if (
+            !allowed(q) ||
+            (maxCarry &&
+              (!carryOk(q, prev, prev2, lm[r - 1]) || q.some(p => counts[at.get(p)] >= cap)))
+          )
+            continue;
           let s =
             q.reduce((s, p) => s + counts[at.get(p)] * COUNT_STEP, 0) +
             diffOf(q) * 4 +
@@ -234,6 +299,10 @@
             meetings(q).reduce((s, k) => s + met[k] * MEET_STEP, 0) +
             staleIn(q, met) * STALE_STEP +
             Math.random() * randomWeight;
+          if (maxCarry) {
+            for (const p of q) if (prev.includes(p)) s += (carried[at.get(p)] * 4 + 1) * CARRY_STEP;
+            for (const k of meetings(q)) if (!met[k]) s -= UNMET_STEP;
+          }
           if (s < min) {
             min = s;
             chosen = q;
@@ -243,12 +312,14 @@
           failed = true;
           break;
         }
+        for (const p of chosen) if (prev.includes(p)) carried[at.get(p)]++;
+        prev2 = prev;
         prev = chosen;
         t.add(chosen, 1);
         games.push(chosen);
       }
       if (failed || (acceptSchedule && !acceptSchedule(toSchedule(games)))) continue;
-      drafts.push({ games, t, score: t.score + staleCount(games) * STALE_SCORE });
+      drafts.push({ games, t, score: t.score + orderScore(games) });
     }
     if (!drafts.length) throw Error('ยังจัดตารางตามเงื่อนไขนี้ไม่ได้ ลองเพิ่มผู้เล่นหรือลดคู่ล็อก');
     const draft = drafts.reduce((a, b) => (b.score < a.score ? b : a));
