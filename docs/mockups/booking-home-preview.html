@@ -1,0 +1,489 @@
+<title>SENA Court หน้าจองใหม่</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one phone-width column (the LIFF view) with a sticky header + bottom tab bar; on wide screens a notes column sits beside it. Colors follow public/style.css. */
+:root {
+  --head: #173f35;
+  --head-2: #1f5446;
+  --lime: #d4ee86;
+  --on-lime: #173f35;
+  --paper: #f6f7f0;
+  --card: #ffffff;
+  --ink: #203c34;
+  --muted: #6b776f;
+  --line: #e0e5da;
+  --ok: #3f7d2c;
+  --ok-bg: #ebf5cf;
+  --warn: #a8620f;
+  --warn-bg: #fbefd9;
+  --full: #b1453a;
+  --full-bg: #f9e3df;
+  --gold: #94700f;
+  --gold-bg: #f7eed2;
+  --line-green: #06c755;
+  --shadow: 0 1px 2px rgba(23, 63, 53, 0.06), 0 4px 14px rgba(23, 63, 53, 0.06);
+  --font: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --head: #10302a; --head-2: #184237; --paper: #0e1a17; --card: #16261f; --ink: #e4ece5; --muted: #98a89e; --line: #263c34;
+    --ok: #a9d27a; --ok-bg: #22331c; --warn: #f0b562; --warn-bg: #382a14; --full: #f08c80; --full-bg: #3a201c; --gold: #e8c766; --gold-bg: #332b14;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --head: #10302a; --head-2: #184237; --paper: #0e1a17; --card: #16261f; --ink: #e4ece5; --muted: #98a89e; --line: #263c34;
+  --ok: #a9d27a; --ok-bg: #22331c; --warn: #f0b562; --warn-bg: #382a14; --full: #f08c80; --full-bg: #3a201c; --gold: #e8c766; --gold-bg: #332b14;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font: 15px/1.55 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 24px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; align-items: start; }
+@media (min-width: 900px) { .wrap { grid-template-columns: 440px 1fr; } .notes { position: sticky; top: 24px; } }
+
+/* demo switch */
+.demo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 12px; font-size: 13px; color: var(--muted); }
+.demo b { color: var(--ink); font-weight: 600; letter-spacing: 0.04em; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--card); }
+.seg button { border: 0; background: none; padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--head); color: #fff; }
+
+/* app shell */
+.app { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; overflow: clip; position: relative; min-width: 0; }
+@media (max-width: 520px) { .app { border: 0; border-radius: 0; margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); } }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--head); color: #fff; padding: 12px 16px 14px; display: grid; gap: 12px; }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-weight: 800; letter-spacing: 0.06em; font-size: 17px; }
+.brand span { color: var(--lime); }
+.me { display: flex; align-items: center; gap: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); border-radius: 999px; padding: 3px 10px 3px 3px; color: #fff; font-size: 13px; }
+.me i { width: 28px; height: 28px; border-radius: 50%; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 12px; }
+.login-mini { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--line-green); color: #fff; font-weight: 600; font-size: 13px; }
+.club { display: grid; grid-template-columns: 1fr 1fr; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 3px; }
+.club button { border: 0; background: none; color: rgba(255,255,255,0.75); border-radius: 9px; padding: 7px; font-weight: 600; font-size: 14px; }
+.club button[aria-pressed="true"] { background: var(--lime); color: var(--on-lime); }
+
+.body { padding: 16px; display: grid; gap: 16px; }
+
+/* next-up hero */
+.next { background: var(--head-2); color: #fff; border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+.next small { color: var(--lime); font-weight: 700; letter-spacing: 0.08em; font-size: 11px; }
+.next h2 { margin: 0; font-size: 22px; line-height: 1.25; text-wrap: balance; }
+.next p { margin: 0; color: rgba(255,255,255,0.78); font-size: 14px; }
+.next .status { display: inline-flex; align-items: center; gap: 6px; background: var(--lime); color: var(--on-lime); font-weight: 700; font-size: 13px; padding: 3px 10px; border-radius: 999px; justify-self: start; }
+.next .status.wait { background: #f5d48b; }
+.next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ghost { border: 1px solid rgba(255,255,255,0.25); background: none; color: #fff; border-radius: 10px; padding: 7px 12px; font-size: 13px; text-decoration: none; }
+.next.empty h2 { font-size: 19px; }
+.btn-line { border: 0; background: var(--line-green); color: #fff; font-weight: 700; border-radius: 12px; padding: 12px; font-size: 15px; }
+
+/* alert strip */
+.alert { display: flex; align-items: center; gap: 12px; background: var(--warn-bg); color: var(--ink); border-radius: 14px; padding: 10px 12px; border: 0; text-align: left; width: 100%; }
+.alert .dot { width: 34px; height: 34px; border-radius: 10px; background: var(--card); display: grid; place-items: center; font-weight: 800; color: var(--warn); flex: none; }
+.alert span { flex: 1; min-width: 0; font-size: 14px; }
+.alert span b { display: block; }
+.alert span small { color: var(--muted); }
+.alert em { font-style: normal; font-weight: 700; color: var(--warn); font-size: 14px; white-space: nowrap; }
+
+/* list */
+.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.list-head h3 { margin: 0; font-size: 17px; }
+.list-head small { color: var(--muted); font-size: 12px; }
+.days { display: grid; gap: 10px; }
+.day { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); display: grid; grid-template-columns: 54px 1fr; gap: 12px; padding: 12px; align-items: center; position: relative; }
+.day.is-mine { box-shadow: inset 0 0 0 2px var(--lime), var(--shadow); }
+.day.is-closed { opacity: 0.62; }
+.date { text-align: center; border-radius: 12px; background: var(--paper); padding-block: 6px; line-height: 1.1; }
+.date small { display: block; font-size: 12px; color: var(--muted); }
+.date b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.day.is-cup .date { background: var(--gold-bg); color: var(--gold); }
+.day.is-special .date { background: var(--gold-bg); }
+.day-main { min-width: 0; display: grid; gap: 6px; }
+.day-line { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.day-info { min-width: 0; border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 2px; }
+.day-info strong { font-size: 15px; }
+.day-info span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--gold-bg); color: var(--gold); }
+.tag.holiday { background: var(--paper); color: var(--muted); }
+.act { flex: none; border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 700; font-size: 14px; min-width: 92px; }
+.act.book { background: var(--head); color: #fff; }
+.act.wait { background: none; box-shadow: inset 0 0 0 1.5px var(--full); color: var(--full); }
+.act.mine { background: var(--lime); color: var(--on-lime); }
+.act.mine.waiting { background: #f5d48b; }
+.act.view { background: var(--paper); color: var(--ink); }
+.act:disabled { background: var(--paper); color: var(--muted); cursor: default; font-weight: 600; }
+.seats { display: flex; align-items: center; gap: 10px; }
+.bar { flex: 1; height: 6px; border-radius: 99px; background: var(--paper); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: var(--ok); }
+.tone-near .bar i { background: var(--warn); }
+.tone-full .bar i { background: var(--full); }
+.seats small { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.seats small b { color: var(--ok); }
+.tone-near .seats small b { color: var(--warn); }
+.tone-full .seats small b { color: var(--full); }
+.faces { display: flex; align-items: center; }
+.faces i { width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 2px solid var(--card); margin-left: -6px; font-style: normal; font-size: 10px; font-weight: 700; display: grid; place-items: center; color: var(--muted); }
+.faces i:first-child { margin-left: 0; }
+.faces i.me-face { background: var(--lime); color: var(--on-lime); }
+.faces span { font-size: 12px; color: var(--muted); margin-left: 6px; }
+.more { border: 1px dashed var(--line); background: none; border-radius: 14px; padding: 10px; color: var(--muted); font-size: 14px; }
+.foot { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
+
+/* tab bar */
+.tabs { position: sticky; bottom: 0; z-index: 5; background: var(--head); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 2px solid var(--lime); }
+.tabs button { border: 0; background: none; color: rgba(255,255,255,0.7); display: grid; justify-items: center; gap: 2px; font-size: 12px; padding: 6px 0; border-radius: 10px; position: relative; }
+.tabs button svg { width: 22px; height: 22px; }
+.tabs button[aria-current="page"] { background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.tabs .badge { position: absolute; top: 4px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 50%; background: #ff6b5a; }
+
+/* sheet */
+.scrim { position: absolute; inset: 0; background: rgba(10, 25, 20, 0.45); z-index: 20; display: flex; align-items: flex-end; }
+.sheet { background: var(--card); width: 100%; border-radius: 20px 20px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px; max-height: 88%; overflow: auto; animation: up 0.22s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+.grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); justify-self: center; }
+.sheet h3 { margin: 0; font-size: 19px; }
+.sheet .meta { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.locked { display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.locked i { width: 30px; height: 30px; border-radius: 50%; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 12px; }
+.locked span { flex: 1; }
+.locked em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--line-green); }
+.field-label { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--head); border-color: var(--head); color: #fff; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.check input { width: 20px; height: 20px; accent-color: var(--head); }
+select.friend { width: 100%; margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.primary { border: 0; background: var(--head); color: #fff; font-weight: 700; border-radius: 14px; padding: 14px; font-size: 16px; width: 100%; }
+.secondary { border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; font-size: 15px; width: 100%; }
+.danger { border: 0; background: var(--full-bg); color: var(--full); font-weight: 700; border-radius: 14px; padding: 13px; font-size: 15px; width: 100%; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+.note.warn { color: var(--warn); }
+.roster h4 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; }
+.roster h4 small { color: var(--muted); font-weight: 400; }
+.names { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.names li { background: var(--paper); border-radius: 10px; padding: 6px 8px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.names li.me-name { background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.names li.empty { background: none; border: 1px dashed var(--line); color: var(--muted); }
+.toast { position: absolute; left: 16px; right: 16px; bottom: 84px; z-index: 30; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px 14px; font-size: 14px; box-shadow: var(--shadow); }
+
+/* notes */
+.notes { min-width: 0; display: grid; gap: 14px; padding-block: 12px; }
+.notes h1 { margin: 0; font-size: 24px; text-wrap: balance; }
+.notes > p { margin: 0; color: var(--muted); max-width: 60ch; }
+.change { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; counter-reset: c; }
+.change li { background: var(--card); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); display: grid; gap: 4px; }
+.change b { font-size: 15px; }
+.change span { font-size: 14px; color: var(--muted); }
+.change s { color: var(--full); text-decoration-thickness: 1px; }
+</style>
+
+<div class="wrap">
+  <div>
+    <div class="demo" role="group" aria-label="สลับสถานะตัวอย่าง">
+      <b>ตัวอย่าง</b> ลองดูแบบ
+      <div class="seg">
+        <button type="button" id="demoIn" aria-pressed="true">ล็อกอินแล้ว</button>
+        <button type="button" id="demoOut" aria-pressed="false">ยังไม่ล็อกอิน</button>
+      </div>
+      <button type="button" class="seg" id="demoReset" style="padding:4px 12px;font-size:13px">เริ่มใหม่</button>
+    </div>
+
+    <div class="app" id="app">
+      <header class="top">
+        <div class="top-row">
+          <div class="brand"><span id="brandClub">SENA</span> COURT</div>
+          <div id="meSlot"></div>
+        </div>
+        <div class="club" role="group" aria-label="เลือกก๊วน">
+          <button type="button" data-club="sena" aria-pressed="true">ก๊วน Sena</button>
+          <button type="button" data-club="88" aria-pressed="false">ก๊วน 88</button>
+        </div>
+      </header>
+
+      <div class="body">
+        <section id="next" aria-live="polite"></section>
+        <button type="button" class="alert" id="bill">
+          <span class="dot">฿</span>
+          <span><b>บิลค้าง 1 รายการ</b><small>ค่าคอร์ต ศ. 20 พ.ย.</small></span>
+          <em>฿140 จ่าย ›</em>
+        </button>
+        <section>
+          <div class="list-head"><h3>เลือกวันตีแบด</h3><small id="updated">อัปเดต 18:42 น. ↻</small></div>
+        </section>
+        <div class="days" id="days"></div>
+        <button type="button" class="more" id="more">ดูวันถัดไปอีก 3 วัน</button>
+        <p class="foot">ถอนชื่อได้ไม่เสียค่าใช้จ่ายถึง 24 ชม. ก่อนเริ่ม · วันหยุดราชการงดจองอัตโนมัติ</p>
+      </div>
+
+      <nav class="tabs" aria-label="เมนูหลัก">
+        <button type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>จองคิว</button>
+        <button type="button" data-soon="บิล"><span class="badge"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>บิล</button>
+        <button type="button" data-soon="Cup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Cup</button>
+        <button type="button" data-soon="อันดับ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>อันดับ</button>
+      </nav>
+
+      <div id="layer"></div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <h1>หน้าจองแบบใหม่ ปรับอะไรบ้าง</h1>
+    <p>หน้าตัวอย่างนี้ใช้ข้อมูลสมมติ กดได้จริงทุกปุ่ม (จอง, ต่อคิวสำรอง, ถอนชื่อ, สลับก๊วน) แต่ไม่ได้ต่อกับระบบจริง</p>
+    <ol class="change">
+      <li><b>เปิดมาเห็นรอบของตัวเองก่อน</b><span>การ์ดบนสุดบอกรอบถัดไปที่ลงชื่อไว้ สถานะตัวจริง/สำรอง พร้อมปุ่มแผนที่และถอนชื่อ ไม่ต้องไล่หาในรายการ</span></li>
+      <li><b>จองได้ในปุ่มเดียวต่อวัน</b><span><s>ติ๊กวัน → แถบล่าง "ดำเนินการจอง" → เลือกชื่อ</s> เหลือกด "จอง" ที่การ์ด แล้วยืนยันในแผ่นล่าง ยังเลือกวันอื่นเพิ่มและพาเพื่อนได้ในแผ่นเดียวกัน</span></li>
+      <li><b>ปุ่มบอกสถานะในตัว</b><span>จอง / ต่อคิวสำรอง / ✓ ตัวจริง / ⏳ สำรอง #2 / เปิดจองวันที่… อ่านจากสีและคำบนปุ่มได้ทันที ไม่ต้องอ่านบรรทัดข้อความ</span></li>
+      <li><b>ที่นั่งเป็นแถบ + หน้าคนที่ไป</b><span>แถบเขียว/ส้ม/แดงตามความเต็ม และวงชื่อย่อของคนที่ลงแล้ว กดที่ชื่อวันเพื่อดูรายชื่อเต็ม</span></li>
+      <li><b>สลับก๊วนเป็นปุ่มคู่</b><span>แทน dropdown "เลือกก๊วน / สนาม" กดครั้งเดียวเห็นอีกก๊วนทันที</span></li>
+      <li><b>บิลค้างโผล่ในหน้าจอง</b><span>แถบสีส้มพาไปจ่าย และจุดแดงบนแท็บบิล คนที่ไม่มีบิลค้างจะไม่เห็นแถบนี้</span></li>
+      <li><b>ยังไม่ล็อกอินก็ดูได้</b><span>เห็นที่นั่งและรายชื่อ ปุ่มเปลี่ยนเป็น "ดูรายชื่อ" และการ์ดบนสุดชวนเข้าสู่ระบบด้วย LINE</span></li>
+      <li><b>ภาพ hero หายไป</b><span>บนมือถือพื้นที่บนสุดใช้กับข้อมูลที่ต้องใช้จริง เครื่องมือผู้จัดย้ายไปไว้ในชิปโปรไฟล์ (ไม่ได้แสดงในตัวอย่างนี้)</span></li>
+    </ol>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const ME = 'Nut';
+  const POOL = ['Bank','Ploy','Mint','Tong','Arm','Fern','Boss','Kaew','Jay','Pond','Beam','Nan','Ice','Oat','Pim','View','Toey','Gun','Max','Fah'];
+  const TODAY = new Date(2026, 10, 24);
+  const DOW = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+  const DOW_FULL = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function seed() {
+    const mk = (y, m, d, o) => ({ date: new Date(y, m, d), start: '19:00', end: '21:00', court: 'คอร์ต 3–4', cap: 12, wait: [], ...o });
+    return {
+      sena: [
+        mk(2026, 10, 25, { confirmed: [...POOL.slice(0, 8), ME] }),
+        mk(2026, 10, 27, { confirmed: POOL.slice(2, 12).concat('Fah') }),
+        mk(2026, 10, 30, { cup: true, cap: 16, court: 'คอร์ต 1–4', confirmed: POOL.slice(0, 16), wait: ['Max', 'Fah'] }),
+        mk(2026, 11, 2, { special: 'ตีวันพุธพิเศษ', venue: 'สนาม Smash Arena', start: '18:00', end: '20:00', court: 'คอร์ต 7', cap: 8, confirmed: POOL.slice(5, 9) }),
+        mk(2026, 11, 4, { opens: 'อ. 1 ธ.ค.', confirmed: [] }),
+        mk(2026, 11, 5, { holiday: 'วันพ่อแห่งชาติ', confirmed: [] }),
+      ],
+      '88': [
+        mk(2026, 10, 26, { start: '20:00', end: '22:00', court: 'คอร์ต 5', cap: 8, confirmed: POOL.slice(10, 15) }),
+        mk(2026, 10, 29, { start: '10:00', end: '12:00', court: 'คอร์ต 5–6', cap: 12, confirmed: POOL.slice(6, 18) }),
+        mk(2026, 11, 3, { start: '20:00', end: '22:00', court: 'คอร์ต 5', cap: 8, confirmed: POOL.slice(0, 2) }),
+      ],
+    };
+  }
+
+  let data = seed();
+  let club = 'sena';
+  let loggedIn = true;
+  let showAll = false;
+  let toastTimer;
+
+  const $ = s => document.querySelector(s);
+  const app = $('#app');
+  const layer = $('#layer');
+
+  const sessions = () => data[club];
+  const idOf = s => s.date.toISOString().slice(0, 10);
+  const find = id => sessions().find(s => idOf(s) === id);
+  const label = d => `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+  const longLabel = d => `${DOW_FULL[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+  const rel = d => {
+    const n = Math.round((d - TODAY) / 864e5);
+    return n === 0 ? 'วันนี้' : n === 1 ? 'พรุ่งนี้' : `อีก ${n} วัน`;
+  };
+  const initials = n => n.slice(0, 2).toUpperCase();
+  const myState = s => (s.confirmed.includes(ME) ? 'in' : s.wait.includes(ME) ? 'wait' : '');
+  const closed = s => !!(s.opens || s.holiday);
+  const tone = s => { const left = s.cap - s.confirmed.length; return left <= 0 ? 'full' : left <= 2 ? 'near' : 'open'; };
+
+  function renderMe() {
+    $('#meSlot').innerHTML = loggedIn
+      ? `<button type="button" class="me" id="meBtn"><i>${initials(ME)}</i>${esc(ME)} ▾</button>`
+      : `<button type="button" class="login-mini" id="loginMini">เข้าสู่ระบบ LINE</button>`;
+  }
+
+  function renderNext() {
+    const box = $('#next');
+    if (!loggedIn) {
+      box.className = 'next empty';
+      box.innerHTML = `<small>ยินดีต้อนรับ</small><h2>เข้าสู่ระบบด้วย LINE เพื่อจองคิว</h2><p>ดูวันและรายชื่อได้เลย แต่ต้องเข้าสู่ระบบก่อนลงชื่อหรือจ่ายบิล</p><button type="button" class="btn-line" data-login>เข้าสู่ระบบด้วย LINE</button>`;
+      return;
+    }
+    const mine = sessions().find(s => myState(s));
+    if (!mine) {
+      const open = sessions().find(s => !closed(s) && tone(s) !== 'full');
+      box.className = 'next empty';
+      box.innerHTML = `<small>รอบของคุณ</small><h2>ยังไม่ได้จองรอบไหน</h2><p>${open ? `รอบที่ว่างใกล้สุดคือ ${esc(longLabel(open.date))} เหลือ ${open.cap - open.confirmed.length} ที่` : 'ตอนนี้ยังไม่มีรอบที่ว่าง'}</p>${open ? `<button type="button" class="btn-line" style="background:var(--lime);color:var(--on-lime)" data-book="${idOf(open)}">จอง ${esc(label(open.date))}</button>` : ''}`;
+      return;
+    }
+    const st = myState(mine);
+    const pos = st === 'in' ? mine.confirmed.indexOf(ME) + 1 : mine.wait.indexOf(ME) + 1;
+    box.className = 'next';
+    box.innerHTML = `<small>รอบถัดไปของคุณ · ${rel(mine.date)}</small>
+      <h2>${esc(longLabel(mine.date))}<br>${mine.start}–${mine.end} น.</h2>
+      <p>${esc(mine.venue || 'สนามประจำ')} · ${esc(mine.court)}</p>
+      <span class="status ${st === 'wait' ? 'wait' : ''}">${st === 'in' ? `✓ ตัวจริง คนที่ ${pos}/${mine.cap}` : `⏳ สำรองคิวที่ ${pos}`}</span>
+      <div class="next-actions">
+        <button type="button" class="ghost" data-detail="${idOf(mine)}">ดูรายชื่อ</button>
+        <button type="button" class="ghost" data-soon="แผนที่สนาม">📍 แผนที่</button>
+        <button type="button" class="ghost" data-withdraw="${idOf(mine)}">ถอนชื่อ</button>
+      </div>`;
+  }
+
+  function actionFor(s) {
+    const id = idOf(s);
+    if (s.opens) return `<button type="button" class="act" disabled>เปิด ${esc(s.opens)}</button>`;
+    if (s.holiday) return `<button type="button" class="act" disabled>งดจอง</button>`;
+    if (!loggedIn) return `<button type="button" class="act view" data-detail="${id}">ดูรายชื่อ</button>`;
+    const st = myState(s);
+    if (st === 'in') return `<button type="button" class="act mine" data-detail="${id}">✓ ตัวจริง</button>`;
+    if (st === 'wait') return `<button type="button" class="act mine waiting" data-detail="${id}">⏳ สำรอง #${s.wait.indexOf(ME) + 1}</button>`;
+    if (tone(s) === 'full') return `<button type="button" class="act wait" data-book="${id}">ต่อคิวสำรอง</button>`;
+    return `<button type="button" class="act book" data-book="${id}">จอง</button>`;
+  }
+
+  function seatsFor(s) {
+    if (closed(s)) return `<div class="seats"><small>${s.holiday ? 'วันหยุด · งดจองอัตโนมัติ' : `ยังไม่เปิดรับจอง · ${s.cap} ที่`}</small></div>`;
+    const n = s.confirmed.length, left = s.cap - n;
+    const pct = Math.min(100, (n / s.cap) * 100);
+    const txt = left > 0 ? `<b>เหลือ ${left} ที่</b> · ${n}/${s.cap}` : `<b>เต็ม</b> · สำรอง ${s.wait.length} คน`;
+    const faces = s.confirmed.slice(-4).reverse();
+    return `<div class="seats"><div class="bar"><i style="width:${pct}%"></i></div><small>${txt}</small></div>
+      ${n ? `<div class="faces">${faces.map(f => `<i class="${f === ME ? 'me-face' : ''}">${esc(initials(f))}</i>`).join('')}${n > 4 ? `<span>+${n - 4} คน</span>` : ''}</div>` : ''}`;
+  }
+
+  function renderDays() {
+    const list = showAll ? sessions() : sessions().slice(0, 4);
+    $('#days').innerHTML = list.map(s => {
+      const st = loggedIn ? myState(s) : '';
+      const tags = [s.cup && '<span class="tag">🏆 Sena Cup</span>', s.special && `<span class="tag">⭐ ${esc(s.special)}</span>`, s.holiday && `<span class="tag holiday">☀ ${esc(s.holiday)}</span>`].filter(Boolean).join('');
+      return `<article class="day tone-${tone(s)} ${st ? 'is-mine' : ''} ${closed(s) ? 'is-closed' : ''} ${s.cup ? 'is-cup' : ''} ${s.special ? 'is-special' : ''}">
+        <div class="date"><small>${DOW[s.date.getDay()]}</small><b>${s.date.getDate()}</b><small>${MON[s.date.getMonth()]}</small></div>
+        <div class="day-main">
+          ${tags ? `<div class="tags">${tags}</div>` : ''}
+          <div class="day-line">
+            <button type="button" class="day-info" data-detail="${idOf(s)}" ${closed(s) ? 'disabled' : ''}><strong>${s.start}–${s.end} น.</strong><span>${esc(s.venue ? s.venue + ' · ' : '')}${esc(s.court)}</span></button>
+            ${actionFor(s)}
+          </div>
+          ${seatsFor(s)}
+        </div>
+      </article>`;
+    }).join('');
+    const hidden = sessions().length - list.length;
+    $('#more').hidden = hidden <= 0;
+    $('#more').textContent = `ดูวันถัดไปอีก ${hidden} วัน`;
+  }
+
+  function render() {
+    $('#brandClub').textContent = club === 'sena' ? 'SENA' : '88';
+    document.querySelectorAll('[data-club]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.club === club)));
+    $('#demoIn').setAttribute('aria-pressed', String(loggedIn));
+    $('#demoOut').setAttribute('aria-pressed', String(!loggedIn));
+    $('#bill').hidden = !loggedIn || club !== 'sena';
+    document.querySelector('.tabs .badge').hidden = $('#bill').hidden;
+    renderMe(); renderNext(); renderDays();
+  }
+
+  function toast(msg) {
+    clearTimeout(toastTimer);
+    const old = app.querySelector('.toast'); if (old) old.remove();
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    app.appendChild(t);
+    toastTimer = setTimeout(() => t.remove(), 2600);
+  }
+
+  function openSheet(html) {
+    layer.innerHTML = `<div class="scrim" data-close><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
+    const f = layer.querySelector('.sheet button, .sheet input'); if (f) f.focus();
+  }
+  const closeSheet = () => { layer.innerHTML = ''; };
+
+  function bookSheet(id) {
+    const s = find(id);
+    const full = tone(s) === 'full';
+    const others = sessions().filter(o => o !== s && !closed(o) && !myState(o));
+    const friends = POOL.filter(p => !s.confirmed.includes(p) && !s.wait.includes(p)).slice(0, 8);
+    openSheet(`
+      <div><h3>${full ? 'ต่อคิวสำรอง' : 'จอง'} ${esc(longLabel(s.date))}</h3><p class="meta">${s.start}–${s.end} น. · ${esc(s.venue || 'สนามประจำ')} · ${esc(s.court)}</p></div>
+      <div class="locked"><i>${initials(ME)}</i><span>จองในชื่อ <b>${esc(ME)}</b></span><em>LINE ✓</em></div>
+      ${full ? `<p class="note warn">ตัวจริงเต็มแล้ว คุณจะเป็นสำรองคิวที่ ${s.wait.length + 1} ถ้ามีคนถอน ระบบเลื่อนขึ้นให้และ Badbot แจ้งในกลุ่ม</p>` : ''}
+      ${others.length ? `<div><p class="field-label">จองวันอื่นด้วย</p><div class="chips">${others.map(o => `<button type="button" class="chip" aria-pressed="false" data-also="${idOf(o)}">${esc(label(o.date))}${tone(o) === 'full' ? ' (สำรอง)' : ''}</button>`).join('')}</div></div>` : ''}
+      <div><label class="check"><input type="checkbox" id="withFriend"> พาเพื่อนในก๊วนมาด้วย 1 คน</label><select class="friend" id="friend" hidden aria-label="เลือกเพื่อน">${friends.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
+      <button type="button" class="primary" id="confirmBook" data-id="${id}">ยืนยัน${full ? 'ต่อคิว' : 'จอง'} 1 วัน</button>`);
+  }
+
+  function detailSheet(id, confirmWithdraw = false) {
+    const s = find(id);
+    const st = loggedIn ? myState(s) : '';
+    const slots = Array.from({ length: s.cap }, (_, i) => s.confirmed[i]);
+    const foot = !loggedIn
+      ? `<button type="button" class="btn-line" data-login>เข้าสู่ระบบด้วย LINE เพื่อจอง</button>`
+      : st
+        ? confirmWithdraw
+          ? `<p class="note warn">ถอนชื่อจาก ${esc(label(s.date))}? ${st === 'in' && s.wait.length ? `${esc(s.wait[0])} (สำรองคิวแรก) จะได้เลื่อนเป็นตัวจริง` : 'ยังอยู่ในช่วงถอนฟรี'}</p><div class="row2"><button type="button" class="secondary" data-detail="${id}">ไม่ถอน</button><button type="button" class="danger" id="doWithdraw" data-id="${id}">ยืนยันถอนชื่อ</button></div>`
+          : `<p class="note">ถอนฟรีได้ถึง ${esc(label(new Date(s.date - 864e5)))} ${s.start} น.</p><button type="button" class="danger" data-withdraw="${id}">ถอนชื่อ</button>`
+        : `<button type="button" class="primary" data-book="${id}">${tone(s) === 'full' ? 'ต่อคิวสำรอง' : 'จองวันนี้'}</button>`;
+    openSheet(`
+      <div><h3>${esc(longLabel(s.date))}</h3><p class="meta">${s.start}–${s.end} น. · ${esc(s.venue || 'สนามประจำ')} · ${esc(s.court)}</p></div>
+      <div class="roster"><h4>ตัวจริง <small>${s.confirmed.length}/${s.cap}</small></h4><ol class="names">${slots.map((n, i) => n ? `<li class="${n === ME ? 'me-name' : ''}">${i + 1}. ${esc(n)}</li>` : `<li class="empty">${i + 1}. ว่าง</li>`).join('')}</ol></div>
+      ${s.wait.length ? `<div class="roster"><h4>สำรอง <small>${s.wait.length} คน</small></h4><ol class="names">${s.wait.map((n, i) => `<li class="${n === ME ? 'me-name' : ''}">${i + 1}. ${esc(n)}</li>`).join('')}</ol></div>` : ''}
+      ${foot}`);
+  }
+
+  function addMe(s, name = ME) {
+    if (s.confirmed.includes(name) || s.wait.includes(name)) return;
+    (s.confirmed.length < s.cap ? s.confirmed : s.wait).push(name);
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (t.matches('[data-close]')) return closeSheet();
+    const b = t.closest('button'); if (!b) return;
+    if (b.dataset.club) { club = b.dataset.club; showAll = false; return render(); }
+    if (b.id === 'demoIn' || b.id === 'demoOut') { loggedIn = b.id === 'demoIn'; closeSheet(); return render(); }
+    if (b.id === 'demoReset') { data = seed(); club = 'sena'; loggedIn = true; showAll = false; closeSheet(); render(); return toast('เริ่มตัวอย่างใหม่แล้ว'); }
+    if (b.hasAttribute('data-login') || b.id === 'loginMini') { loggedIn = true; closeSheet(); render(); return toast('เข้าสู่ระบบแล้ว (ตัวอย่าง) ในเว็บจริงจะพาไป LINE Login'); }
+    if (b.id === 'meBtn') return toast('ในเว็บจริงเปิดแผ่นโปรไฟล์ (JOB, พร้อมเพย์, เครื่องมือผู้จัด)');
+    if (b.id === 'bill') return toast('ในเว็บจริงพาไปแท็บบิลและเปิด QR ของบิลนี้');
+    if (b.id === 'more') { showAll = true; return renderDays(); }
+    if (b.dataset.soon) return toast(`ตัวอย่างนี้ไม่มีหน้า${b.dataset.soon}`);
+    if (b.dataset.book) return bookSheet(b.dataset.book);
+    if (b.dataset.detail) return detailSheet(b.dataset.detail);
+    if (b.dataset.withdraw) return detailSheet(b.dataset.withdraw, true);
+    if (b.dataset.also) { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); const n = 1 + layer.querySelectorAll('[data-also][aria-pressed="true"]').length; $('#confirmBook').textContent = `ยืนยันจอง ${n} วัน`; return; }
+    if (b.id === 'confirmBook') {
+      const s = find(b.dataset.id);
+      const picked = [s, ...[...layer.querySelectorAll('[data-also][aria-pressed="true"]')].map(c => find(c.dataset.also))];
+      const friend = $('#withFriend')?.checked ? $('#friend').value : '';
+      picked.forEach(p => { addMe(p); if (friend) addMe(p, friend); });
+      closeSheet(); render();
+      const st = myState(s);
+      return toast(`${st === 'in' ? 'จองแล้ว' : 'ต่อคิวแล้ว'} ${label(s.date)}${picked.length > 1 ? ` และอีก ${picked.length - 1} วัน` : ''}${friend ? ` (พร้อม ${friend})` : ''} · Badbot แจ้งในกลุ่มให้แล้ว`);
+    }
+    if (b.id === 'doWithdraw') {
+      const s = find(b.dataset.id);
+      const wasIn = s.confirmed.includes(ME);
+      s.confirmed = s.confirmed.filter(n => n !== ME); s.wait = s.wait.filter(n => n !== ME);
+      if (wasIn && s.wait.length) s.confirmed.push(s.wait.shift());
+      closeSheet(); render();
+      return toast(`ถอนชื่อจาก ${label(s.date)} แล้ว`);
+    }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'withFriend') $('#friend').hidden = !e.target.checked; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+  render();
+})();
+</script>
