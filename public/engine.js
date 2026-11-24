@@ -6,10 +6,11 @@
   // Weights: equal games per player first, then level balance, then spreading who plays
   // with/against whom. STEP = greedy per-game penalty, SCORE = whole-schedule penalty.
   const COUNT_STEP = 300,
+    DIFF_STEP = 10,
     PARTNER_STEP = 20,
     MEET_STEP = 5,
     COUNT_SCORE = 1000,
-    DIFF_SCORE = 5,
+    DIFF_SCORE = 20,
     PARTNER_SCORE = 20,
     MEET_SCORE = 5,
     // Stepping on court and seeing nobody new (all three already met today) is what feels repetitive.
@@ -59,6 +60,9 @@
     const n = players.length,
       fair = (rounds * 4) / n,
       cap = Math.ceil(fair),
+      // With eight players there is little else to optimise, so weigh level balance harder.
+      diffScore = n8 ? DIFF_SCORE * 4 : DIFF_SCORE,
+      diffStep = n8 ? DIFF_STEP * 4 : DIFF_STEP,
       at = new Map(players.map((p, i) => [p, i]));
     const key = (a, b) => {
       const i = at.get(a),
@@ -123,7 +127,7 @@
         met,
         score: n * fair * fair * COUNT_SCORE,
         add(q, sign) {
-          let d = diffOf(q) ** 2 * DIFF_SCORE * sign;
+          let d = diffOf(q) ** 2 * diffScore * sign;
           for (const p of q) {
             const i = at.get(p),
               old = counts[i];
@@ -293,7 +297,7 @@
             continue;
           let s =
             q.reduce((s, p) => s + counts[at.get(p)] * COUNT_STEP, 0) +
-            diffOf(q) * 4 +
+            diffOf(q) * diffStep +
             pairs[key(q[0], q[1])] * PARTNER_STEP +
             pairs[key(q[2], q[3])] * PARTNER_STEP +
             meetings(q).reduce((s, k) => s + met[k] * MEET_STEP, 0) +
