@@ -34,6 +34,12 @@ export async function loadTeamCup(db, club) {
     .first();
   return row ? { revision: row.revision, doc: JSON.parse(row.payload) } : null;
 }
+// True when `id` is the club's current Team Cup and it was set up as a test (🧪):
+// the leaderboard refuses to save it.
+export async function isTestTeamCup(db, club, id) {
+  const current = await loadTeamCup(db, club);
+  return !!(current && current.doc.id === id && current.doc.test);
+}
 // What anyone may see (Badbot cards): the guest view with today's roster names.
 export async function publicTeamCup(db, club) {
   const current = await loadTeamCup(db, club);
@@ -83,6 +89,7 @@ export function teamCupView(doc, players, { admin = false, side = null } = {}) {
     submitted: (doc.drafts || [null, null]).map(d => !!d),
     role: admin ? 'admin' : side !== null ? 'leader' : 'guest',
     side,
+    test: !!doc.test,
   };
   if (admin) view.lv = doc.lv;
   if (revealed || admin) view.finals = doc.finals;
@@ -162,6 +169,7 @@ export function applyAction(doc, input, { admin, side, players }) {
         status: 'draft',
         ...cleanSetup(input, players),
         drafts: [null, null],
+        ...(input.test === true ? { test: true } : {}),
       },
       notice: 'ready',
     };
@@ -298,7 +306,9 @@ export async function teamCupRoute(req, env, isAdmin, club = DEFAULT_CLUB, membe
   }
   const revision = await save(env.DB, club, current?.revision || 0, result.doc);
   if (!revision) return reply({ error: 'มีการแก้จากอีกเครื่อง กรุณาโหลดใหม่' }, 409);
+  // A test cup (🧪) never posts into the LINE group.
   let note = null;
+  if (result.doc.test) result.notice = null;
   if (result.notice === 'ready')
     note = await notice(env, club, 'teamCupReady', '⚔️ จัดทีม ' + cupLabel(club) + ' แล้ว', {
       id: result.doc.id,

@@ -3,6 +3,7 @@ import { baseline } from './leaderboard-data.js';
 import './public/team-cup-rules.js';
 import './public/engine.js';
 import { SQL, cupTableSql } from './schema.js';
+import { isTestTeamCup } from './team-cup.js';
 // Built-in spelling aliases (clubs.js) only fold legacy names together: who a player
 // IS comes from their roster id, so renaming someone keeps their Cup history.
 const canonicalName = (name, club = DEFAULT_CLUB) => {
@@ -477,6 +478,8 @@ export async function leaderboardRoute(req, env, isAdmin, club = DEFAULT_CLUB, m
           409,
         );
     }
+    if (input.cup.mode === 'team' && (await isTestTeamCup(env.DB, club, input.id)))
+      return reply({ error: '🧪 Team Cup นี้เป็นโหมดทดลอง บันทึกเข้า Leaderboard ไม่ได้' }, 400);
     const previous =
       input.revision > 0
         ? await env.DB.prepare(`SELECT payload FROM ${table} WHERE id=?`).bind(input.id).first()

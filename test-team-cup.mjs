@@ -436,3 +436,56 @@ test('buddy stats and history sync understand Team Cups', () => {
   open.matches[2].sb = '';
   assert.equal(globalThis.SenaCupHistory.complete(open), false);
 });
+
+// ---- 🧪 test mode ----
+import { leaderboardRoute } from './leaderboard.js';
+
+test('a test cup posts nothing to LINE and cannot be saved to the leaderboard', async t => {
+  const env = await setupDb(t);
+  let r = await call(env, { body: { ...setupBody, test: true }, admin: true });
+  assert.equal(r.status, 200, r.data.error);
+  assert.equal(r.data.notice, undefined);
+  assert.equal(r.data.cup.test, true);
+  assert.equal((await call(env, { method: 'GET' })).data.cup.test, true);
+  let rev = r.data.revision;
+  for (const [side, final, who] of [
+    [0, [0, 1], leader('a1')],
+    [1, [1, 2], leader('b1')],
+  ]) {
+    r = await call(env, {
+      body: { action: 'draft', side, order: R.draftPairs(5, final), revision: rev },
+      member: who,
+    });
+    rev = r.data.revision;
+  }
+  r = await call(env, { body: { action: 'reveal', revision: rev }, admin: true });
+  assert.equal(r.status, 200, r.data.error);
+  assert.equal(r.data.notice, undefined);
+  const cup = r.data.cup;
+  const history = {
+    mode: 'team',
+    title: 'ทดลอง',
+    date: '2026-12-12',
+    inBaseline: false,
+    teams: cup.teams.map(team => team.map(p => p.name)),
+    leaders: [0, 0],
+    matches: cup.matches.map((m, i) => ({ ...m, sa: 21, sb: i % 2 ? 23 : 10 })),
+  };
+  const save = async id => {
+    const res = await leaderboardRoute(
+      new Request('https://x/api/leaderboard', {
+        method: 'POST',
+        body: JSON.stringify({ id, revision: 0, cup: history }),
+      }),
+      env,
+      true,
+      'sena',
+    );
+    return { status: res.status, data: await res.json() };
+  };
+  const refused = await save(cup.id);
+  assert.equal(refused.status, 400);
+  assert.match(refused.data.error, /โหมดทดลอง/);
+  // a real (non-test) team cup with another id still saves
+  assert.equal((await save('real-cup')).status, 200);
+});

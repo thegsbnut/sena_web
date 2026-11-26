@@ -136,7 +136,11 @@
     if (!c || c.status === 'setup') body = isAdmin() ? setupView() : waitingView(c);
     else if (c.status === 'draft') body = teamsView(c) + draftView(c);
     else body = revealedView(c);
+    const banner = c?.test
+      ? '<div class="team-test">🧪 โหมดทดลอง · ไม่บันทึกผลเข้า Leaderboard · ไม่แจ้งกลุ่ม LINE</div>'
+      : '';
     box.innerHTML =
+      banner +
       body +
       (shareText
         ? `<div class="team-share"><p>ส่งข้อความนี้ในกลุ่ม LINE ให้ Badbot ตอบการ์ด:</p><code>${h(shareText)}</code><button type="button" class="secondary" data-tc="copy">คัดลอก</button></div>`
@@ -150,7 +154,7 @@
   // Organizer: assign 10/12 players, pick the leaders and the Final pairs.
   function startSetup() {
     const c = cup();
-    setup = { side: {}, leaders: [null, null], finals: [[], []], query: '' };
+    setup = { side: {}, leaders: [null, null], finals: [[], []], query: '', test: !!c?.test };
     if (c?.teams)
       c.teams.forEach((team, s) => {
         team.forEach(p => (setup.side[p.id] = s));
@@ -240,7 +244,7 @@
       return `<div class="team-col s${s}"><h4>${SIDE[s]} ทีม ${s ? 'B' : 'A'} <small>${ids.length} คน</small></h4>${rows || '<p class="hint">ยังไม่มีคน</p>'}<div class="team-final"><b>Final Showdown</b>${final}</div></div>`;
     };
     const problem = setupProblem();
-    return `<div class="team-setup"><h3>จัดทีม <small>กด 🔵/🔴 ใส่คนเข้าทีม · 👑 = หัวหน้า</small></h3><div class="team-cols">${team(0)}${team(1)}</div><p class="hint">${h(problem || 'พร้อมแล้ว ✓')}</p><button type="button" class="primary" data-tc="confirm" ${problem || busy ? 'disabled' : ''}>ยืนยันทีม · เริ่มดราฟ</button><p class="hint">Badbot แท็กหัวหน้าทั้งสองคน การ์ดในกลุ่มไม่บอกคู่ Final</p><details class="team-roster" open><summary>รายชื่อก๊วน</summary><input type="search" data-tc="query" placeholder="🔍 ค้นหาชื่อ" value="${h(setup.query)}" aria-label="ค้นหาผู้เล่น"><div class="team-pick">${list}</div></details></div>`;
+    return `<div class="team-setup"><h3>จัดทีม <small>กด 🔵/🔴 ใส่คนเข้าทีม · 👑 = หัวหน้า</small></h3><div class="team-cols">${team(0)}${team(1)}</div><p class="hint">${h(problem || 'พร้อมแล้ว ✓')}</p><label class="team-test-toggle"><input type="checkbox" data-tc="test" ${setup.test ? 'checked' : ''}> 🧪 โหมดทดลอง <small>ลองครบทุกขั้นได้ แต่บันทึกเข้า Leaderboard ไม่ได้ และไม่แจ้งกลุ่ม LINE</small></label><button type="button" class="primary" data-tc="confirm" ${problem || busy ? 'disabled' : ''}>${setup.test ? '🧪 ยืนยันทีม · เริ่มดราฟ (ทดลอง)' : 'ยืนยันทีม · เริ่มดราฟ'}</button><p class="hint">${setup.test ? 'โหมดทดลอง: Badbot ไม่โพสต์และไม่แท็กใคร' : 'Badbot แท็กหัวหน้าทั้งสองคน การ์ดในกลุ่มไม่บอกคู่ Final'}</p><details class="team-roster" open><summary>รายชื่อก๊วน</summary><input type="search" data-tc="query" placeholder="🔍 ค้นหาชื่อ" value="${h(setup.query)}" aria-label="ค้นหาผู้เล่น"><div class="team-pick">${list}</div></details></div>`;
   }
 
   function teamsView(c) {
@@ -323,11 +327,15 @@
         return `<div class="team-match ${m.final ? 'final' : ''} ${won}"><span class="mno">${m.final ? '🔒' : 'M' + (k + 1)}</span><span class="na">${name(k, 'a', 0, m)} / ${name(k, 'a', 1, m)}</span>${val('sa')}<span>:</span>${val('sb')}<span class="nb">${name(k, 'b', 0, m)} / ${name(k, 'b', 1, m)}</span></div>`;
       })
       .join('');
-    const finish =
-      admin && r.complete
-        ? `<button type="button" class="primary" data-tc="archive" ${busy ? 'disabled' : ''}>จบการแข่งขันและอัปเดต Leaderboard</button>`
-        : '';
-    return `${champ}${score}<div class="team-matches">${rows}</div>${admin ? '<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เพื่อนร่วมทีมเท่านั้น) · Leaderboard นับตามคนที่ลงจริง</p>' : ''}${finish}${admin ? '<button type="button" class="textbtn" data-tc="reset">ล้าง Team Cup นี้</button>' : ''}`;
+    // A test cup can only be cleared, never saved to the leaderboard.
+    const finish = !admin
+      ? ''
+      : c.test
+        ? `<button type="button" class="primary" data-tc="reset">🧪 จบการทดลอง (ล้างทิ้ง ไม่บันทึกผล)</button>`
+        : r.complete
+          ? `<button type="button" class="primary" data-tc="archive" ${busy ? 'disabled' : ''}>จบการแข่งขันและอัปเดต Leaderboard</button>`
+          : '';
+    return `${champ}${score}<div class="team-matches">${rows}</div>${admin ? '<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เพื่อนร่วมทีมเท่านั้น) · Leaderboard นับตามคนที่ลงจริง</p>' : ''}${finish}${admin && !c.test ? '<button type="button" class="textbtn" data-tc="reset">ล้าง Team Cup นี้</button>' : ''}`;
   }
 
   // ---- actions ----
@@ -406,6 +414,7 @@
         teams,
         leaders: setup.leaders,
         finals: [0, 1].map(s => finalState(s).pair),
+        test: setup.test,
       });
       if (ok) setup = null;
       return;
@@ -443,9 +452,24 @@
       return;
     } else if (act === 'sub')
       subPick = { match: +b.dataset.k, team: b.dataset.team, slot: +b.dataset.slot };
-    else if (act === 'archive') return archive();
-    else if (act === 'reset') {
-      if (!confirm('ล้าง Team Cup นี้ทั้งหมด? (ผลที่ยังไม่บันทึกจะหายไป)')) return;
+    else if (act === 'archive') {
+      const r = R.result(c.matches);
+      if (
+        !confirm(
+          `บันทึกผลเข้า Leaderboard จริงไหม?\n\n${teamLabel(c, r.winner)} แชมป์ (ชนะ ${r.wins[r.winner]}–${r.wins[1 - r.winner]}${r.byFinal ? ' · ตัดสินด้วย Final' : ''})\n🥇/💩 จะขึ้นหน้าชื่อทุกคนทันที\n\n⚠️ บันทึกแล้วลบในเว็บไม่ได้`,
+        )
+      )
+        return;
+      return archive();
+    } else if (act === 'reset') {
+      if (
+        !confirm(
+          c?.test
+            ? 'จบการทดลองและล้าง Team Cup นี้ทิ้ง? (ไม่มีอะไรถูกบันทึก)'
+            : 'ล้าง Team Cup นี้ทั้งหมด? (ผลที่ยังไม่บันทึกจะหายไป)',
+        )
+      )
+        return;
       setup = null;
       await post({ action: 'reset' });
       return;
@@ -461,6 +485,10 @@
   });
   box.addEventListener('change', async e => {
     const t = e.target;
+    if (t.dataset.tc === 'test') {
+      setup.test = t.checked;
+      return render();
+    }
     if (t.dataset.tc === 'final') {
       const s = +t.dataset.side,
         list = setup.finals[s].filter(id => id !== t.dataset.id);

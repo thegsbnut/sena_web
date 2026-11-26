@@ -439,3 +439,30 @@
     font-size: 11.5px;
   }
 }
+
+.team-test {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(135deg, #fff3c4 0 10px, #ffe9a0 10px 20px);
+  border: 1.5px dashed #b38600;
+  color: #5a4300;
+  font-weight: 800;
+  font-size: 13px;
+  text-align: center;
+}
+.team-test-toggle {
+  display: block;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed #b38600;
+  border-radius: 8px;
+  background: #fffbea;
+  font-weight: 800;
+}
+.team-test-toggle small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted, #43594a);
+  margin-left: 22px;
+}
