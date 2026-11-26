@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Team Cup Preview</title>
+<style>
+:root{--green:#092e24;--ink:#112a20;--lime:#dbfa30;--paper:#f6f2dd;--muted:#43594a;--line:#a2ad91;--a:#2f7de1;--b:#e0533d}
+*{box-sizing:border-box}
+body{margin:0;padding:32px;background-color:var(--green);background-image:radial-gradient(#315443 .8px,transparent 1px);background-size:7px 7px;font-family:"Noto Sans Thai","Sarabun",system-ui,sans-serif;color:var(--ink)}
+h1{color:#fffae6;font-style:italic;font-weight:950;margin:0 0 4px;letter-spacing:-.5px}
+.sub{color:#cfe0c6;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(3,390px);gap:28px;align-items:start}
+.cap{color:var(--lime);font-weight:900;margin:0 0 8px;font-size:15px}
+.cap small{display:block;color:#cfe0c6;font-weight:500;font-size:12.5px;margin-top:2px}
+.phone{background:var(--green);border:2px solid #3c5d4c;border-radius:26px;padding:14px 12px 18px;min-height:700px}
+.top{display:flex;justify-content:space-between;align-items:center;color:#fffae6;font-weight:950;font-style:italic;font-size:19px;padding:0 4px 10px}
+.top b{color:var(--lime)}
+.top .who{font-style:normal;font-size:11px;font-weight:700;border:1px solid #728d79;border-radius:99px;padding:4px 9px;color:var(--paper)}
+.panel{background:var(--paper);border:1px solid #8e9c7d;box-shadow:3px 4px 0 #031c14;border-radius:10px;padding:13px;margin-bottom:12px}
+.eyebrow{font-size:10.5px;letter-spacing:1.5px;font-weight:800;color:var(--muted)}
+h2{margin:2px 0 8px;font-size:19px;font-weight:900}
+h3{margin:0 0 6px;font-size:14.5px;font-weight:900}
+.hint{font-size:11.5px;color:var(--muted);margin:6px 0 0}
+.seg{display:flex;background:#e2e0c4;border:1px solid #8e9c7d;border-radius:99px;padding:3px;margin:6px 0 4px}
+.seg span{flex:1;text-align:center;padding:7px;border-radius:99px;font-weight:800;font-size:13px;color:var(--muted)}
+.seg .on{background:var(--ink);color:var(--lime)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.team{border-radius:8px;padding:8px;border:1.5px solid}
+.team.a{border-color:var(--a);background:#e8f0fb}
+.team.b{border-color:var(--b);background:#fbebe7}
+.team h4{margin:0 0 5px;font-size:13px}
+.team.a h4{color:#1d5fb4}.team.b h4{color:#b73a26}
+.p{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:3px 0;border-bottom:1px dashed #c9c6a8}
+.p:last-child{border:0}
+.lv{font-size:10.5px;background:#fff;border:1px solid #bbb;border-radius:5px;padding:0 4px;color:#444}
+.crown{font-size:10px;background:var(--ink);color:var(--lime);border-radius:4px;padding:0 4px;margin-left:3px}
+.final{margin-top:9px;background:#14382b;color:var(--paper);border-radius:8px;padding:8px 10px;font-size:12px}
+.final b{color:var(--lime)}
+.sel{color:var(--ink);display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #8e9c7d;border-radius:6px;padding:5px 8px;font-size:12px;margin-top:4px}
+.sel.dis{background:#eceadb;color:#6b7766}
+.btn{display:block;width:100%;text-align:center;border-radius:8px;padding:10px;font-weight:850;font-size:14px;margin-top:10px;border:1px solid #445321}
+.btn.primary{background:var(--lime);color:#102219}
+.btn.secondary{background:transparent;color:var(--ink);border-color:#8e9c7d}
+.btn.off{background:#d6d4bd;color:#7c8576;border-color:#b4b29a}
+.row{display:grid;grid-template-columns:34px 1fr;gap:6px;align-items:center;margin:5px 0}
+.mno{font-weight:900;font-size:12px;color:var(--muted)}
+.pair{background:#fff;border:1px solid #8e9c7d;border-radius:6px;padding:6px 8px;font-size:12.5px;display:flex;justify-content:space-between}
+.pair i{font-style:normal;color:#8a8f84}
+.pair.lock{background:#14382b;color:var(--lime);border-color:#14382b;font-weight:800}
+.quota{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.quota span{font-size:11px;background:#e1f0c8;border:1px solid #9cbf6b;border-radius:99px;padding:2px 7px}
+.status{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:8px;margin:6px 0;font-weight:800;font-size:13px}
+.status.ok{background:#e1f0c8;border:1px solid #9cbf6b}
+.status.wait{background:#fbf0cf;border:1px solid #d7b85a}
+.status small{font-weight:500;color:var(--muted)}
+.score{display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;text-align:center;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 6px;margin-bottom:10px}
+.score .n{font-size:30px;font-weight:950;line-height:1}
+.score .ta{color:#8fbaf3}.score .tb{color:#f3a395}
+.score small{display:block;font-size:10.5px;color:#b9c9b5}
+.vs{font-weight:900;color:var(--lime);font-size:13px}
+.m{display:grid;grid-template-columns:30px 1fr 30px 8px 30px 1fr;gap:4px;align-items:center;font-size:11.5px;padding:5px 0;border-bottom:1px dashed #c9c6a8}
+.m .na{color:#1d5fb4;font-weight:700}.m .nb{color:#b73a26;font-weight:700;text-align:right}
+.m input,.m .in{width:30px;height:24px;border:1px solid #8e9c7d;border-radius:5px;text-align:center;font-size:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.m .win{background:#e1f0c8}
+.m.fin{background:#14382b;color:var(--paper);border-radius:7px;padding:6px 4px;border:0;margin-top:4px}
+.m.fin .na{color:#8fbaf3}.m.fin .nb{color:#f3a395}
+.sub-tag{font-size:9.5px;background:#fbf0cf;border:1px solid #d7b85a;border-radius:4px;padding:0 3px;color:#7a5b00;margin-left:2px}
+.champ{text-align:center;padding:14px 10px;border-radius:10px;background:linear-gradient(160deg,#fff6c9,#f5e08a);border:1.5px solid #c9a227;margin-bottom:10px}
+.champ .big{font-size:34px}
+.champ h3{font-size:18px;margin:4px 0 2px}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.res .team .p{font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{padding:4px 3px;text-align:center;border-bottom:1px solid #d8d5bb}
+th{font-size:10.5px;color:var(--muted)}
+td:first-child,th:first-child{text-align:left}
+.line{background:#7a94b8;border-radius:22px;padding:12px;min-height:700px}
+.lh{color:#fff;font-weight:800;font-size:14px;margin:0 0 10px 4px}
+.bubble{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:10px;max-width:310px;box-shadow:0 1px 2px #0003}
+.bubble .bh{background:var(--ink);color:var(--lime);padding:10px 12px;font-weight:900;font-size:14px}
+.bubble .bh small{display:block;color:#cfe0c6;font-weight:500;font-size:11px}
+.bubble .bb{padding:9px 12px;font-size:12px}
+.bubble .bl{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #eee}
+.bubble .bl:last-child{border:0}
+.ca{color:#1d5fb4;font-weight:700}.cb{color:#b73a26;font-weight:700}
+.msg{background:#fff;border-radius:14px;padding:8px 11px;font-size:12.5px;display:inline-block;margin:0 0 10px;max-width:300px}
+.msg.me{background:#a6e86f;margin-left:auto;display:block;width:max-content}
+.mention{color:#2f6de1;font-weight:700}
+.lbtn{display:block;text-align:center;color:#06c755;font-weight:800;border-top:1px solid #eee;padding:9px;font-size:13px}
+</style>
+</head>
+<body>
+<h1>🏆 SENA CUP · โหมด TEAM</h1>
+<p class="sub">พรีวิวหน้าจอ (ภาพจำลอง ยังไม่ใช่ของจริง) · ตัวอย่าง 10 คน = ทีมละ 5 · 10 match · ได้ตีคนละ 4 เกม · ชื่อในภาพเป็นชื่อสมมติ</p>
+<div class="grid">
+
+<!-- 1 -->
+<div>
+<p class="cap">① ผู้จัด · เลือกโหมดและจัดทีม<small>ผู้จัดเห็น LV · หัวหน้าเลือกได้ทั้งสองฝั่ง · ระบบล็อก Final ตามกติกา LV สูงสุด</small></p>
+<div class="phone">
+<div class="top"><span>SENA <b>COURT</b></span><span class="who">🛡 ผู้จัด</span></div>
+<div class="panel">
+<div class="eyebrow">THE MONTHLY SHOWDOWN</div>
+<h2>🏆 Sena Cup</h2>
+<div class="seg"><span>Duo · คู่พบกันหมด</span><span class="on">Team · 2 ทีม</span></div>
+<p class="hint">10 หรือ 12 คน · แบ่ง 2 ทีมเท่ากัน · หัวหน้าทีมดราฟลำดับคู่แบบปิด</p>
+</div>
+<div class="panel">
+<h3>จัดทีม <span style="font-weight:600;font-size:12px;color:var(--muted)">· 10/10 คน ✓</span></h3>
+<div class="teams">
+<div class="team a"><h4>🔵 ทีมบอส</h4>
+<div class="p"><span>บอส <span class="crown">หัวหน้า</span></span><span class="lv">7.5</span></div>
+<div class="p"><span>เจ</span><span class="lv">7.5</span></div>
+<div class="p"><span>ต้น</span><span class="lv">6</span></div>
+<div class="p"><span>มิ้นท์</span><span class="lv">5</span></div>
+<div class="p"><span>ปอ</span><span class="lv">4.5</span></div>
+</div>
+<div class="team b"><h4>🔴 ทีมแบงก์</h4>
+<div class="p"><span>แบงก์ <span class="crown">หัวหน้า</span></span><span class="lv">6.5</span></div>
+<div class="p"><span>นัท</span><span class="lv">8</span></div>
+<div class="p"><span>ฝน</span><span class="lv">6.5</span></div>
+<div class="p"><span>กอล์ฟ</span><span class="lv">6.5</span></div>
+<div class="p"><span>เอ็ม</span><span class="lv">5</span></div>
+</div>
+</div>
+<div class="final">🔒 <b>Final Showdown</b> (match 10)
+<div class="sel dis">🔵 บอส / เจ <span>ล็อกอัตโนมัติ · LV 7.5 มี 2 คน</span></div>
+<div class="sel">🔴 นัท / <b style="color:#b73a26">ฝน ▾</b> <span style="color:#6b7766">เลือกจาก LV 6.5</span></div>
+<p class="hint" style="color:#b9c9b5">นัท LV สูงสุดคนเดียว · คู่ต้องมาจาก LV รองลงมา (6.5) เท่านั้น</p>
+</div>
+<div class="btn primary">ยืนยันทีม · เริ่มดราฟ</div>
+<p class="hint">Badbot แท็กหัวหน้าทั้งสองคนในกลุ่มพร้อมปุ่มเข้าหน้าดราฟ</p>
+</div>
+</div>
+</div>
+
+<!-- 2 -->
+<div>
+<p class="cap">② หัวหน้าทีม · ดราฟลำดับคู่ (ในมือถือตัวเอง)<small>เห็นเฉพาะทีมตัวเอง · ไม่เห็น LV · ทุกคู่ลงครั้งเดียว · แก้ได้จนกว่าผู้จัดจะกดเปิดผล</small></p>
+<div class="phone">
+<div class="top"><span>SENA <b>COURT</b></span><span class="who">🔵 หัวหน้า · บอส</span></div>
+<div class="panel">
+<div class="eyebrow">DRAFT · ปิดผลจนผู้จัดเปิด</div>
+<h2>🔵 ทีมบอส · เรียงคู่ลงแข่ง</h2>
+<p class="hint">ลากหรือแตะเพื่อสลับ · คู่ฝั่งตรงข้ามยังเป็นความลับ 🤫</p>
+<div class="row"><span class="mno">M1</span><div class="pair">ต้น / ปอ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M2</span><div class="pair">เจ / มิ้นท์ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M3</span><div class="pair">บอส / ปอ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M4</span><div class="pair">ต้น / มิ้นท์ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M5</span><div class="pair">เจ / ปอ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M6</span><div class="pair">บอส / ต้น <i>⇅</i></div></div>
+<div class="row"><span class="mno">M7</span><div class="pair">มิ้นท์ / ปอ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M8</span><div class="pair">เจ / ต้น <i>⇅</i></div></div>
+<div class="row"><span class="mno">M9</span><div class="pair">บอส / มิ้นท์ <i>⇅</i></div></div>
+<div class="row"><span class="mno">M10</span><div class="pair lock">🔒 บอส / เจ <span>FINAL</span></div></div>
+<div class="quota"><span>บอส 4 ✓</span><span>เจ 4 ✓</span><span>ต้น 4 ✓</span><span>มิ้นท์ 4 ✓</span><span>ปอ 4 ✓</span></div>
+<div class="btn primary">ส่งลำดับ (แก้ได้จนกว่าจะเปิดผล)</div>
+</div>
+</div>
+</div>
+
+<!-- 3 -->
+<div>
+<p class="cap">③ ผู้จัด · รอสองฝั่งส่ง แล้วกดเปิดที่สนาม<small>ผู้จัดไม่เห็นลำดับก่อนเปิด (server ไม่ส่งข้อมูลออกมา) · กรอกแทนได้เฉพาะทีมที่ยังไม่ส่ง</small></p>
+<div class="phone">
+<div class="top"><span>SENA <b>COURT</b></span><span class="who">🛡 ผู้จัด</span></div>
+<div class="panel">
+<div class="eyebrow">DRAFT STATUS</div>
+<h2>⏳ รอดราฟ</h2>
+<div class="status ok"><span>🔵 ทีมบอส</span><span>✓ ส่งแล้ว <small>20:41</small></span></div>
+<div class="status wait"><span>🔴 ทีมแบงก์</span><span>⏳ ยังไม่ส่ง</span></div>
+<div class="btn secondary">✍️ กรอกแทนทีมแบงก์</div>
+<div class="btn off">🎬 เปิดผลดราฟ <span style="font-weight:500;font-size:11.5px">(รอส่งครบ)</span></div>
+<p class="hint">หัวหน้าแก้ลำดับได้เรื่อยๆ จนกว่าจะกดเปิดผล · กดแล้วล็อกถาวร</p>
+</div>
+<div class="panel">
+<div class="eyebrow">เมื่อส่งครบแล้ว</div>
+<div class="status ok"><span>🔵 ทีมบอส</span><span>✓ ส่งแล้ว</span></div>
+<div class="status ok"><span>🔴 ทีมแบงก์</span><span>✓ ส่งแล้ว</span></div>
+<div class="btn primary">🎬 เปิดผลดราฟ</div>
+<p class="hint">Badbot ส่งการ์ดลำดับ match ทั้งหมดเข้ากลุ่ม</p>
+</div>
+<div class="panel" style="padding:10px 13px">
+<span style="font-size:12px;color:var(--muted)">จัดทีมผิดหรือมีคนถอนก่อนเปิด?</span>
+<div class="btn secondary" style="margin-top:6px;padding:7px">↺ เริ่มดราฟใหม่ (ล้างทั้งสองฝั่ง)</div>
+</div>
+</div>
+</div>
+
+<!-- 4 -->
+<div>
+<p class="cap">④ ระหว่างแข่ง · กรอกคะแนนและเปลี่ยนตัว<small>สกอร์บอร์ดนับ match ที่ชนะ · คะแนนรวมไว้ดูเฉยๆ · เปลี่ยนตัวได้เฉพาะ match ที่ยังไม่มีผล</small></p>
+<div class="phone">
+<div class="top"><span>SENA <b>COURT</b></span><span class="who">🛡 ผู้จัด</span></div>
+<div class="score">
+<div><div class="n ta">4</div><small>🔵 ทีมบอส<br>142 แต้ม</small></div>
+<div class="vs">ชนะ<br>match</div>
+<div><div class="n tb">3</div><small>🔴 ทีมแบงก์<br>131 แต้ม</small></div>
+</div>
+<div class="panel" style="padding:10px">
+<div class="m"><span class="mno">M1</span><span class="na">ต้น / ปอ</span><span class="in win">21</span><span>:</span><span class="in">17</span><span class="nb">ฝน / เอ็ม</span></div>
+<div class="m"><span class="mno">M2</span><span class="na">เจ / มิ้นท์</span><span class="in">15</span><span>:</span><span class="in win">21</span><span class="nb">นัท / กอล์ฟ</span></div>
+<div class="m"><span class="mno">M3</span><span class="na">บอส / ปอ</span><span class="in win">21</span><span>:</span><span class="in">19</span><span class="nb">แบงก์ / เอ็ม</span></div>
+<div class="m"><span class="mno">M4</span><span class="na">ต้น / มิ้นท์</span><span class="in">18</span><span>:</span><span class="in win">21</span><span class="nb">ฝน / กอล์ฟ</span></div>
+<div class="m"><span class="mno">M5</span><span class="na">เจ / ปอ</span><span class="in win">21</span><span>:</span><span class="in">12</span><span class="nb">แบงก์ / ฝน</span></div>
+<div class="m"><span class="mno">M6</span><span class="na">บอส / ต้น</span><span class="in">23</span><span>:</span><span class="in win">25</span><span class="nb">นัท / เอ็ม</span></div>
+<div class="m"><span class="mno">M7</span><span class="na">มิ้นท์ / ปอ</span><span class="in win">21</span><span>:</span><span class="in">16</span><span class="nb">กอล์ฟ / เอ็ม</span></div>
+<div class="m"><span class="mno">M8</span><span class="na">เจ / ต้น</span><span class="in"></span><span>:</span><span class="in"></span><span class="nb">แบงก์ / กอล์ฟ</span></div>
+<div class="m"><span class="mno">M9</span><span class="na">บอส / <u>เจ</u><span class="sub-tag">แทนมิ้นท์</span></span><span class="in"></span><span>:</span><span class="in"></span><span class="nb">แบงก์ / นัท</span></div>
+<div class="m fin"><span class="mno" style="color:var(--lime)">🔒10</span><span class="na">บอส / เจ</span><span class="in"></span><span>:</span><span class="in"></span><span class="nb">นัท / ฝน</span></div>
+<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เลือกได้เฉพาะเพื่อนร่วมทีม) · Leaderboard นับตามคนที่ลงจริง</p>
+</div>
+</div>
+</div>
+
+<!-- 5 -->
+<div>
+<p class="cap">⑤ สรุปผลหลังแข่ง<small>ชนะ match มากกว่า = แชมป์ · เสมอ 5–5 ใช้ผล Final ตัดสิน · 🥇/💩 ทุกคน นับรวมเข้า Leaderboard</small></p>
+<div class="phone">
+<div class="top"><span>SENA <b>COURT</b></span><span class="who">ผลการแข่ง</span></div>
+<div class="champ">
+<div class="big">🏆</div>
+<h3>🔵 ทีมบอส แชมป์!</h3>
+<div style="font-size:12.5px">ชนะ <b>5</b> – 5 · ตัดสินด้วย <b>Final</b> 21–18</div>
+<div style="font-size:11px;color:#6b5a14;margin-top:3px">คะแนนรวม 201 – 198</div>
+</div>
+<div class="panel">
+<div class="res">
+<div class="team a"><h4>🥇 ทีมบอส</h4>
+<div class="p"><span>🥇 บอส</span></div><div class="p"><span>🥇 เจ</span></div><div class="p"><span>🥇 ต้น</span></div><div class="p"><span>🥇 มิ้นท์</span></div><div class="p"><span>🥇 ปอ</span></div>
+</div>
+<div class="team b"><h4>💩 ทีมแบงก์</h4>
+<div class="p"><span>💩 แบงก์</span></div><div class="p"><span>💩 นัท</span></div><div class="p"><span>💩 ฝน</span></div><div class="p"><span>💩 กอล์ฟ</span></div><div class="p"><span>💩 เอ็ม</span></div>
+</div>
+</div>
+</div>
+<div class="panel">
+<h3>ผลรายคน (ลง Leaderboard)</h3>
+<table>
+<tr><th>ผู้เล่น</th><th>ลง</th><th>ชนะ</th><th>แพ้</th><th>ได้</th><th>เสีย</th></tr>
+<tr><td>🥇 เจ</td><td>5</td><td>4</td><td>1</td><td>101</td><td>84</td></tr>
+<tr><td>💩 นัท</td><td>4</td><td>3</td><td>1</td><td>92</td><td>81</td></tr>
+<tr><td>🥇 ปอ</td><td>4</td><td>3</td><td>1</td><td>84</td><td>66</td></tr>
+<tr><td>🥇 มิ้นท์</td><td>3</td><td>1</td><td>2</td><td>54</td><td>60</td></tr>
+<tr><td style="color:var(--muted)">…</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="hint">เจลง 5 เพราะลงแทนมิ้นท์ใน M9 · มิ้นท์ได้ 🥇 ด้วยเพราะอยู่ในทีม</p>
+<div class="btn primary">จบการแข่งขันและอัปเดต Leaderboard</div>
+</div>
+</div>
+</div>
+
+<!-- 6 -->
+<div>
+<p class="cap">⑥ Badbot ในกลุ่ม LINE · 3 จังหวะ<small>ตอบผ่าน notice/คำสั่งเดิม (reply ไม่ใช่ push)</small></p>
+<div class="line">
+<p class="lh">‹ ก๊วน Sena 🏸</p>
+<div class="bubble"><div class="bh">⚔️ TEAM CUP · จัดทีมแล้ว<small>ดราฟแบบปิด · 10 match</small></div>
+<div class="bb"><div class="bl"><span class="ca">🔵 ทีมบอส</span><span>บอส เจ ต้น มิ้นท์ ปอ</span></div><div class="bl"><span class="cb">🔴 ทีมแบงก์</span><span>แบงก์ นัท ฝน กอล์ฟ เอ็ม</span></div><div class="bl"><span>🔒 Final</span><span>บอส/เจ vs นัท/ฝน</span></div></div>
+<a class="lbtn">เข้าหน้าดราฟ</a></div>
+<div class="msg"><span class="mention">@บอส</span> <span class="mention">@แบงก์</span> หัวหน้าทีมเริ่มดราฟได้เลย 📝</div>
+<div class="msg me">🎬 เปิดผลดราฟ Team Cup #K7Q2</div>
+<div class="bubble"><div class="bh">🎬 เปิดผลดราฟ!<small>ลำดับ match ทั้งหมด</small></div>
+<div class="bb">
+<div class="bl"><span>M1</span><span><span class="ca">ต้น/ปอ</span> vs <span class="cb">ฝน/เอ็ม</span></span></div>
+<div class="bl"><span>M2</span><span><span class="ca">เจ/มิ้นท์</span> vs <span class="cb">นัท/กอล์ฟ</span></span></div>
+<div class="bl"><span>M3</span><span><span class="ca">บอส/ปอ</span> vs <span class="cb">แบงก์/เอ็ม</span></span></div>
+<div class="bl" style="color:#999"><span>…</span><span>M4–M9</span></div>
+<div class="bl"><span><b>🔒M10</b></span><span><span class="ca">บอส/เจ</span> vs <span class="cb">นัท/ฝน</span></span></div>
+</div></div>
+<div class="bubble"><div class="bh">🏆 ทีมบอส แชมป์!<small>ชนะ 5–5 · Final 21–18</small></div>
+<div class="bb"><div class="bl"><span>🥇</span><span>บอส เจ ต้น มิ้นท์ ปอ</span></div><div class="bl"><span>💩</span><span>แบงก์ นัท ฝน กอล์ฟ เอ็ม</span></div></div></div>
+</div>
+</div>
+
+</div>
+</body>
+</html>
