@@ -466,3 +466,27 @@
   color: var(--muted, #43594a);
   margin-left: 22px;
 }
+
+.team-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted, #43594a);
+  margin-bottom: 6px;
+}
+.team-refresh {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #8e9c7d;
+  background: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.team-refresh:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
