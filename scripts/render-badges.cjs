@@ -7,7 +7,11 @@ const root = path.join(__dirname, '..', 'public');
 const SIZE = 72;
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 400, height: 400 } });
+  // Reduced motion gives every animated badge one fixed frame (Perfect Parry: shuttle flying back).
+  const page = await browser.newPage({
+    viewport: { width: 400, height: 400 },
+    reducedMotion: 'reduce',
+  });
   await page.setContent(
     `<style>html,body{margin:0;background:transparent}#b{padding:20px;display:inline-block}</style><div id="d"></div><div id="b"></div>`,
   );
@@ -16,8 +20,11 @@ const SIZE = 72;
   await page.addScriptTag({ path: path.join(root, 'job-badges.js') });
   await page.evaluate(() => (document.getElementById('d').innerHTML = SenaJobs.defsHtml()));
   const plays = { 1: 5, 2: 15 };
-  const jobs = [['novice', { plays: 0, line: 'red' }]];
+  const jobs = process.argv.length > 2 ? [] : [['novice', { plays: 0, line: 'red' }]];
+  // Optional: node scripts/render-badges.cjs teal  → render only those lines.
+  const only = process.argv.slice(2);
   for (const line of await page.evaluate(() => SenaJobRules.LINES)) {
+    if (only.length && !only.includes(line)) continue;
     jobs.push([line + '-1', { line, plays: plays[1] }], [line + '-2', { line, plays: plays[2] }]);
     for (let s = 0; s <= 5; s++) jobs.push([line + '-3-' + s, { line, plays: 30 + 30 * s }]);
   }
@@ -40,6 +47,8 @@ const SIZE = 72;
     });
   }
   // Guests have no badge: a transparent square keeps the names aligned.
+  if (process.argv.length > 2)
+    return void (await browser.close(), console.log('rendered', jobs.length, 'badges'));
   await page.evaluate(() => (document.getElementById('b').innerHTML = ''));
   await page.setViewportSize({ width: 400, height: 400 });
   await page.screenshot({

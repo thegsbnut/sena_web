@@ -21,6 +21,8 @@
 
 - 2026-11-24 (branch `claude/dreamy-dijkstra-165505`, ยังไม่ merge) จัดคู่ 8 คนคอร์ตเดียว: เดิมกติกาห้ามเล่นติดบังคับให้แตกเป็น 2 กลุ่ม 4 คนวนทั้งคืน → ตอนนี้ให้คนจากเกมก่อนต่อได้ ≤ 2 คน, ห้ามเล่น 3 เกมติด, เกลี่ยคนเล่นติด (≤ 1 ครั้ง/คน ส่วนใหญ่), ทุกคนได้ 5 เกมเท่ากัน, ครบ 28 คู่ได้เจอกัน · คู่ล็อกยังต้องพักเต็ม · จัดไม่ได้ → ถอยไปกติกาพักเดิม — `public/engine.js` (`maxCarry`, `orderScore`); ตารางที่จัดแล้วไม่เปลี่ยนจนกว่ารายชื่อเปลี่ยน/สุ่มใหม่
 
+- 2026-11-26 (branch `claude/defense-job-line`, ยังไม่ merge) สายป้องกัน `teal` (Defender / Great Wall / Perfect Parry ขยับวน 1.8 วิ): เลือกได้ใน job picker แต่ไม่ถูกสุ่มเป็นสายเริ่มต้น (`DEFAULT_LINES` ใน `job-rules.js` ทำให้คนที่ยังไม่เลือกสายไม่ถูกย้าย) · PNG การ์ด LINE `public/badges/teal-*.png` (`node scripts/render-badges.cjs teal`, ตอนนี้ render แบบ reduced motion) — ยังไม่ได้ลองบนมือถือจริง
+
 ## ค้างอยู่
 - commit `667b1e2` บน branch `claude/intelligent-faraday-cv6766` (โหลด iframe บิลล่วงหน้า + `/api/member` พร้อมรายการบิล) — เจ้าของบอกพอแล้ว ไม่ merge หยิบมาใช้ได้ถ้าสั่ง
 - รายการที่เหลืออื่นๆ ดู `docs/BACKLOG.md`
