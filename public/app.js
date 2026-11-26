@@ -21,8 +21,18 @@ function invalidate() {
 function person(id) {
   return state.players.find(p => p.id === id);
 }
+// 🥇/💩 come from the live Duo cup, unless the latest saved cup is a Team Cup (that one
+// lives in the history, not in state.cup).
+function currentAwards() {
+  const history = window.SenaLeaderboardSnapshot?.history,
+    last = history?.[history.length - 1];
+  return last?.mode === 'team' ? Sena.cupAwards(last) : Sena.cupAwards(state.cup);
+}
+window.addEventListener('sena:leaderboard', () => {
+  if (window.SenaLeaderboardSnapshot?.history?.at(-1)?.mode === 'team') refreshAwards();
+});
 function decoratedName(name) {
-  const awards = Sena.cupAwards(state.cup);
+  const awards = currentAwards();
   const player = state.players.find(p =>
     [p.name, p.thai].some(alias => alias.trim().toLowerCase() === name.trim().toLowerCase()),
   );

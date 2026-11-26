@@ -1,7 +1,9 @@
 import { clubOf, DEFAULT_CLUB } from './clubs.js';
 import { baseline } from './leaderboard-data.js';
+import './public/team-cup-rules.js';
 import './public/engine.js';
 import { SQL, cupTableSql } from './schema.js';
+import { isTestTeamCup } from './team-cup.js';
 // Built-in spelling aliases (clubs.js) only fold legacy names together: who a player
 // IS comes from their roster id, so renaming someone keeps their Cup history.
 const canonicalName = (name, club = DEFAULT_CLUB) => {
@@ -201,6 +203,10 @@ export async function latestCup(db, club) {
   return row ? displayCup(JSON.parse(row.payload), await loadIdentity(db, club)) : null;
 }
 export function cleanCup(value, club = DEFAULT_CLUB) {
+  const head = cleanHead(value);
+  return value.mode === 'team' ? cleanTeamCup(value, head, club) : cleanDuoCup(value, head, club);
+}
+function cleanHead(value) {
   if (
     !value ||
     typeof value.title !== 'string' ||
@@ -212,6 +218,72 @@ export function cleanCup(value, club = DEFAULT_CLUB) {
     typeof value.inBaseline !== 'boolean'
   )
     throw Error('กรอกชื่อรายการ วันที่ และสถานะยอดตั้งต้นให้ครบ');
+  return { title: value.title.trim(), date: value.date, inBaseline: value.inBaseline };
+}
+const validName = name => typeof name === 'string' && name.trim() && name.length <= 100;
+// Player ids travel with a restored backup; a normal save recomputes them (assignIds).
+const cleanIds = (ids, teams) =>
+  Array.isArray(ids) &&
+  ids.length === teams.length &&
+  ids.every(
+    (t, i) =>
+      Array.isArray(t) &&
+      t.length === teams[i].length &&
+      t.every(id => id === null || (typeof id === 'string' && id && id.length <= 100)),
+  )
+    ? { teamIds: ids.map(t => [...t]) }
+    : {};
+// Team Cup: two teams of 5/6, every match two of each team, the last one the Final.
+// Pairs may repeat (a substitute), so only shape and scores are checked.
+function cleanTeamCup(value, head, club) {
+  const R = globalThis.SenaTeamCup;
+  const teams = value.teams;
+  if (
+    !Array.isArray(teams) ||
+    teams.length !== 2 ||
+    !teams.every(t => Array.isArray(t) && t.every(validName)) ||
+    teams[0].length !== teams[1].length ||
+    !R.SIZES.includes(teams[0].length)
+  )
+    throw Error('Team Cup ต้องมี 2 ทีม ทีมละ 5 หรือ 6 คน');
+  const n = teams[0].length;
+  const names = teams.flat().map(name => key(name, club));
+  if (new Set(names).size !== names.length) throw Error('ผู้เล่นต้องอยู่ทีมเดียวต่อรายการ');
+  const leaders = value.leaders;
+  if (
+    !Array.isArray(leaders) ||
+    leaders.length !== 2 ||
+    !leaders.every(i => Number.isInteger(i) && i >= 0 && i < n)
+  )
+    throw Error('ข้อมูลหัวหน้าทีมไม่ถูกต้อง');
+  const matches = value.matches;
+  if (!Array.isArray(matches) || matches.length !== R.matchCount(n))
+    throw Error('ต้องกรอกผลให้ครบทุก match');
+  const pair = p =>
+    Array.isArray(p) &&
+    p.length === 2 &&
+    p[0] !== p[1] &&
+    p.every(i => Number.isInteger(i) && i >= 0 && i < n);
+  matches.forEach((m, i) => {
+    if (!m || !pair(m.a) || !pair(m.b) || !R.played(m) || !!m.final !== (i === matches.length - 1))
+      throw Error('คะแนนต้องครบ เป็นจำนวนเต็ม 0–999 และไม่เสมอ');
+  });
+  return {
+    mode: 'team',
+    ...head,
+    teams: teams.map(t => t.map(name => canonicalName(name, club))),
+    leaders: [...leaders],
+    ...cleanIds(value.teamIds, teams),
+    matches: matches.map(({ a, b, sa, sb, final }) => ({
+      a: [...a],
+      b: [...b],
+      sa,
+      sb,
+      ...(final ? { final: true } : {}),
+    })),
+  };
+}
+function cleanDuoCup(value, head, club) {
   const teams = value.teams;
   if (
     !Array.isArray(teams) ||
@@ -248,27 +320,58 @@ export function cleanCup(value, club = DEFAULT_CLUB) {
     pairs.add([m.a, m.b].sort((a, b) => a - b).join(','));
   }
   if (pairs.size !== matches.length) throw Error('คู่แข่งขันซ้ำ');
-  // Player ids travel with a restored backup; a normal save recomputes them (assignIds).
-  const ids = value.teamIds;
-  const validIds =
-    Array.isArray(ids) &&
-    ids.length === teams.length &&
-    ids.every(
-      t =>
-        Array.isArray(t) &&
-        t.length === 2 &&
-        t.every(id => id === null || (typeof id === 'string' && id && id.length <= 100)),
-    );
   return {
-    title: value.title.trim(),
-    date: value.date,
-    inBaseline: value.inBaseline,
+    ...head,
     teams: teams.map(t => t.map(name => canonicalName(name, club))),
-    ...(validIds ? { teamIds: ids.map(t => [...t]) } : {}),
+    ...cleanIds(value.teamIds, teams),
     matches: matches.map(({ a, b, sa, sb }) => ({ a, b, sa, sb })),
   };
 }
+function player(totals, ident, cup, t, k) {
+  const id = slotKey(ident, cup, t, k);
+  if (!totals.has(id))
+    totals.set(id, {
+      name: shownName(ident, slotId(ident, cup, t, k), cup.teams[t][k]),
+      played: 0,
+      w: 0,
+      l: 0,
+      pf: 0,
+      pa: 0,
+      crown: 0,
+      poo: 0,
+    });
+  return totals.get(id);
+}
+// Team Cup: each player gets the matches they actually played; the whole winning team
+// 🥇 and the whole other team 💩 (counted in the same crown/poo totals as Duo).
+function addTeamCup(totals, cup, ident) {
+  for (const m of cup.matches) {
+    if (!globalThis.SenaTeamCup.played(m)) continue;
+    for (const [t, side, own, other] of [
+      [0, m.a, m.sa, m.sb],
+      [1, m.b, m.sb, m.sa],
+    ])
+      for (const k of side) {
+        const p = player(totals, ident, cup, t, k);
+        p.played++;
+        p.w += Number(own > other);
+        p.l += Number(own < other);
+        p.pf += own;
+        p.pa += other;
+      }
+  }
+  const winner = globalThis.SenaTeamCup.result(cup.matches).winner;
+  if (winner === null) return;
+  cup.teams.forEach((team, t) =>
+    team.forEach((_, k) => {
+      const p = player(totals, ident, cup, t, k);
+      if (t === winner) p.crown++;
+      else p.poo++;
+    }),
+  );
+}
 function addCup(totals, cup, ident) {
+  if (cup.mode === 'team') return addTeamCup(totals, cup, ident);
   const rows = globalThis.Sena.standings(cup.teams, cup.matches);
   const equal = (a, b) => a.w === b.w && a.pf - a.pa === b.pf - b.pa && a.pf === b.pf;
   for (const row of rows)
@@ -375,6 +478,8 @@ export async function leaderboardRoute(req, env, isAdmin, club = DEFAULT_CLUB, m
           409,
         );
     }
+    if (input.cup.mode === 'team' && (await isTestTeamCup(env.DB, club, input.id)))
+      return reply({ error: '🧪 Team Cup นี้เป็นโหมดทดลอง บันทึกเข้า Leaderboard ไม่ได้' }, 400);
     const previous =
       input.revision > 0
         ? await env.DB.prepare(`SELECT payload FROM ${table} WHERE id=?`).bind(input.id).first()

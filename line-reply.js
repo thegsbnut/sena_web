@@ -17,7 +17,14 @@ import { activeSponsors, getSponsor, listSponsors, windowStart } from './sponsor
 import { SPONSOR_MARK, sponsorAlt, sponsorBubble, withSponsorStrips } from './line-sponsor-card.js';
 import { latestCup, leaderboardRoute } from './leaderboard.js';
 import { paidAlt, paidBubble } from './line-bill-card.js';
-import { cupResultBubble, gamesBubble, leaderboardBubble } from './line-board-cards.js';
+import {
+  cupResultBubble,
+  gamesBubble,
+  leaderboardBubble,
+  teamCupReadyBubble,
+  teamCupResultBubble,
+} from './line-board-cards.js';
+import { publicTeamCup } from './team-cup.js';
 import {
   emptyBubble,
   flexFallback,
@@ -337,6 +344,78 @@ async function matchupRound(env) {
   return { data, session, heading, name: displayNames(data, session, true) };
 }
 
+// ---- Team Cup ----
+const teamLabel = (view, s) =>
+  (s ? '🔴' : '🔵') +
+  ' ทีม ' +
+  clean(view.teams[s].find(p => p.id === view.leaders[s])?.name || (s ? 'B' : 'A'));
+function teamCupUrl(env, club) {
+  if (memberMode(env) && env.LINE_LIFF_ID) return liffUrl(env, club, 'cup');
+  const url = new URL(courtUrl(env, club));
+  url.hash = 'cup';
+  return url.href;
+}
+// Notices from the Cup page: teams set (card + tag both leaders) and the draft reveal.
+// Both read the public view only, so the Final pairs stay secret until the reveal.
+async function teamCupMessages(env, group, club, kind, payload) {
+  const cup = await publicTeamCup(env.DB, club);
+  if (!cup || cup.doc.id !== payload.id) return [];
+  const view = cup.view,
+    names = s => view.teams[s].map(p => p.name),
+    labels = [0, 1].map(s => teamLabel(view, s)),
+    count = globalThis.SenaTeamCup.matchCount(view.teams[0].length);
+  if (kind === 'teamCupReady') {
+    if (view.status !== 'draft') return [];
+    const card = teamCupReadyBubble({
+      club,
+      teams: [names(0), names(1)],
+      labels,
+      matches: count,
+      url: teamCupUrl(env, club),
+    });
+    const leaderNames = view.leaders.map((id, s) => view.teams[s].find(p => p.id === id)?.name);
+    const tags = await tagSpecialPlayers(
+      env,
+      group,
+      club,
+      { playerIds: view.leaders, names: leaderNames },
+      '📝 ',
+      'หัวหน้าทีมเริ่มดราฟได้เลย เรียงคู่ในหน้า Cup แล้วกดส่ง',
+    );
+    return [
+      flexMessage([card], 'จัดทีม Team Cup แล้ว · ' + labels.join(' vs ')),
+      ...tags.slice(0, 3),
+    ];
+  }
+  if (kind === 'teamCupReveal') {
+    if (view.status !== 'revealed') return [];
+    const pair = (s, p) => p.map(i => view.teams[s][i]?.name || '?');
+    const card = gamesBubble({
+      club,
+      title: '🎬 เปิดผลดราฟ!',
+      subtitle: labels.join(' vs ') + ' · ' + view.matches.length + ' match + คู่ Final',
+      games: view.matches.map((m, i) => ({
+        round: i + 1,
+        left: pair(0, m.a),
+        right: pair(1, m.b),
+        final: !!m.final,
+      })),
+      url: teamCupUrl(env, club),
+      buttonLabel: 'ดูตาราง/คะแนนบนเว็บ',
+    });
+    return [flexMessage([card], 'เปิดผลดราฟ Team Cup · ' + view.matches.length + ' match')];
+  }
+  return [];
+}
+// A saved Team Cup as the "ผล Cup" reply.
+function teamCupSummary(cup) {
+  const result = globalThis.SenaTeamCup.result(cup.matches);
+  const labels = [0, 1].map(
+    s => (s ? '🔴' : '🔵') + ' ทีม ' + clean(cup.teams[s][cup.leaders?.[s] ?? 0]),
+  );
+  return { result, labels };
+}
+
 async function cupMatches(env, club) {
   const table = clubOf(club).stateTable;
   await env.DB.prepare(stateTableSql(table)).run();
@@ -437,6 +516,21 @@ async function boardMessage(action, env, urls) {
   if (action.kind === 'cupResult') {
     const cup = await latestCup(env.DB, action.club);
     if (!cup) return null;
+    if (cup.mode === 'team') {
+      const { result, labels } = teamCupSummary(cup);
+      if (result.winner === null) return null;
+      const card = teamCupResultBubble({
+        club: action.club,
+        title: cup.title,
+        date: thaiDay.format(new Date(cup.date + 'T12:00:00+07:00')),
+        cupDate: cup.date,
+        labels,
+        teams: cup.teams,
+        result,
+        url: urls[action.club],
+      });
+      return flexMessage([card], 'ผล ' + clean(cup.title) + ' · แชมป์ ' + labels[result.winner]);
+    }
     const rows = cupRanks(cup).map(r => ({ ...r, name: clean(r.name) }));
     const card = cupResultBubble({
       club: action.club,
@@ -525,6 +619,26 @@ async function shortcutText(action, env, urls) {
   if (action.kind === 'cupResult') {
     const cup = await latestCup(env.DB, club);
     if (!cup) return 'ยังไม่มีผล ' + cupName + ' ที่บันทึกไว้';
+    if (cup.mode === 'team') {
+      const { result, labels } = teamCupSummary(cup),
+        w = result.winner;
+      return boundedSection([
+        '🏆 ผล ' + clean(cup.title),
+        thaiDay.format(new Date(cup.date + 'T12:00:00+07:00')),
+        ...(w === null
+          ? []
+          : [
+              labels[w] +
+                ' แชมป์! ชนะ ' +
+                result.wins[w] +
+                '–' +
+                result.wins[1 - w] +
+                (result.byFinal ? ' (ตัดสินด้วย Final)' : ''),
+              '🥇 ' + cup.teams[w].map(clean).join(' '),
+              '💩 ' + cup.teams[1 - w].map(clean).join(' '),
+            ]),
+      ]);
+    }
     return boundedSection([
       '🏆 ผล ' + clean(cup.title),
       thaiDay.format(new Date(cup.date + 'T12:00:00+07:00')),
@@ -1047,7 +1161,12 @@ export async function replyToGroupCommand(event, env) {
         );
       else if (notice.kind === 'specialMove')
         messages.push(...(await specialMoveMessages(env, group, notice.club, notice.payload, now)));
-      else if (notice.kind === 'specialCancel')
+      else if (notice.kind === 'teamCupReady' || notice.kind === 'teamCupReveal') {
+        // An old code (the cup was reset or moved on) answers nothing.
+        const list = await teamCupMessages(env, group, notice.club, notice.kind, notice.payload);
+        if (!list.length) return;
+        messages.push(...list);
+      } else if (notice.kind === 'specialCancel')
         messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
       else if (notice.kind === 'bill') {
         const owed = await billingLineMessages(

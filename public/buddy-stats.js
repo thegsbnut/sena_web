@@ -33,8 +33,10 @@ globalThis.SenaBuddy = {
           m.a === m.b
         )
           continue;
-        const a = cup.teams[m.a],
-          b = cup.teams[m.b];
+        // Team Cup matches name two slots of each team; Duo matches name two fixed pairs.
+        const team = cup.mode === 'team';
+        const a = team && Array.isArray(m.a) ? m.a.map(i => cup.teams[0]?.[i]) : cup.teams[m.a],
+          b = team && Array.isArray(m.b) ? m.b.map(i => cup.teams[1]?.[i]) : cup.teams[m.b];
         if (
           ![a, b].every(
             t =>

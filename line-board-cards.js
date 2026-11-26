@@ -56,7 +56,13 @@ const linkButton = (label, uri) =>
 function game(g) {
   return hbox(
     [
-      text('เกม ' + g.round, { size: 'xs', color: GREY, flex: 0, gravity: 'center' }),
+      text(g.final ? '🔒 Final' : 'เกม ' + g.round, {
+        size: 'xs',
+        color: g.final ? GOLD : GREY,
+        weight: g.final ? 'bold' : 'regular',
+        flex: 0,
+        gravity: 'center',
+      }),
       text(g.left.map(clean).join(' / '), { size: 'sm', wrap: true, flex: 1 }),
       text('vs', { size: 'xxs', color: GREY, flex: 0, gravity: 'center' }),
       text(g.right.map(clean).join(' / '), { size: 'sm', wrap: true, flex: 1, align: 'end' }),
@@ -65,7 +71,7 @@ function game(g) {
       spacing: 'sm',
       paddingTop: 'sm',
       paddingBottom: 'sm',
-      ...(g.rest ? { backgroundColor: '#FFF8E1' } : {}),
+      ...(g.rest || g.final ? { backgroundColor: '#FFF8E1' } : {}),
     },
   );
 }
@@ -83,7 +89,7 @@ export function gamesBubble({ club, title, subtitle, games, url, buttonLabel }) 
         margin: 'md',
       }),
     );
-  if (games.some(g => g.rest))
+  if (games.some(g => g.rest && !g.final))
     body.push(text('แถบเหลือง = เว้นพักก่อนเกมนี้', { size: 'xxs', color: AMBER, margin: 'md' }));
   return markSponsor(
     {
@@ -201,6 +207,85 @@ export function cupResultBubble({ club, title, date, cupDate, rows, url }) {
     size: 'mega',
     header: goldHeader('🏆 ' + clean(title), date),
     body: vbox(body, { paddingAll: 'lg' }),
+    ...(url ? { footer: linkButton('ดูอันดับ ' + clubOf(club).cupName, url) } : {}),
+  };
+  return cupDate ? markSponsor(bubble, club, cupDate) : bubble;
+}
+
+// ---- Team Cup ----
+const teamLine = (label, names) =>
+  hbox(
+    [
+      text(label, { size: 'sm', weight: 'bold', flex: 0 }),
+      text(names.map(clean).join(' '), { size: 'sm', wrap: true, flex: 1, align: 'end' }),
+    ],
+    { spacing: 'md', paddingTop: 'sm', paddingBottom: 'sm' },
+  );
+// Teams are set, the leaders draft now. Never names the Final pairs (they are secret until
+// the reveal, and would show who is top level).
+export function teamCupReadyBubble({ club, teams, labels, matches, url }) {
+  return markSponsor(
+    {
+      type: 'bubble',
+      size: 'mega',
+      header: clubHeader(
+        club,
+        '⚔️ TEAM ' + clubOf(club).cupName.toUpperCase() + ' · จัดทีมแล้ว',
+        'ดราฟแบบปิด · ' + matches + ' match',
+      ),
+      body: vbox(
+        [
+          teamLine(labels[0], teams[0]),
+          separator(),
+          teamLine(labels[1], teams[1]),
+          separator(),
+          hbox(
+            [
+              text('🔒 Final', { size: 'sm', flex: 0 }),
+              text('ล็อกแล้ว · เปิดพร้อมผลดราฟ 🤫', {
+                size: 'xs',
+                color: GREY,
+                flex: 1,
+                align: 'end',
+                wrap: true,
+              }),
+            ],
+            { paddingTop: 'sm' },
+          ),
+        ],
+        { paddingAll: 'lg' },
+      ),
+      ...(url ? { footer: linkButton('เข้าหน้าดราฟ', url) } : {}),
+    },
+    club,
+  );
+}
+// Result: champion team 🥇, other team 💩, wins (and the Final when it decided).
+export function teamCupResultBubble({ club, title, date, cupDate, labels, teams, result, url }) {
+  const w = result.winner;
+  const bubble = {
+    type: 'bubble',
+    size: 'mega',
+    header: goldHeader('🏆 ' + clean(title), date),
+    body: vbox(
+      [
+        text('🏆 ' + labels[w] + ' แชมป์!', {
+          size: 'lg',
+          weight: 'bold',
+          align: 'center',
+          wrap: true,
+        }),
+        text(
+          `ชนะ ${result.wins[w]}–${result.wins[1 - w]}${result.byFinal ? ' · ตัดสินด้วย Final' : ''} · แต้มรวม ${result.points[w]}–${result.points[1 - w]}`,
+          { size: 'xs', color: GREY, align: 'center', wrap: true },
+        ),
+        separator(),
+        teamLine('🥇', teams[w]),
+        separator(),
+        teamLine('💩', teams[1 - w]),
+      ],
+      { paddingAll: 'lg', spacing: 'xs' },
+    ),
     ...(url ? { footer: linkButton('ดูอันดับ ' + clubOf(club).cupName, url) } : {}),
   };
   return cupDate ? markSponsor(bubble, club, cupDate) : bubble;

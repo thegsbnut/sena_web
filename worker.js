@@ -9,6 +9,7 @@ import { lineAdmin, lineWebhook } from './line.js';
 import { bookingRoute, scheduledBookings } from './booking.js';
 import { backupsRoute, prepareBackups } from './backups.js';
 import { leaderboardRoute } from './leaderboard.js';
+import { teamCupRoute } from './team-cup.js';
 import { queueRoute } from './court-queue.js';
 import './public/engine.js';
 import seed from './seed.json' with { type: 'json' };
@@ -242,6 +243,14 @@ export default {
         return await memberRoute(req, env, await authorized(req, env), club);
       if (path === '/api/booking')
         return await bookingRoute(
+          req,
+          env,
+          await authorized(req, env),
+          club,
+          await memberFor(req, env, club),
+        );
+      if (path === '/api/teamcup')
+        return await teamCupRoute(
           req,
           env,
           await authorized(req, env),

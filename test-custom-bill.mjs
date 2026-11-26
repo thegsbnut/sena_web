@@ -699,7 +699,7 @@ test('LIFF collect page lands on the bills tab in collect mode', () => {
   const liff = read('./public/liff.js');
   assert.match(liff, /params\.get\('page'\) === 'collect'/);
   assert.match(liff, /set\('bills', 'collect'\)/);
-  assert.match(liff, /pay \? 'pay' : collect \? 'collect' : 'book'/);
+  assert.match(liff, /pay \? 'pay' : collect \? 'collect' : cup \? 'cup' : 'book'/);
   const shell = read('./public/next-shell.js');
   assert.match(shell, /get\('bills'\) === 'collect'/);
   assert.match(shell, /set\('collect', '1'\)/);
@@ -741,6 +741,7 @@ async function liffLands(search, session = {}) {
 test('LIFF sends a logged-in member to the page they asked for (book, collect, pay)', async () => {
   assert.deepEqual(await liffLands('?club=sena&page=book'), ['/court#booking']);
   assert.deepEqual(await liffLands('?club=88&page=book'), ['/court?club=88#booking']);
+  assert.deepEqual(await liffLands('?club=88&page=cup'), ['/court?club=88#cup']);
   assert.deepEqual(await liffLands('?club=sena&page=collect'), ['/court?bills=collect#bills']);
   assert.deepEqual(await liffLands('?club=88&page=collect'), [
     '/court?club=88&bills=collect#bills',
