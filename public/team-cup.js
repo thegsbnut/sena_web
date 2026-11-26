@@ -35,7 +35,9 @@
     editing = null, // { side, order } while a draft is being arranged
     subPick = null, // { match, team, slot } while choosing a substitute
     message = '',
-    shareText = '';
+    shareText = '',
+    loadedAt = null, // when the shown data came from the server
+    refreshing = false;
 
   function readMode() {
     try {
@@ -73,6 +75,7 @@
         d = await r.json();
       if (!r.ok) throw Error(d.error);
       data = d;
+      loadedAt = new Date();
       if (mode === null) setMode(readMode() || (d.cup ? 'team' : 'duo'), false);
       else render();
     } catch (error) {
@@ -98,6 +101,7 @@
         throw Error(d.error);
       }
       data = { ...data, cup: d.cup, revision: d.revision };
+      loadedAt = new Date();
       if (d.notice) share(d.notice);
       return d;
     } catch (error) {
@@ -139,7 +143,17 @@
     const banner = c?.test
       ? '<div class="team-test">🧪 โหมดทดลอง · ไม่บันทึกผลเข้า Leaderboard · ไม่แจ้งกลุ่ม LINE</div>'
       : '';
+    // No polling: scores and draft status refresh with ↻ (or on coming back to the page).
+    const time = loadedAt
+      ? loadedAt.toLocaleTimeString('th-TH', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Bangkok',
+        }) + ' น.'
+      : '–';
+    const bar = `<div class="team-bar"><span>อัปเดต ${h(time)}</span><button type="button" class="team-refresh" data-tc="refresh" ${refreshing ? 'disabled' : ''} aria-label="โหลดผลล่าสุด" title="โหลดผลล่าสุด">↻</button></div>`;
     box.innerHTML =
+      bar +
       banner +
       body +
       (shareText
@@ -407,6 +421,14 @@
     if (!b || b.disabled || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
     const c = cup(),
       act = b.dataset.tc;
+    if (act === 'refresh') {
+      refreshing = true;
+      message = '';
+      render();
+      await load();
+      refreshing = false;
+      return render();
+    }
     if (act === 'assign') {
       const id = b.dataset.id,
         s = +b.dataset.side;
@@ -550,19 +572,6 @@
     input?.setSelectionRange(at, at);
   });
 
-  // Leaders wait for the reveal on their own phones: refresh now and then while open.
-  setInterval(() => {
-    if (
-      mode === 'team' &&
-      document.visibilityState === 'visible' &&
-      !busy &&
-      !editing &&
-      !setup &&
-      !document.activeElement?.closest?.('#teamCup') &&
-      cup()?.status === 'draft'
-    )
-      load();
-  }, 20000);
   window.addEventListener('focus', () => mode === 'team' && !editing && !setup && load());
   load();
 })();
