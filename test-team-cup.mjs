@@ -110,7 +110,27 @@ test('result: more wins is champion, a tie goes to the Final', () => {
 });
 
 // ---- /api/teamcup ----
-import { sqliteD1 } from './test-sponsors.mjs';
+import { DatabaseSync } from 'node:sqlite';
+// A D1-like binding over in-memory SQLite (importing test-sponsors.mjs would rerun its tests).
+function sqliteD1(t) {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  return {
+    prepare(sql) {
+      const stmt = db.prepare(sql);
+      let values = [];
+      return {
+        bind(...args) {
+          values = args;
+          return this;
+        },
+        first: async () => stmt.get(...values) ?? null,
+        all: async () => ({ results: stmt.all(...values) }),
+        run: async () => ({ meta: { changes: Number(stmt.run(...values).changes) } }),
+      };
+    },
+  };
+}
 import { teamCupRoute, applyAction } from './team-cup.js';
 import { clubOf } from './clubs.js';
 import { stateTableSql } from './schema.js';
