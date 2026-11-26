@@ -71,6 +71,8 @@ export const SQL = {
     'CREATE TABLE IF NOT EXISTS attendance (club TEXT NOT NULL, session_date TEXT NOT NULL, player_id TEXT NOT NULL, PRIMARY KEY (club, session_date, player_id))',
   playerJobs:
     'CREATE TABLE IF NOT EXISTS player_jobs (club TEXT NOT NULL, player_id TEXT NOT NULL, line TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (club, player_id))',
+  playerJobGrants:
+    'CREATE TABLE IF NOT EXISTS player_job_grants (club TEXT NOT NULL, player_id TEXT NOT NULL, line TEXT NOT NULL, granted_at TEXT NOT NULL, granted_by TEXT, PRIMARY KEY (club, player_id, line))',
   cupNameIds:
     'CREATE TABLE IF NOT EXISTS cup_name_ids (club TEXT NOT NULL, name_key TEXT NOT NULL, player_id TEXT NOT NULL, PRIMARY KEY (club, name_key))',
   lineGroups:

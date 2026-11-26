@@ -1,6 +1,12 @@
 // Job badge rules shared by the Worker and the browser (same pattern as engine.js).
 (function (root) {
-  const LINES = ['red', 'green', 'yellow', 'pink', 'blue', 'teal'];
+  // Lines anyone may pick in the job picker.
+  const CHOOSABLE = ['red', 'green', 'yellow', 'pink', 'blue', 'teal'];
+  // Lines only an organizer can grant (table player_job_grants); never a default.
+  const EXCLUSIVE_LINES = ['snow', 'demon', 'gacha'];
+  // Every line that has badge art.
+  const LINES = [...CHOOSABLE, ...EXCLUSIVE_LINES];
+  const isExclusive = line => EXCLUSIVE_LINES.includes(line);
   // Lines a player gets before choosing one. New lines (teal) are left out so adding
   // a line never moves someone who has not chosen yet onto a different badge.
   const DEFAULT_LINES = ['red', 'green', 'yellow', 'pink', 'blue'];
@@ -32,6 +38,15 @@
     const { lvl, stars } = jobLevel(plays);
     return [0, 5, 15, 30][lvl] + stars * 30;
   }
-  root.SenaJobRules = { LINES, defaultLine, jobLevel, nextGoal, levelFloor };
+  root.SenaJobRules = {
+    LINES,
+    CHOOSABLE,
+    EXCLUSIVE_LINES,
+    isExclusive,
+    defaultLine,
+    jobLevel,
+    nextGoal,
+    levelFloor,
+  };
   if (typeof module !== 'undefined') module.exports = root.SenaJobRules;
 })(typeof window === 'undefined' ? globalThis : window);

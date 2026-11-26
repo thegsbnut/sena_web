@@ -14,6 +14,7 @@ export const CUP_DAY_SINCE = '2026-11-17';
 export async function prepareJobTables(db) {
   await db.prepare(SQL.attendance).run();
   await db.prepare(SQL.playerJobs).run();
+  await db.prepare(SQL.playerJobGrants).run();
 }
 
 // Count confirmed roster players (not guests, not waitlist) of every session
@@ -51,9 +52,13 @@ export async function recordAttendance(db, club, doc, players, today, since = ''
 export async function readBadgeSource(db, club) {
   await prepareJobTables(db);
   const table = await cupHistoryTable(db, club);
-  const [plays, jobs, cups, legacy] = await Promise.all([
+  const [plays, jobs, grants, cups, legacy] = await Promise.all([
     db.prepare('SELECT player_id, session_date FROM attendance WHERE club=?').bind(club).all(),
     db.prepare('SELECT player_id, line FROM player_jobs WHERE club=?').bind(club).all(),
+    db
+      .prepare('SELECT player_id, line, granted_at FROM player_job_grants WHERE club=?')
+      .bind(club)
+      .all(),
     db.prepare(`SELECT sequence, payload FROM ${table}`).all(),
     legacyNames(db, club),
   ]);
@@ -69,6 +74,7 @@ export async function readBadgeSource(db, club) {
   return {
     plays: [...totals].map(([player_id, n]) => ({ player_id, n })),
     jobs: jobs.results,
+    grants: grants.results,
     cups: cupList,
     legacy,
   };
@@ -97,18 +103,27 @@ export function badgesFrom(source, club, players, latestAwards = new Map()) {
   for (const { cup } of source.cups)
     for (const [slot, award] of cupMedals(cup, ident))
       if (award === '🥇') titles.set(slot, (titles.get(slot) || 0) + 1);
-  const { LINES, defaultLine } = globalThis.SenaJobRules;
+  const { LINES, isExclusive, defaultLine } = globalThis.SenaJobRules;
+  // Exclusive lines held per player: { [line]: granted_at }.
+  const held = new Map();
+  for (const g of source.grants ?? [])
+    if (isExclusive(g.line))
+      held.set(g.player_id, { ...held.get(g.player_id), [g.line]: g.granted_at });
   return new Map(
     players.map(p => {
       const line = chosen.get(p.id);
+      const grants = held.get(p.id);
+      // An exclusive line counts only while its grant exists, so revoking needs no other write.
+      const usable = LINES.includes(line) && (!isExclusive(line) || Boolean(grants?.[line]));
       return [
         p.id,
         {
           plays: playCount.get(p.id) || 0,
-          line: LINES.includes(line) ? line : defaultLine(p.id),
-          chosen: LINES.includes(line),
+          line: usable ? line : defaultLine(p.id),
+          chosen: usable,
           titles: titles.get('id:' + p.id) || 0,
           latestChamp: latestAwards.get('id:' + p.id) === '🥇',
+          ...(grants ? { grants } : {}),
         },
       ];
     }),
@@ -127,4 +142,33 @@ export async function setJobLine(db, club, playerId, line) {
     )
     .bind(club, playerId, line, new Date().toISOString())
     .run();
+}
+
+export async function hasJobGrant(db, club, playerId, line) {
+  await prepareJobTables(db);
+  return Boolean(
+    await db
+      .prepare('SELECT 1 FROM player_job_grants WHERE club=? AND player_id=? AND line=?')
+      .bind(club, playerId, line)
+      .first(),
+  );
+}
+
+// Grant wears the line at once; revoke only drops the grant (badgesFrom then falls back).
+export async function setJobGrant(db, club, playerId, line, granted, by = '') {
+  await prepareJobTables(db);
+  if (!granted) {
+    await db
+      .prepare('DELETE FROM player_job_grants WHERE club=? AND player_id=? AND line=?')
+      .bind(club, playerId, line)
+      .run();
+    return;
+  }
+  await db
+    .prepare(
+      'INSERT OR IGNORE INTO player_job_grants (club, player_id, line, granted_at, granted_by) VALUES (?,?,?,?,?)',
+    )
+    .bind(club, playerId, line, new Date().toISOString(), by || null)
+    .run();
+  await setJobLine(db, club, playerId, line);
 }

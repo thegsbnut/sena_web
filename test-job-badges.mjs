@@ -31,7 +31,7 @@ test('job levels and stars follow the spec boundaries', () => {
 });
 
 test('default line is stable per player and spreads across the five original lines', () => {
-  assert.deepEqual(R.LINES, ['red', 'green', 'yellow', 'pink', 'blue', 'teal']);
+  assert.deepEqual(R.CHOOSABLE, ['red', 'green', 'yellow', 'pink', 'blue', 'teal']);
   assert.equal(R.defaultLine('p1'), R.defaultLine('p1'));
   const seen = new Set(Array.from({ length: 50 }, (_, i) => R.defaultLine('player-' + i)));
   assert.equal(seen.size, 5);
@@ -533,4 +533,193 @@ test('defense line (teal) can be chosen but is never handed out as a default', a
       assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
   }
   assert.match(J.badgeHtml({ line: 'teal', plays: 30, chosen: true }, 35), /jb-pSwing/);
+});
+
+// ---- exclusive lines (spec 2026-11-26-exclusive-job-lines-design.md) ----
+function exclusiveEnv() {
+  const f = bookingEnv();
+  const post = (body, { admin = false, member = null, club = 'sena' } = {}) =>
+    bookingRoute(
+      new Request('https://example.com/api/booking', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+      f.env,
+      admin,
+      club,
+      member,
+    );
+  const as = id => ({ member: { link: { status: 'approved', player_id: id } } });
+  const revision = () =>
+    f.db.prepare("SELECT revision FROM booking_clubs WHERE club='sena'").get().revision;
+  return { ...f, post, as, revision };
+}
+
+test('exclusive lines are never defaults nor choosable', () => {
+  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha']);
+  for (const line of R.EXCLUSIVE_LINES) {
+    assert.ok(R.LINES.includes(line));
+    assert.ok(!R.CHOOSABLE.includes(line));
+    assert.ok(R.isExclusive(line));
+  }
+  assert.ok(!R.isExclusive('teal'));
+  const ids = Array.from({ length: 300 }, (_, i) => 'x' + i);
+  assert.ok(ids.every(id => !R.isExclusive(R.defaultLine(id))));
+});
+
+test('admin grants an exclusive line: worn at once, revision unchanged', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  const before = f.revision();
+  const res = await f.post(
+    { action: 'jobGrant', playerId: 'p1', line: 'snow', granted: true },
+    { admin: true },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result.message, 'มอบสายแล้ว');
+  assert.equal(body.roster[1].badge.line, 'snow');
+  assert.equal(body.roster[1].badge.chosen, true);
+  assert.ok(body.roster[1].badge.grants.snow);
+  assert.equal(f.revision(), before);
+  // Granting again is harmless.
+  assert.equal(
+    (
+      await f.post(
+        { action: 'jobGrant', playerId: 'p1', line: 'snow', granted: true },
+        { admin: true },
+      )
+    ).status,
+    200,
+  );
+  assert.equal(f.rows('SELECT * FROM player_job_grants').length, 1);
+});
+
+test('jobGrant rejects normal lines, unknown players and non-admins', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  const grant = (body, opts) => f.post({ action: 'jobGrant', granted: true, ...body }, opts);
+  assert.equal((await grant({ playerId: 'p1', line: 'red' }, { admin: true })).status, 400);
+  assert.equal((await grant({ playerId: 'nobody', line: 'snow' }, { admin: true })).status, 400);
+  assert.equal((await grant({ playerId: 'p1', line: 'snow' }, f.as('p1'))).status, 401);
+  assert.equal((await grant({ playerId: 'p1', line: 'snow' }, {})).status, 401);
+  assert.equal(f.rows('SELECT * FROM player_job_grants').length, 0);
+});
+
+test('player cannot wear an exclusive line without a grant', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  assert.equal((await f.post({ action: 'job', line: 'demon' }, f.as('p0'))).status, 400);
+  assert.equal(
+    (await f.post({ action: 'job', line: 'demon', playerId: 'p0' }, { admin: true })).status,
+    400,
+  );
+  assert.deepEqual(f.rows('SELECT * FROM player_jobs'), []);
+});
+
+test('player switches away from a granted line and back', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  await f.post(
+    { action: 'jobGrant', playerId: 'p0', line: 'gacha', granted: true },
+    { admin: true },
+  );
+  const away = await (await f.post({ action: 'job', line: 'red' }, f.as('p0'))).json();
+  assert.equal(away.roster[0].badge.line, 'red');
+  assert.ok(away.roster[0].badge.grants.gacha);
+  const back = await f.post({ action: 'job', line: 'gacha' }, f.as('p0'));
+  assert.equal(back.status, 200);
+  assert.equal((await back.json()).roster[0].badge.line, 'gacha');
+});
+
+test('revoking the worn line falls back to the default line, unchosen', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  await f.post(
+    { action: 'jobGrant', playerId: 'p2', line: 'demon', granted: true },
+    { admin: true },
+  );
+  const res = await f.post(
+    { action: 'jobGrant', playerId: 'p2', line: 'demon', granted: false },
+    { admin: true },
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result.message, 'ถอดสายแล้ว');
+  assert.equal(body.roster[2].badge.line, R.defaultLine('p2'));
+  assert.equal(body.roster[2].badge.chosen, false);
+  assert.equal(body.roster[2].badge.grants, undefined);
+  // Revoking again is harmless.
+  assert.equal(
+    (
+      await f.post(
+        { action: 'jobGrant', playerId: 'p2', line: 'demon', granted: false },
+        { admin: true },
+      )
+    ).status,
+    200,
+  );
+});
+
+test('revoking a line the player is not wearing leaves the badge', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  await f.post(
+    { action: 'jobGrant', playerId: 'p3', line: 'snow', granted: true },
+    { admin: true },
+  );
+  await f.post({ action: 'job', line: 'pink' }, f.as('p3'));
+  const body = await (
+    await f.post(
+      { action: 'jobGrant', playerId: 'p3', line: 'snow', granted: false },
+      { admin: true },
+    )
+  ).json();
+  assert.equal(body.roster[3].badge.line, 'pink');
+  assert.equal(body.roster[3].badge.chosen, true);
+});
+
+test('exclusive grants are per club', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  await f.post(
+    { action: 'jobGrant', playerId: 'p4', line: 'snow', granted: true },
+    { admin: true },
+  );
+  f.db.prepare("INSERT INTO player_jobs VALUES ('88','p4','snow','x')").run();
+  const { readBadgeSource, badgesFrom } = await import('./job-badges.js');
+  const src = await readBadgeSource(f.DB, '88');
+  const badge = badgesFrom(src, '88', roster).get('p4');
+  assert.equal(badge.line, R.defaultLine('p4'));
+  assert.equal(badge.chosen, false);
+});
+
+test('grants map reaches only admins and the badge owner', async () => {
+  const f = exclusiveEnv();
+  await f.get();
+  await f.post(
+    { action: 'jobGrant', playerId: 'p5', line: 'gacha', granted: true },
+    { admin: true },
+  );
+  await f.post(
+    { action: 'jobGrant', playerId: 'p5', line: 'snow', granted: true },
+    { admin: true },
+  );
+  const view = async opts =>
+    (
+      await (
+        await bookingRoute(
+          new Request('https://example.com/api/booking'),
+          f.env,
+          opts.admin ?? false,
+          'sena',
+          opts.member ?? null,
+        )
+      ).json()
+    ).roster[5].badge;
+  assert.equal((await view({})).grants, undefined);
+  assert.equal((await view({})).line, 'snow');
+  assert.equal((await view(f.as('p0'))).grants, undefined);
+  assert.deepEqual(Object.keys((await view(f.as('p5'))).grants).sort(), ['gacha', 'snow']);
+  assert.deepEqual(Object.keys((await view({ admin: true })).grants).sort(), ['gacha', 'snow']);
 });
