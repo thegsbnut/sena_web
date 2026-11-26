@@ -403,7 +403,18 @@
     });
     return rows.sort((a, b) => b.w - a.w || b.pf - b.pa - (a.pf - a.pa) || b.pf - a.pf);
   }
+  // Team Cup (mode 'team'): every player of the winning team 🥇, of the other team 💩.
+  function teamAwards(cup) {
+    const medals = new Map(),
+      winner = root.SenaTeamCup?.result(cup.matches || []).winner;
+    if (winner === null || winner === undefined) return medals;
+    cup.teams.forEach((team, t) => {
+      for (const name of team) medals.set(name.trim().toLowerCase(), t === winner ? '🥇' : '💩');
+    });
+    return medals;
+  }
   function cupAwards(cup) {
+    if (cup?.mode === 'team') return teamAwards(cup);
     const medals = new Map();
     if (
       !cup ||

@@ -85,6 +85,7 @@
           .slice()
           .reverse()
           .map(c => {
+            if (c.mode === 'team') return teamHistoryCard(c, esc, nameOf);
             const standings = Sena.standings(c.teams, c.matches);
             // Same tie rule as the leaderboard crowns: 🥇 = champion team, 💩 = last place team.
             const medals = Sena.cupAwards(c);
@@ -395,3 +396,16 @@
     );
   load().catch(e => status(e.message));
 })();
+// A Team Cup in the history list: champion team, wins and the Final. Its scores are fixed
+// in the Cup page before saving, so there is no edit button (the manual form is Duo only).
+function teamHistoryCard(c, esc, nameOf) {
+  const r = SenaTeamCup.result(c.matches),
+    label = t => 'ทีม' + c.teams[t][c.leaders?.[t] ?? 0];
+  const pair = (t, p) => nameOf(p.map(i => c.teams[t][i]));
+  const awards =
+    r.winner === null
+      ? ''
+      : `<p class="cup-awards"><span>👑 แชม: <b>${esc(c.teams[r.winner].join(' / '))}</b></span><span>💩 อุนจิ: <b>${esc(c.teams[1 - r.winner].join(' / '))}</b></span></p>`;
+  const summary = `${esc(label(0))} ชนะ ${r.wins[0]} – ${r.wins[1]} ${esc(label(1))}${r.byFinal ? ' · ตัดสินด้วย Final' : ''} · แต้มรวม ${r.points[0]}–${r.points[1]}`;
+  return `<article class="panel"><div class="sectionhead"><h2>${esc(c.title)} <small class="team-cup-tag">Team</small></h2><span>${esc(c.date)}</span></div>${awards}<p class="hint">${c.inBaseline ? 'รวมอยู่ในยอดตั้งต้นแล้ว' : 'นับเพิ่มในสถิติสะสม'} · ${c.matches.length} match</p><details><summary>ดูผลแต่ละ match</summary><p>${summary}</p>${c.matches.map((m, i) => `<p>${m.final ? '🔒 Final' : 'M' + (i + 1)} · ${esc(pair(0, m.a))} <b>${m.sa} : ${m.sb}</b> ${esc(pair(1, m.b))}</p>`).join('')}</details></article>`;
+}

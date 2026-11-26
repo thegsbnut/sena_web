@@ -2,6 +2,14 @@
 // so saving the same completed Cup again updates one event instead of counting twice.
 globalThis.SenaCupHistory = {
   complete(cup) {
+    if (cup?.mode === 'team')
+      return (
+        Array.isArray(cup.teams) &&
+        cup.teams.length === 2 &&
+        Array.isArray(cup.matches) &&
+        cup.matches.length === globalThis.SenaTeamCup.matchCount(cup.teams[0].length) &&
+        globalThis.SenaTeamCup.result(cup.matches).complete
+      );
     return (
       !!cup &&
       Array.isArray(cup.teams) &&
@@ -39,7 +47,14 @@ globalThis.SenaCupHistory = {
       date: previous?.date || date,
       inBaseline: previous?.inBaseline || false,
       teams: cup.teams,
-      matches: cup.matches.map(({ a, b, sa, sb }) => ({ a, b, sa, sb })),
+      matches: cup.matches.map(({ a, b, sa, sb, final }) => ({
+        a,
+        b,
+        sa,
+        sb,
+        ...(final ? { final: true } : {}),
+      })),
+      ...(cup.mode === 'team' ? { mode: 'team', leaders: cup.leaders } : {}),
     };
     // Avoid unnecessary revisions and backups on an unchanged repeated save.
     if (

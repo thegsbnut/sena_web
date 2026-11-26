@@ -338,3 +338,101 @@ test('substitutes: same team only, unplayed matches only, Final keeps the level 
     /ผู้จัด/,
   );
 });
+
+// ---- Leaderboard / history ----
+import { cleanCup, standings, cupMedals, identityFrom } from './leaderboard.js';
+import './public/buddy-stats.js';
+import './public/cup-history.js';
+
+function teamHistoryCup() {
+  const pairsA = R.draftPairs(5, [0, 1]),
+    pairsB = R.draftPairs(5, [0, 1]);
+  const matches = R.buildMatches(
+    [
+      [0, 1],
+      [0, 1],
+    ],
+    [pairsA, pairsB],
+  );
+  // A wins the first 5, B the next 5 (tie 5–5); the Final (last) goes to A.
+  matches.forEach((m, i) => {
+    [m.sa, m.sb] = i < 4 || i === 9 ? [21, 15] : [12, 21];
+  });
+  return {
+    mode: 'team',
+    title: 'Team Cup',
+    date: '2026-12-12',
+    inBaseline: false,
+    teams: [
+      ['A1', 'A2', 'A3', 'A4', 'A5'],
+      ['B1', 'B2', 'B3', 'B4', 'B5'],
+    ],
+    leaders: [0, 0],
+    matches,
+  };
+}
+
+test('cleanCup accepts a Team Cup and rejects broken ones', () => {
+  const cup = teamHistoryCup();
+  const clean = cleanCup(cup, '88');
+  assert.equal(clean.mode, 'team');
+  assert.equal(clean.matches.length, 10);
+  assert.equal(clean.matches[9].final, true);
+  assert.equal(clean.matches[0].final, undefined);
+  const broken = patch => () => cleanCup({ ...teamHistoryCup(), ...patch }, '88');
+  assert.throws(broken({ teams: [cup.teams[0], cup.teams[1].slice(1)] }), /ทีมละ 5 หรือ 6/);
+  assert.throws(broken({ matches: cup.matches.slice(1) }), /ครบ/);
+  const unscored = teamHistoryCup();
+  unscored.matches[3].sa = '';
+  assert.throws(() => cleanCup(unscored, '88'), /คะแนน/);
+  const noFinal = teamHistoryCup();
+  delete noFinal.matches[9].final;
+  assert.throws(() => cleanCup(noFinal, '88'), /คะแนน/);
+  // Duo cups still go through the old rules
+  assert.throws(() => cleanCup({ ...cup, mode: undefined }, '88'), /ทีมละ 2 คน/);
+});
+
+test('Team Cup counts per player and medals the whole team', () => {
+  const cup = { ...cleanCup(teamHistoryCup(), '88'), sequence: 1 };
+  const rows = new Map(standings([cup], '88').map(r => [r.name, r]));
+  // 5–5 in matches, A takes the Final → A champion
+  for (const n of ['A1', 'A2', 'A3', 'A4', 'A5']) assert.equal(rows.get(n).crown, 1, n);
+  for (const n of ['B1', 'B2', 'B3', 'B4', 'B5']) assert.equal(rows.get(n).poo, 1, n);
+  for (const r of rows.values()) assert.equal(r.played, 4, r.name);
+  const a1 = rows.get('A1'),
+    total = [...rows.values()].reduce((s, r) => s + r.played, 0);
+  assert.equal(total, 40);
+  assert.equal(a1.w + a1.l, 4);
+  const medals = cupMedals(cup, identityFrom([], '88'));
+  assert.equal(medals.get('n:a3'), '🥇');
+  assert.equal(medals.get('n:b3'), '💩');
+});
+
+test('a substitute gets the result of the match they played', () => {
+  const cup = teamHistoryCup();
+  cup.matches[0].a = [2, 3]; // pair 0/2 replaced by 2/3 in match 1 (A won it)
+  const rows = new Map(
+    standings([{ ...cleanCup(cup, '88'), sequence: 1 }], '88').map(r => [r.name, r]),
+  );
+  assert.equal(rows.get('A1').played, 3);
+  assert.equal(rows.get('A4').played, 5);
+  assert.equal(rows.get('A1').crown, 1);
+});
+
+test('buddy stats and history sync understand Team Cups', () => {
+  const cup = cleanCup(teamHistoryCup(), '88');
+  const people = new Map(globalThis.SenaBuddy.calculate([cup]).map(p => [p.name, p]));
+  const a1 = people.get('A1');
+  assert.equal(
+    a1.buddies.reduce((s, b) => s + b.n, 0),
+    4,
+  );
+  assert.equal(
+    a1.rivals.reduce((s, b) => s + b.n, 0),
+    8,
+  );
+  assert.equal(globalThis.SenaCupHistory.complete(cup), true);
+  const open = teamHistoryCup();
+  open.matches[2].sb = '';
+  assert.equal(globalThis.SenaCupHistory.complete(open), false);
+});
