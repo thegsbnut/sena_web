@@ -74,9 +74,10 @@ export function leaderSide(doc, member) {
   return side < 0 ? null : side;
 }
 
-// What one viewer may see. Before the reveal: nobody gets a draft order but its own
-// leader, a Final pair only goes to the organizer and that team's leader, and levels
-// only to the organizer. After the reveal everything but levels is public.
+// What one viewer may see. Before the reveal: a draft order and a leader-chosen Final
+// pair only go to that team's leader; the organizer and that leader see who may play
+// the Final (and a pair the level rule fixes by itself); levels only to the organizer.
+// After the reveal everything but levels is public.
 export function teamCupView(doc, players, { admin = false, side = null } = {}) {
   const byId = new Map(players.map(p => [p.id, p]));
   const name = id => byId.get(id)?.name || doc.names?.[id] || '?';
@@ -92,10 +93,23 @@ export function teamCupView(doc, players, { admin = false, side = null } = {}) {
     test: !!doc.test,
   };
   if (admin) view.lv = doc.lv;
-  if (revealed || admin) view.finals = doc.finals;
-  else if (side !== null) view.finals = doc.finals.map((f, s) => (s === side ? f : null));
-  if (revealed) view.matches = doc.matches;
-  else if (side !== null && doc.drafts?.[side]) view.myOrder = doc.drafts[side].order;
+  if (revealed) {
+    view.finals = doc.finals;
+    view.matches = doc.matches;
+    return view;
+  }
+  const options = s => R.finalOptions(doc.teams[s].map(id => doc.lv[id]));
+  if (admin) {
+    view.finals = doc.finals;
+    view.finalOptions = [0, 1].map(options);
+  } else if (side !== null) {
+    view.finals = doc.finals.map((f, s) => (s === side ? f : null));
+    view.finalOptions = [0, 1].map(s => (s === side ? options(s) : null));
+  }
+  if (side !== null && doc.drafts?.[side]) {
+    view.myOrder = doc.drafts[side].order;
+    view.myFinal = doc.drafts[side].final;
+  }
   return view;
 }
 
@@ -121,21 +135,11 @@ function cleanSetup(input, players) {
   )
     fail('เลือกหัวหน้าทีมละ 1 คนจากในทีม');
   const lv = Object.fromEntries(all.map(id => [id, Number(byId.get(id).lv) || 0]));
-  const finals = input.finals;
-  if (!Array.isArray(finals) || finals.length !== 2) fail('เลือกคู่ Final ให้ครบ');
-  finals.forEach((pair, s) => {
-    if (
-      !R.validFinal(
-        teams[s].map(id => lv[id]),
-        pair,
-      )
-    )
-      fail('คู่ Final ' + (s ? 'ทีม B' : 'ทีม A') + ' ต้องเป็นคน LV สูงสุดของทีม');
-  });
   return {
     teams: teams.map(t => [...t]),
     leaders: [...leaders],
-    finals: finals.map(p => [...p].sort((a, b) => a - b)),
+    // The level rule fixes the pair by itself, or the leader picks it in the draft (null).
+    finals: teams.map(t => R.autoFinal(t.map(id => lv[id]))),
     lv,
     names: Object.fromEntries(all.map(id => [id, byId.get(id).name])),
   };
@@ -183,11 +187,23 @@ export function applyAction(doc, input, { admin, side, players }) {
       fail(
         admin ? 'ทีมนี้ส่งแล้ว ผู้จัดกรอกแทนได้เฉพาะทีมที่ยังไม่ส่ง' : 'สำหรับหัวหน้าทีมเท่านั้น',
       );
-    if (!R.validOrder(doc.teams[s].length, doc.finals[s], input.order))
+    let final = doc.finals[s];
+    if (!final) {
+      final = Array.isArray(input.final) ? [...input.final].sort((a, b) => a - b) : null;
+      if (
+        !R.validFinal(
+          doc.teams[s].map(id => doc.lv[id]),
+          final || [],
+        )
+      )
+        fail('เลือกคู่ Final จากคนที่มีสิทธิ์ให้ครบ');
+    }
+    if (!R.validOrder(doc.teams[s].length, final, input.order))
       fail('ต้องเรียงทุกคู่ (ยกเว้น Final) ครบ คู่ละครั้ง');
     const drafts = [...doc.drafts];
     drafts[s] = {
       order: input.order.map(p => [...p]),
+      final,
       submittedAt: Date.now(),
       by: asLeader ? 'leader' : 'admin',
     };
@@ -202,12 +218,14 @@ export function applyAction(doc, input, { admin, side, players }) {
     needAdmin();
     needStatus('draft');
     if (!doc.drafts.every(Boolean)) fail('รอให้ทั้งสองทีมส่งลำดับก่อน');
+    const finals = doc.drafts.map((d, s) => doc.finals[s] || d.final);
     return {
       doc: {
         ...doc,
         status: 'revealed',
+        finals,
         matches: R.buildMatches(
-          doc.finals,
+          finals,
           doc.drafts.map(d => d.order),
         ),
       },

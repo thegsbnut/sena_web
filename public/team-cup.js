@@ -31,7 +31,7 @@
   let data = null,
     mode = null,
     busy = false,
-    setup = null, // organizer's team form: { side: {id: 0|1}, order: [id…], leaders, finals }
+    setup = null, // organizer's team form: { side: {id: 0|1}, leaders, query, test }
     editing = null, // { side, order } while a draft is being arranged
     subPick = null, // { match, team, slot } while choosing a substitute
     message = '',
@@ -151,15 +151,15 @@
     return `<div class="team-empty">${c ? '⏳ ผู้จัดกำลังจัดทีม' : 'ยังไม่มี Team Cup ตอนนี้'}${isAdmin() ? '' : '<small>ผู้จัดเป็นคนจัดทีมและเลือกหัวหน้า</small>'}</div>`;
   }
 
-  // Organizer: assign 10/12 players, pick the leaders and the Final pairs.
+  // Organizer: assign 10/12 players and pick the leaders. The Final pair is fixed by the
+  // level rule, or each leader picks it in the draft from the players the rule allows.
   function startSetup() {
     const c = cup();
-    setup = { side: {}, leaders: [null, null], finals: [[], []], query: '', test: !!c?.test };
+    setup = { side: {}, leaders: [null, null], query: '', test: !!c?.test };
     if (c?.teams)
       c.teams.forEach((team, s) => {
         team.forEach(p => (setup.side[p.id] = s));
         setup.leaders[s] = c.leaders[s];
-        setup.finals[s] = (c.finals?.[s] || []).map(i => team[i]?.id).filter(Boolean);
       });
   }
   const members = s =>
@@ -170,15 +170,7 @@
     const ids = members(s),
       levels = ids.map(lvOf);
     if (ids.length < 2) return { ids, opts: null, pair: null };
-    const opts = R.finalOptions(levels);
-    const auto = R.autoFinal(levels);
-    const chosen = setup.finals[s]
-      .map(id => ids.indexOf(id))
-      .filter(i => opts.choose.includes(i))
-      .slice(-opts.need);
-    const picked = [...opts.fixed, ...chosen].sort((x, y) => x - y);
-    const pair = auto || (R.validFinal(levels, picked) ? picked : null);
-    return { ids, opts, pair };
+    return { ids, opts: R.finalOptions(levels), pair: R.autoFinal(levels) };
   }
   function setupProblem() {
     const a = members(0),
@@ -187,7 +179,6 @@
       return 'ต้องมีทีมละ 5 หรือ 6 คนเท่ากัน (ตอนนี้ ' + a.length + ' : ' + b.length + ')';
     for (const s of [0, 1]) {
       if (!members(s).includes(setup.leaders[s])) return 'เลือกหัวหน้า' + SIDE[s] + 'ด้วย';
-      if (!finalState(s).pair) return 'เลือกคู่ Final ' + SIDE[s] + ' ให้ครบ';
     }
     return '';
   }
@@ -234,12 +225,7 @@
         if (opts.need === 0)
           final = `<p>🔒 ${pair.map(name).join(' / ')} <small>ล็อกอัตโนมัติ (LV สูงสุด)</small></p>`;
         else
-          final = `<p>${opts.fixed.length ? '🔒 ' + opts.fixed.map(name).join(' / ') + ' + ' : ''}เลือก ${opts.need} คน จาก LV ${h(lvOf(ids[opts.choose[0]]))}:</p><div class="team-final-pick">${opts.choose
-            .map(
-              i =>
-                `<label><input type="checkbox" data-tc="final" data-side="${s}" data-id="${h(ids[i])}" ${setup.finals[s].includes(ids[i]) ? 'checked' : ''}> ${name(i)}</label>`,
-            )
-            .join('')}</div>`;
+          final = `<p>${opts.fixed.length ? '🔒 ' + opts.fixed.map(name).join(' / ') + ' + ' : ''}หัวหน้าเลือก ${opts.need} คน จาก: <b>${opts.choose.map(name).join(', ')}</b> <small>(LV ${h(lvOf(ids[opts.choose[0]]))} · ผู้จัดไม่เห็นว่าเลือกใคร)</small></p>`;
       }
       return `<div class="team-col s${s}"><h4>${SIDE[s]} ทีม ${s ? 'B' : 'A'} <small>${ids.length} คน</small></h4>${rows || '<p class="hint">ยังไม่มีคน</p>'}<div class="team-final"><b>Final Showdown</b>${final}</div></div>`;
     };
@@ -256,11 +242,20 @@
               p =>
                 `<div class="team-member"><span>${p.id === c.leaders[s] ? '👑 ' : ''}${h(p.name)}</span></div>`,
             )
-            .join(
-              '',
-            )}${c.finals?.[s] ? `<div class="team-final">🔒 Final: <b>${h(pairText(c, s, c.finals[s]))}</b></div>` : '<div class="team-final">🔒 Final: ล็อกแล้ว · เปิดพร้อมผลดราฟ 🤫</div>'}</div>`,
+            .join('')}<div class="team-final">🔒 Final: ${finalText(c, s)}</div></div>`,
       )
       .join('')}</div>`;
+  }
+  // Before the reveal: the fixed pair, the leader's own pick, who may be picked (organizer
+  // and that leader), or nothing at all (everyone else).
+  function finalText(c, s) {
+    if (c.finals?.[s]) return `<b>${h(pairText(c, s, c.finals[s]))}</b>`;
+    if (c.side === s && c.myFinal)
+      return `<b>${h(pairText(c, s, c.myFinal))}</b> <small>(ที่คุณเลือก)</small>`;
+    const o = c.finalOptions?.[s];
+    if (!o) return 'ล็อกแล้ว · เปิดพร้อมผลดราฟ 🤫';
+    const names = list => list.map(i => h(nameIn(c, s, i))).join(', ');
+    return `${o.fixed.length ? '<b>' + names(o.fixed) + '</b> + ' : ''}หัวหน้าเลือก ${o.need} จาก ${names(o.choose)} 🤫`;
   }
   function draftView(c) {
     const admin = isAdmin();
@@ -281,9 +276,21 @@
   }
   function editorView(c) {
     const s = editing.side,
-      final = c.finals?.[s],
-      n = c.teams[s].length;
-    if (!final) return '';
+      final = editing.final,
+      n = c.teams[s].length,
+      o = c.finalOptions?.[s];
+    // The leader (or the organizer filling in) picks the Final when the level rule leaves a choice.
+    const picker =
+      c.finals?.[s] || !o
+        ? ''
+        : `<div class="team-final team-final-choose"><b>เลือกคู่ Final Showdown</b><p>${o.fixed.length ? '🔒 ' + o.fixed.map(i => h(nameIn(c, s, i))).join(' / ') + ' + ' : ''}เลือก ${o.need} คน:</p><div class="team-final-pick">${o.choose
+            .map(
+              i =>
+                `<label><input type="checkbox" data-tc="pick" data-i="${i}" ${editing.pick.includes(i) ? 'checked' : ''}> ${h(nameIn(c, s, i))}</label>`,
+            )
+            .join('')}</div></div>`;
+    if (!final)
+      return `<div class="team-editor s${s}"><h3>${h(teamLabel(c, s))} · เรียงคู่ลงแข่ง</h3>${picker}<p class="hint">เลือกคู่ Final ก่อน แล้วค่อยเรียงคู่ที่เหลือ</p><div class="actions"><button type="button" class="secondary" data-tc="cancel">ยกเลิก</button></div></div>`;
     const counts = Array(n).fill(0);
     for (const p of [...editing.order, final]) p.forEach(i => counts[i]++);
     const rows = editing.order
@@ -292,7 +299,7 @@
           `<div class="team-row"><span class="mno">M${k + 1}</span><span class="pair">${h(pairText(c, s, p))}</span><button type="button" data-tc="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="เลื่อนขึ้น">↑</button><button type="button" data-tc="down" data-k="${k}" ${k < editing.order.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">↓</button></div>`,
       )
       .join('');
-    return `<div class="team-editor s${s}"><h3>${h(teamLabel(c, s))} · เรียงคู่ลงแข่ง</h3><p class="hint">ลำดับและคู่ Final ของอีกฝั่งยังเป็นความลับ 🤫</p>${rows}<div class="team-row final"><span class="mno">M${n === 5 ? 10 : 15}</span><span class="pair">🔒 ${h(pairText(c, s, final))}</span><b>FINAL</b></div><div class="team-quota">${counts.map((x, i) => `<span>${h(nameIn(c, s, i))} ${x} ✓</span>`).join('')}</div><div class="actions"><button type="button" class="primary" data-tc="submit" ${busy ? 'disabled' : ''}>ส่งลำดับ</button><button type="button" class="secondary" data-tc="shuffle">🎲 สุ่ม</button><button type="button" class="secondary" data-tc="cancel">ยกเลิก</button></div></div>`;
+    return `<div class="team-editor s${s}"><h3>${h(teamLabel(c, s))} · เรียงคู่ลงแข่ง</h3>${picker}<p class="hint">ลำดับและคู่ Final ของอีกฝั่งยังเป็นความลับ 🤫</p>${rows}<div class="team-row final"><span class="mno">M${n === 5 ? 10 : 15}</span><span class="pair">🔒 ${h(pairText(c, s, final))}</span><b>FINAL</b></div><div class="team-quota">${counts.map((x, i) => `<span>${h(nameIn(c, s, i))} ${x} ✓</span>`).join('')}</div><div class="actions"><button type="button" class="primary" data-tc="submit" ${busy ? 'disabled' : ''}>ส่งลำดับ</button><button type="button" class="secondary" data-tc="shuffle">🎲 สุ่ม</button><button type="button" class="secondary" data-tc="cancel">ยกเลิก</button></div></div>`;
   }
 
   function revealedView(c) {
@@ -413,19 +420,21 @@
         action: 'setup',
         teams,
         leaders: setup.leaders,
-        finals: [0, 1].map(s => finalState(s).pair),
         test: setup.test,
       });
       if (ok) setup = null;
       return;
     } else if (act === 'edit') {
-      const s = +b.dataset.side;
+      const s = +b.dataset.side,
+        n = c.teams[s].length;
+      const own = s === c.side && c.myOrder;
+      const final = c.finals?.[s] || (own ? c.myFinal : null);
+      const o = c.finalOptions?.[s];
       editing = {
         side: s,
-        order:
-          c.myOrder && s === c.side
-            ? c.myOrder.map(p => [...p])
-            : R.draftPairs(c.teams[s].length, c.finals[s]),
+        final,
+        pick: final && o ? final.filter(i => o.choose.includes(i)) : [],
+        order: own ? c.myOrder.map(p => [...p]) : final ? R.draftPairs(n, final) : R.pairs(n),
       };
     } else if (act === 'up' || act === 'down') {
       const k = +b.dataset.k,
@@ -434,7 +443,12 @@
     } else if (act === 'shuffle') editing.order = shuffle(editing.order);
     else if (act === 'cancel') editing = null;
     else if (act === 'submit') {
-      const ok = await post({ action: 'draft', side: editing.side, order: editing.order });
+      const ok = await post({
+        action: 'draft',
+        side: editing.side,
+        order: editing.order,
+        ...(c.finals?.[editing.side] ? {} : { final: editing.final }),
+      });
       if (ok) {
         editing = null;
         message = 'ส่งลำดับแล้ว ✓ แก้ได้จนกว่าผู้จัดจะกดเปิดผล';
@@ -489,11 +503,19 @@
       setup.test = t.checked;
       return render();
     }
-    if (t.dataset.tc === 'final') {
-      const s = +t.dataset.side,
-        list = setup.finals[s].filter(id => id !== t.dataset.id);
-      if (t.checked) list.push(t.dataset.id);
-      setup.finals[s] = list.slice(-(finalState(s).opts?.need || 1));
+    if (t.dataset.tc === 'pick') {
+      // Keep the latest `need` picks; the pairs to order are every pair but the Final.
+      const c = cup(),
+        o = c.finalOptions[editing.side],
+        i = +t.dataset.i;
+      const pick = editing.pick.filter(x => x !== i);
+      if (t.checked) pick.push(i);
+      editing.pick = pick.slice(-o.need);
+      const next =
+        editing.pick.length === o.need ? [...o.fixed, ...editing.pick].sort((x, y) => x - y) : null;
+      const pool = editing.final ? [...editing.order, editing.final] : editing.order;
+      editing.order = next ? pool.filter(p => R.pairKey(p) !== R.pairKey(next)) : pool;
+      editing.final = next;
       render();
     } else if (t.dataset.tc === 'score') {
       const k = +t.dataset.k,

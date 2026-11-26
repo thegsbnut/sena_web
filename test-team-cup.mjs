@@ -177,7 +177,7 @@ async function drafted(t) {
   return { env, revision: r.data.revision };
 }
 
-test('setup checks team sizes, leaders and the Final level rule', async t => {
+test('setup checks team sizes and leaders; the level rule fixes or leaves the Final open', async t => {
   const env = await setupDb(t);
   const bad = async (patch, re) => {
     const r = await call(env, { body: { ...setupBody, ...patch }, admin: true });
@@ -186,35 +186,28 @@ test('setup checks team sizes, leaders and the Final level rule', async t => {
   };
   await bad({ teams: [setupBody.teams[0], setupBody.teams[1].slice(1)] }, /5 หรือ 6/);
   await bad({ leaders: ['a1', 'a2'] }, /หัวหน้า/);
-  await bad(
-    {
-      finals: [
-        [0, 2],
-        [1, 2],
-      ],
-    },
-    /Final ทีม A/,
-  );
-  await bad(
-    {
-      finals: [
-        [0, 1],
-        [1, 4],
-      ],
-    },
-    /Final ทีม B/,
-  );
   await bad({ teams: [['a1', 'a2', 'a3', 'a4', 'zz'], setupBody.teams[1]] }, /ไม่อยู่ในรายชื่อ/);
   const guest = await call(env, { body: setupBody });
   assert.equal(guest.status, 401);
+  // A: two at 7.5 → fixed. B: one at 8 + three at 6.5 → the leader picks. finals sent are ignored.
+  const r = await call(env, { body: setupBody, admin: true });
+  assert.equal(r.status, 200, r.data.error);
+  assert.deepEqual(r.data.cup.finals, [[0, 1], null]);
+  assert.deepEqual(r.data.cup.finalOptions[1], { fixed: [1], choose: [0, 2, 3], need: 1 });
 });
 
-test('nobody sees a draft order or a Final pair they should not', async t => {
+test('nobody sees a draft order or a leader-picked Final they should not', async t => {
   const { env, revision } = await drafted(t);
-  const order = R.draftPairs(5, [0, 1]);
+  const orderA = R.draftPairs(5, [0, 1]),
+    orderB = R.draftPairs(5, [1, 3]);
   let r = await call(env, {
-    body: { action: 'draft', side: 0, order, revision },
+    body: { action: 'draft', side: 0, order: orderA, revision },
     member: leader('a1'),
+  });
+  assert.equal(r.status, 200, r.data.error);
+  r = await call(env, {
+    body: { action: 'draft', side: 1, order: orderB, final: [3, 1], revision: r.data.revision },
+    member: leader('b1'),
   });
   assert.equal(r.status, 200, r.data.error);
   const views = {
@@ -224,28 +217,34 @@ test('nobody sees a draft order or a Final pair they should not', async t => {
     leaderB: (await call(env, { method: 'GET', member: leader('b1') })).data.cup,
     player: (await call(env, { method: 'GET', member: leader('a3') })).data.cup,
   };
-  for (const v of Object.values(views)) assert.deepEqual(v.submitted, [true, false]);
+  for (const v of Object.values(views)) assert.deepEqual(v.submitted, [true, true]);
   const text = v => JSON.stringify(v);
-  assert.equal(views.guest.finals, undefined);
-  assert.equal(views.player.finals, undefined);
-  assert.equal(views.guest.lv, undefined);
-  assert.equal(views.leaderA.lv, undefined);
-  assert.deepEqual(views.leaderA.finals, [[0, 1], null]);
-  assert.deepEqual(views.leaderB.finals, [null, [1, 2]]);
-  assert.deepEqual(views.leaderA.myOrder, order);
-  for (const k of ['guest', 'admin', 'leaderB', 'player']) {
-    assert.equal(views[k].myOrder, undefined, k);
-    assert.equal(views[k].matches, undefined, k);
-    assert.ok(!text(views[k]).includes('"order"'), k);
+  for (const k of ['guest', 'player']) {
+    assert.equal(views[k].finals, undefined, k);
+    assert.equal(views[k].finalOptions, undefined, k);
+    assert.equal(views[k].lv, undefined, k);
   }
-  assert.deepEqual(views.admin.finals, [
-    [0, 1],
-    [1, 2],
-  ]);
+  assert.equal(views.leaderA.lv, undefined);
+  // the organizer sees who may play the Final and the fixed pair, never B's pick
+  assert.deepEqual(views.admin.finals, [[0, 1], null]);
+  assert.deepEqual(views.admin.finalOptions[1].choose, [0, 2, 3]);
   assert.equal(views.admin.lv.b2, 8);
+  assert.deepEqual(views.leaderA.finals, [[0, 1], null]);
+  assert.equal(views.leaderA.finalOptions[1], null);
+  assert.deepEqual(views.leaderB.finals, [null, null]);
+  assert.deepEqual(views.leaderB.myFinal, [1, 3]);
+  assert.deepEqual(views.leaderB.myOrder, orderB);
+  assert.deepEqual(views.leaderA.myOrder, orderA);
+  assert.deepEqual(views.leaderA.myFinal, [0, 1]); // its own fixed pair
+  for (const k of ['guest', 'admin', 'leaderA', 'player']) {
+    if (k !== 'leaderA') assert.equal(views[k].myFinal, undefined, k);
+    assert.equal(views[k].matches, undefined, k);
+    assert.ok(!text(views[k]).includes('"final"'), k);
+  }
+  for (const k of ['guest', 'admin', 'player']) assert.ok(!text(views[k]).includes('"order"'), k);
 });
 
-test('draft permissions, reveal and 409 on a stale revision', async t => {
+test('draft permissions, the Final pick, reveal and 409 on a stale revision', async t => {
   const { env, revision } = await drafted(t);
   const oa = R.draftPairs(5, [0, 1]),
     ob = R.draftPairs(5, [1, 2]).reverse();
@@ -255,9 +254,18 @@ test('draft permissions, reveal and 409 on a stale revision', async t => {
     member: leader('b1'),
   });
   assert.equal(r.status, 400);
-  // an invalid order is refused
+  // side B must pick its Final from the allowed players
+  for (const final of [undefined, [1, 4], [0, 2]]) {
+    r = await call(env, {
+      body: { action: 'draft', side: 1, order: ob, final, revision },
+      member: leader('b1'),
+    });
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, /Final/);
+  }
+  // the order must leave out exactly the picked Final
   r = await call(env, {
-    body: { action: 'draft', side: 1, order: oa.slice(1), revision },
+    body: { action: 'draft', side: 1, order: ob, final: [1, 3], revision },
     member: leader('b1'),
   });
   assert.equal(r.status, 400);
@@ -269,14 +277,14 @@ test('draft permissions, reveal and 409 on a stale revision', async t => {
   // reveal before both teams are in
   r = await call(env, { body: { action: 'reveal', revision: rev }, admin: true });
   assert.equal(r.status, 400);
-  // the organizer cannot overwrite a submitted team, but may fill in the other
+  // the organizer cannot overwrite a submitted team, but may fill in the other (Final included)
   r = await call(env, {
-    body: { action: 'draft', side: 0, order: ob, revision: rev },
+    body: { action: 'draft', side: 0, order: oa, revision: rev },
     admin: true,
   });
   assert.equal(r.status, 400);
   r = await call(env, {
-    body: { action: 'draft', side: 1, order: ob, revision: rev },
+    body: { action: 'draft', side: 1, order: ob, final: [2, 1], revision: rev },
     admin: true,
   });
   assert.equal(r.status, 200, r.data.error);
@@ -295,6 +303,10 @@ test('draft permissions, reveal and 409 on a stale revision', async t => {
   assert.match(r.data.notice.text, /^🎬 เปิดผลดราฟ TEAM CUP SENA #[a-z0-9]{5}$/);
   const guest = (await call(env, { method: 'GET' })).data.cup;
   assert.equal(guest.matches.length, 10);
+  assert.deepEqual(guest.finals, [
+    [0, 1],
+    [1, 2],
+  ]);
   assert.deepEqual(guest.matches[0].a, [...oa].reverse()[0]);
   assert.deepEqual(guest.matches[9], { a: [0, 1], b: [1, 2], sa: '', sb: '', final: true });
   assert.equal(guest.lv, undefined);
@@ -453,7 +465,7 @@ test('a test cup posts nothing to LINE and cannot be saved to the leaderboard', 
     [1, [1, 2], leader('b1')],
   ]) {
     r = await call(env, {
-      body: { action: 'draft', side, order: R.draftPairs(5, final), revision: rev },
+      body: { action: 'draft', side, order: R.draftPairs(5, final), final, revision: rev },
       member: who,
     });
     rev = r.data.revision;
