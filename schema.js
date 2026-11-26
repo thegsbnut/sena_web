@@ -98,6 +98,9 @@ export const SQL = {
     'CREATE INDEX IF NOT EXISTS cup_sponsors_date ON cup_sponsors (club, cup_date)',
   cupSponsorsPlayerIndex:
     'CREATE UNIQUE INDEX IF NOT EXISTS cup_sponsors_player ON cup_sponsors (club, cup_date, player_id) WHERE player_id IS NOT NULL',
+  // Team Cup being organized (team-cup.js): one row per club, drafts kept out of club_state.
+  teamCups:
+    'CREATE TABLE IF NOT EXISTS team_cups (club TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)',
 };
 
 // ---- slip images (SLIPS_DB) ----

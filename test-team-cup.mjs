@@ -108,3 +108,213 @@ test('result: more wins is champion, a tie goes to the Final', () => {
   assert.equal(R.result(open).complete, false);
   assert.equal(R.result([]).winner, null);
 });
+
+// ---- /api/teamcup ----
+import { sqliteD1 } from './test-sponsors.mjs';
+import { teamCupRoute, applyAction } from './team-cup.js';
+import { clubOf } from './clubs.js';
+import { stateTableSql } from './schema.js';
+
+const LV = { a1: 7.5, a2: 7.5, a3: 6, a4: 5, a5: 4.5, b1: 6.5, b2: 8, b3: 6.5, b4: 6.5, b5: 5 };
+const roster = Object.entries(LV).map(([id, lv]) => ({ id, name: id.toUpperCase(), lv }));
+async function setupDb(t) {
+  const db = sqliteD1(t);
+  const table = clubOf('sena').stateTable;
+  await db.prepare(stateTableSql(table)).run();
+  await db
+    .prepare(`INSERT INTO ${table} (id,revision,payload,updated_at) VALUES (1,1,?,'x')`)
+    .bind(JSON.stringify({ players: roster }))
+    .run();
+  return { DB: db, LINE_LIFF_ID: 'liff-x' };
+}
+const leader = id => ({ link: { status: 'approved', player_id: id } });
+async function call(env, { method = 'POST', body, admin = false, member = null }) {
+  const req = new Request('https://x/api/teamcup', {
+    method,
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const res = await teamCupRoute(req, env, admin, 'sena', member);
+  return { status: res.status, data: await res.json() };
+}
+const setupBody = {
+  action: 'setup',
+  revision: 0,
+  teams: [
+    ['a1', 'a2', 'a3', 'a4', 'a5'],
+    ['b1', 'b2', 'b3', 'b4', 'b5'],
+  ],
+  leaders: ['a1', 'b1'],
+  finals: [
+    [0, 1],
+    [1, 2],
+  ],
+};
+async function drafted(t) {
+  const env = await setupDb(t);
+  let r = await call(env, { body: setupBody, admin: true });
+  assert.equal(r.status, 200, r.data.error);
+  assert.match(r.data.notice.text, /^⚔️ จัดทีม TEAM CUP SENA แล้ว #[a-z0-9]{5}$/);
+  return { env, revision: r.data.revision };
+}
+
+test('setup checks team sizes, leaders and the Final level rule', async t => {
+  const env = await setupDb(t);
+  const bad = async (patch, re) => {
+    const r = await call(env, { body: { ...setupBody, ...patch }, admin: true });
+    assert.equal(r.status, 400);
+    assert.match(r.data.error, re);
+  };
+  await bad({ teams: [setupBody.teams[0], setupBody.teams[1].slice(1)] }, /5 หรือ 6/);
+  await bad({ leaders: ['a1', 'a2'] }, /หัวหน้า/);
+  await bad(
+    {
+      finals: [
+        [0, 2],
+        [1, 2],
+      ],
+    },
+    /Final ทีม A/,
+  );
+  await bad(
+    {
+      finals: [
+        [0, 1],
+        [1, 4],
+      ],
+    },
+    /Final ทีม B/,
+  );
+  await bad({ teams: [['a1', 'a2', 'a3', 'a4', 'zz'], setupBody.teams[1]] }, /ไม่อยู่ในรายชื่อ/);
+  const guest = await call(env, { body: setupBody });
+  assert.equal(guest.status, 401);
+});
+
+test('nobody sees a draft order or a Final pair they should not', async t => {
+  const { env, revision } = await drafted(t);
+  const order = R.draftPairs(5, [0, 1]);
+  let r = await call(env, {
+    body: { action: 'draft', side: 0, order, revision },
+    member: leader('a1'),
+  });
+  assert.equal(r.status, 200, r.data.error);
+  const views = {
+    guest: (await call(env, { method: 'GET' })).data.cup,
+    admin: (await call(env, { method: 'GET', admin: true })).data.cup,
+    leaderA: (await call(env, { method: 'GET', member: leader('a1') })).data.cup,
+    leaderB: (await call(env, { method: 'GET', member: leader('b1') })).data.cup,
+    player: (await call(env, { method: 'GET', member: leader('a3') })).data.cup,
+  };
+  for (const v of Object.values(views)) assert.deepEqual(v.submitted, [true, false]);
+  const text = v => JSON.stringify(v);
+  assert.equal(views.guest.finals, undefined);
+  assert.equal(views.player.finals, undefined);
+  assert.equal(views.guest.lv, undefined);
+  assert.equal(views.leaderA.lv, undefined);
+  assert.deepEqual(views.leaderA.finals, [[0, 1], null]);
+  assert.deepEqual(views.leaderB.finals, [null, [1, 2]]);
+  assert.deepEqual(views.leaderA.myOrder, order);
+  for (const k of ['guest', 'admin', 'leaderB', 'player']) {
+    assert.equal(views[k].myOrder, undefined, k);
+    assert.equal(views[k].matches, undefined, k);
+    assert.ok(!text(views[k]).includes('"order"'), k);
+  }
+  assert.deepEqual(views.admin.finals, [
+    [0, 1],
+    [1, 2],
+  ]);
+  assert.equal(views.admin.lv.b2, 8);
+});
+
+test('draft permissions, reveal and 409 on a stale revision', async t => {
+  const { env, revision } = await drafted(t);
+  const oa = R.draftPairs(5, [0, 1]),
+    ob = R.draftPairs(5, [1, 2]).reverse();
+  // the other leader cannot write side A
+  let r = await call(env, {
+    body: { action: 'draft', side: 0, order: oa, revision },
+    member: leader('b1'),
+  });
+  assert.equal(r.status, 400);
+  // an invalid order is refused
+  r = await call(env, {
+    body: { action: 'draft', side: 1, order: oa.slice(1), revision },
+    member: leader('b1'),
+  });
+  assert.equal(r.status, 400);
+  r = await call(env, {
+    body: { action: 'draft', side: 0, order: oa, revision },
+    member: leader('a1'),
+  });
+  let rev = r.data.revision;
+  // reveal before both teams are in
+  r = await call(env, { body: { action: 'reveal', revision: rev }, admin: true });
+  assert.equal(r.status, 400);
+  // the organizer cannot overwrite a submitted team, but may fill in the other
+  r = await call(env, {
+    body: { action: 'draft', side: 0, order: ob, revision: rev },
+    admin: true,
+  });
+  assert.equal(r.status, 400);
+  r = await call(env, {
+    body: { action: 'draft', side: 1, order: ob, revision: rev },
+    admin: true,
+  });
+  assert.equal(r.status, 200, r.data.error);
+  rev = r.data.revision;
+  // a leader may still change their own order before the reveal
+  r = await call(env, {
+    body: { action: 'draft', side: 0, order: [...oa].reverse(), revision: rev },
+    member: leader('a1'),
+  });
+  assert.equal(r.status, 200);
+  rev = r.data.revision;
+  r = await call(env, { body: { action: 'reveal', revision: rev - 1 }, admin: true });
+  assert.equal(r.status, 409);
+  r = await call(env, { body: { action: 'reveal', revision: rev }, admin: true });
+  assert.equal(r.status, 200, r.data.error);
+  assert.match(r.data.notice.text, /^🎬 เปิดผลดราฟ TEAM CUP SENA #[a-z0-9]{5}$/);
+  const guest = (await call(env, { method: 'GET' })).data.cup;
+  assert.equal(guest.matches.length, 10);
+  assert.deepEqual(guest.matches[0].a, [...oa].reverse()[0]);
+  assert.deepEqual(guest.matches[9], { a: [0, 1], b: [1, 2], sa: '', sb: '', final: true });
+  assert.equal(guest.lv, undefined);
+  // locked after the reveal
+  r = await call(env, {
+    body: { action: 'draft', side: 0, order: oa, revision: r.data.revision },
+    member: leader('a1'),
+  });
+  assert.equal(r.status, 400);
+});
+
+test('substitutes: same team only, unplayed matches only, Final keeps the level rule', () => {
+  const doc = {
+    status: 'revealed',
+    teams: setupBody.teams,
+    lv: LV,
+    matches: [
+      { a: [2, 3], b: [0, 4], sa: '', sb: '' },
+      { a: [2, 4], b: [0, 3], sa: 21, sb: 10 },
+      { a: [0, 1], b: [1, 2], sa: '', sb: '', final: true },
+    ],
+  };
+  const ctx = { admin: true, side: null, players: roster };
+  const sub = body => applyAction(doc, { action: 'sub', ...body }, ctx);
+  const out = sub({ match: 0, team: 'a', slot: 1, player: 4 }).doc.matches[0];
+  assert.deepEqual(out.a, [2, 4]);
+  assert.deepEqual(out.subs, { a: [false, true], b: [false, false] });
+  assert.throws(() => sub({ match: 0, team: 'a', slot: 1, player: 2 }), /อยู่แล้ว/);
+  assert.throws(() => sub({ match: 0, team: 'a', slot: 1, player: 7 }), /ทีมเดียวกัน/);
+  assert.throws(() => sub({ match: 1, team: 'a', slot: 0, player: 0 }), /มีผลแล้ว/);
+  // A's Final is a1+a2 (7.5); a2 out → a1 must pair with the next level (a3, 6)
+  assert.throws(() => sub({ match: 2, team: 'a', slot: 1, player: 3 }), /LV สูงสุด/);
+  assert.deepEqual(sub({ match: 2, team: 'a', slot: 1, player: 2 }).doc.matches[2].a, [0, 2]);
+  assert.throws(
+    () =>
+      applyAction(
+        doc,
+        { action: 'sub', match: 0, team: 'a', slot: 0, player: 4 },
+        { ...ctx, admin: false },
+      ),
+    /ผู้จัด/,
+  );
+});
