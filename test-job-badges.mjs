@@ -30,8 +30,8 @@ test('job levels and stars follow the spec boundaries', () => {
   );
 });
 
-test('default line is stable per player and spreads across all five lines', () => {
-  assert.deepEqual(R.LINES, ['red', 'green', 'yellow', 'pink', 'blue']);
+test('default line is stable per player and spreads across the five original lines', () => {
+  assert.deepEqual(R.LINES, ['red', 'green', 'yellow', 'pink', 'blue', 'teal']);
   assert.equal(R.defaultLine('p1'), R.defaultLine('p1'));
   const seen = new Set(Array.from({ length: 50 }, (_, i) => R.defaultLine('player-' + i)));
   assert.equal(seen.size, 5);
@@ -514,4 +514,23 @@ test('bills tab frame starts below the court header so the brand and profile chi
   const shell = readFileSync(new URL('./public/next-shell.js', import.meta.url), 'utf8');
   assert.match(css, /inset: var\(--head-h, 0px\) 0 var\(--nav-h, 66px\) 0;/);
   assert.match(shell, /'--head-h'/);
+});
+
+test('defense line (teal) can be chosen but is never handed out as a default', async () => {
+  await import('./public/job-badges.js');
+  const J = globalThis.SenaJobs;
+  const ids = Array.from({ length: 200 }, (_, i) => 'player-' + i);
+  assert.ok(ids.every(id => R.defaultLine(id) !== 'teal'));
+  assert.deepEqual(
+    J.JOBS.teal.jobs.map(j => j[0]),
+    ['Defender', 'Great Wall', 'Perfect Parry'],
+  );
+  assert.equal(J.jobName({ line: 'teal', plays: 30, chosen: true }), 'Perfect Parry');
+  for (const plays of [5, 15, 30]) {
+    const html = J.badgeHtml({ line: 'teal', plays, chosen: true }, 35);
+    assert.ok(!html.includes('undefined'));
+    for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
+      assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
+  }
+  assert.match(J.badgeHtml({ line: 'teal', plays: 30, chosen: true }, 35), /jb-pSwing/);
 });

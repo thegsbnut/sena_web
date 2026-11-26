@@ -85,6 +85,15 @@
         ['Weapon Dealer', 'พ่อค้าอาวุธ'],
       ],
     },
+    teal: {
+      th: 'สายป้องกัน',
+      color: '#138d90',
+      jobs: [
+        ['Defender', 'นักรับ'],
+        ['Great Wall', 'กำแพงเมืองจีน'],
+        ['Perfect Parry', 'จอมปัดป้อง'],
+      ],
+    },
   };
   function swordV(cx, cy, ang, sc) {
     return `<g transform="${tf(cx, cy, ang, sc)}"><path d="M0 -12L1.3 -10.4V2H-1.3V-10.4Z" fill="url(#gBlade)" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><path d="M0 -11V1.5" stroke="#fff" stroke-width=".35" opacity=".8"/><rect x="-3.6" y="2" width="7.2" height="1.3" rx=".5" fill="#ffcc33" stroke="${INK}" stroke-width=".6"/><rect x="-.8" y="3.3" width="1.6" height="3.8" fill="#7a4a24" stroke="${INK}" stroke-width=".5"/><circle cx="0" cy="7.9" r="1.1" fill="#ffcc33" stroke="${INK}" stroke-width=".5"/></g>`;
@@ -130,6 +139,20 @@
     `<path transform="translate(${x} ${y})" d="M0 0l3 -1.2l1.2 2.4l-2.4 1.4Z" fill="${c}" stroke="${INK}" stroke-width=".5"/>`;
   const NET = `<rect x="0" y="27" width="40" height="13" fill="url(#netPat)"/><rect x="0" y="26" width="40" height="1.6" fill="#fff" stroke="${INK}" stroke-width=".5"/>`;
   const FIGURE = `<g fill="#9aa39d" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"><circle cx="16" cy="13.5" r="3.2"/><path d="M13.5 17.5Q11.5 22 13 26L9.5 32H17.5L19 28H23L26 32H30L25.5 24.5Q22.5 21.5 20 17.5Z"/><path d="M18.5 19L23.5 24.5L22 26Z"/></g><path d="M14 20l2 2M22 29l1.5 -2M12 27l2 1" stroke="#5d6560" stroke-width=".6" fill="none"/>`;
+  // Defense line (teal): brick wall for Great Wall, impact burst for both parries.
+  const WALL = (() => {
+    const top = 17;
+    let mortar = '';
+    for (let r = 0, y = top + 4.5; y < 40; r++, y += 4.5) {
+      mortar += `M0 ${y}H40`;
+      for (let x = r % 2 ? 3.5 : 0; x < 40; x += 7) mortar += `M${x} ${y}v4.5`;
+    }
+    for (let x = 3.5; x < 40; x += 7) mortar += `M${x} ${top}v4.5`;
+    const edge = `M0 40V${top}H3V12.5H9V${top}H13V12.5H19V${top}H23V12.5H29V${top}H33V12.5H39V${top}H40`;
+    return `<path d="${edge}V40Z" fill="url(#gBrick)"/><path d="${mortar}" stroke="#8a6638" stroke-width=".6" fill="none"/><path d="${edge}" stroke="${INK}" stroke-width=".9" fill="none" stroke-linejoin="round"/><path d="M0 ${top + 0.8}H40" stroke="#fff3d6" stroke-width=".6" opacity=".7"/>`;
+  })();
+  const BURST = (x, y, sc) =>
+    `<path transform="translate(${x} ${y}) scale(${sc})" d="M0 -5L1.3 -1.6L4.6 -2.6L2.3 0L4.8 2.4L1.4 1.6L0 5L-1.4 1.6L-4.8 2.4L-2.3 0L-4.6 -2.6L-1.3 -1.6Z" fill="#fff36b" stroke="${INK}" stroke-width="${0.6 / sc}"/>`;
   function jobSvg(line, lvl) {
     if (!lvl)
       return (
@@ -263,6 +286,38 @@
           TWINKLE(32, 11, '') +
           sticker(rim)
         );
+      case 'teal1':
+        return (
+          disc40(
+            'url(#gDef1)',
+            `<path d="M3 33H37" stroke="#fff" stroke-width="1" opacity=".75"/><path d="M15 25Q15 12 25 13" stroke="#fff" stroke-width="1.3" stroke-dasharray="1.6 1.4" fill="none" stroke-linecap="round"/><path d="M12.5 23.5l-2 -1.6M14 21.6l-1.4 -2.2M16.8 22.4l.6 -2.4" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`,
+          ) +
+          racketV(12, 31, 50, 0.8, '#138d90', '#0b4f52') +
+          shuttleV(27.5, 12.5, -135, 0.6) +
+          sticker(rim)
+        );
+      case 'teal2':
+        return (
+          disc40(
+            'url(#gDef2)',
+            `${WALL}<path d="M23 9Q27 4 32 5" stroke="#fff" stroke-width="1" stroke-dasharray="1.4 1.2" fill="none" stroke-linecap="round"/>${BURST(19.5, 12.5, 0.75)}`,
+          ) +
+          racketV(20, 31, 0, 0.6, '#c9fff6', '#0b4f52') +
+          shuttleV(32.5, 6.5, -120, 0.48) +
+          sticker(rim)
+        );
+      // Loops every 1.8s: smash comes in, racket swings, flash + shockwave, shuttle flies back.
+      case 'teal3':
+        return (
+          disc40(
+            'url(#gDef3)',
+            `<g class="pStreak"><g stroke="#ff5a5a" stroke-width="1.3" stroke-linecap="round" fill="none"><path d="M36 3L27 13"/><path d="M39 8.5L29.5 16.5"/><path d="M31 1L25 9.5"/></g><g stroke="#fff" stroke-width=".5" stroke-linecap="round"><path d="M36 3L27 13M39 8.5L29.5 16.5"/></g></g><path class="pTrail" d="M21 19Q14 18 11 12" stroke="#fff" stroke-width="1.2" stroke-dasharray="1.6 1.3" fill="none" stroke-linecap="round"/><g class="pWave"><ellipse cx="22.5" cy="19.5" rx="9" ry="6" fill="none" stroke="#ffe27a" stroke-width="1.6" filter="url(#glowG)" transform="rotate(-35 22.5 19.5)"/><ellipse cx="22.5" cy="19.5" rx="13" ry="8.5" fill="none" stroke="#fff" stroke-width=".7" opacity=".7" transform="rotate(-35 22.5 19.5)"/></g>`,
+          ) +
+          `<g class="pSwing">${racketV(16.5, 31, 38, 0.85, '#ffd86b', '#0b4f52')}</g><g class="pIn">${shuttleV(22.5, 19.5, 45, 0.55)}</g><g class="pFlash"><g filter="url(#glowG)">${BURST(22.5, 19.5, 1.25)}</g></g><g class="pOut">${shuttleV(9.5, 10, 135, 0.55)}</g>` +
+          TWINKLE(31, 28, 'tw') +
+          TWINKLE(6, 24, 'tw tw2') +
+          sticker(rim)
+        );
       case 'pink3':
         return (
           disc40(
@@ -277,7 +332,7 @@
   }
   const NOVICE = ['Novice', 'มือใหม่'];
   const PIP_CROWN = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 15 0.5 3.5 7 8 12 0.5 17 8 23.5 3.5 22 15Z" fill="#173f35"/><rect x="2" y="15.5" width="20" height="2.5" rx="1" fill="#173f35"/></svg>`;
-  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gDef1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f3ea"/><stop offset="1" stop-color="#2bb3a6"/></linearGradient><linearGradient id="jb-gDef2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46c1b8"/><stop offset="1" stop-color="#0b4f52"/></linearGradient><radialGradient id="jb-gDef3" cx=".55" cy=".5"><stop offset="0" stop-color="#3fe0d0"/><stop offset=".5" stop-color="#0b5a5c"/><stop offset="1" stop-color="#031c1e"/></radialGradient><linearGradient id="jb-gBrick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c896"/><stop offset="1" stop-color="#b8915c"/></linearGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const prefix = svg =>
     svg
       .replace(/url\(#clipC\)/g, 'url(#jb-clip)')
