@@ -24,8 +24,10 @@
 - 2026-11-26 (branch `claude/defense-job-line`, ยังไม่ merge) สายป้องกัน `teal` (Defender / Great Wall / Perfect Parry ขยับวน 1.8 วิ): เลือกได้ใน job picker แต่ไม่ถูกสุ่มเป็นสายเริ่มต้น (`DEFAULT_LINES` ใน `job-rules.js` ทำให้คนที่ยังไม่เลือกสายไม่ถูกย้าย) · PNG การ์ด LINE `public/badges/teal-*.png` (`node scripts/render-badges.cjs teal`, ตอนนี้ render แบบ reduced motion) — ยังไม่ได้ลองบนมือถือจริง
 
 ## ค้างอยู่
+- 2026-11-26 (branch `claude/happy-allen-lcuihj`, ยังไม่ merge) สายพิเศษ หิมะ/จอมยุทธมาร/กาชา (`EXCLUSIVE_LINES`) ผู้จัดมอบ/ถอดในหน้าเลือกสายของคนนั้น (`action=jobGrant`, ตาราง `player_job_grants`) — spec `2026-11-26-exclusive-job-lines-design.md` · ลองใน Playwright แล้ว ยังไม่ได้ลองบนมือถือ/LINE จริง
 - commit `667b1e2` บน branch `claude/intelligent-faraday-cv6766` (โหลด iframe บิลล่วงหน้า + `/api/member` พร้อมรายการบิล) — เจ้าของบอกพอแล้ว ไม่ merge หยิบมาใช้ได้ถ้าสั่ง
 - รายการที่เหลืออื่นๆ ดู `docs/BACKLOG.md`
 
 ## สถานะเทส
+- 2026-11-26 (`claude/happy-allen-lcuihj`): `npm test` 400/400 · build / format:check ผ่าน
 - 2026-11-20 (main af63c0a): `npm test` 359/359 · `npm run build` / `npm run format:check` ผ่าน

@@ -723,3 +723,23 @@ test('grants map reaches only admins and the badge owner', async () => {
   assert.deepEqual(Object.keys((await view(f.as('p5'))).grants).sort(), ['gacha', 'snow']);
   assert.deepEqual(Object.keys((await view({ admin: true })).grants).sort(), ['gacha', 'snow']);
 });
+
+test('exclusive badge art renders every level with all gradients defined', async () => {
+  await import('./public/job-badges.js');
+  const J = globalThis.SenaJobs;
+  assert.deepEqual(
+    R.EXCLUSIVE_LINES.map(l => J.JOBS[l].jobs.map(j => j[0])),
+    [
+      ['Frost Walker', 'Blizzard Lord', 'Snow Sovereign'],
+      ['Martial Trainee', 'Heretic Blade', 'Demon Sect Master'],
+      ['Gacha Roller', 'Salt Lord', 'SSR Pull'],
+    ],
+  );
+  for (const line of R.EXCLUSIVE_LINES)
+    for (const plays of [5, 15, 30]) {
+      const html = J.badgeHtml({ line, plays, chosen: true }, 35);
+      assert.ok(!html.includes('undefined'), line + plays);
+      for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
+        assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
+    }
+});
