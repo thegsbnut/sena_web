@@ -10,7 +10,12 @@ import { groupMentionTarget } from './line-mentions.js';
 import { createNotice, noticeDay } from './line-notices.js';
 import { badgeImage, rosterBubble } from './line-roster-card.js';
 import { owedMessage, paidBubble } from './line-bill-card.js';
-import { cupResultBubble, gamesBubble, leaderboardBubble } from './line-board-cards.js';
+import {
+  cupResultBubble,
+  gamesBubble,
+  leaderboardBubble,
+  teamCupResultBubble,
+} from './line-board-cards.js';
 import { nudgeDay, claimNudge, releaseNudge, pruneLineRows } from './line-nudge.js';
 import { flexProblems } from './scripts/flex-problems.mjs';
 import { SQL } from './schema.js';
@@ -2431,4 +2436,111 @@ test('cards read only sponsors of the last 7 days on, plus an old Cup result day
   await f.hook([f.event('badbot senacup')]);
   assert.match(JSON.stringify(f.calls.at(-1).messages), /ขอบคุณสปอนเซอร์[^"]*"[\s\S]*ร้านเก่า/);
   assert.ok(!read.includes('older'));
+});
+
+// ---- Team Cup notices ----
+function seedTeamCup(f, doc) {
+  f.db.exec(SQL.teamCups);
+  f.db
+    .prepare('INSERT OR REPLACE INTO team_cups (club,revision,payload,updated_at) VALUES (?,?,?,?)')
+    .run('sena', 1, JSON.stringify(doc), Date.now());
+}
+const teamDoc = status => ({
+  id: 'tc1',
+  status,
+  teams: [
+    ['a0', 'a1', 'a2', 'a3', 'a4'],
+    ['b0', 'b1', 'b2', 'b3', 'b4'],
+  ],
+  leaders: ['a0', 'b0'],
+  finals: [
+    [3, 4],
+    [1, 2],
+  ],
+  lv: {},
+  names: Object.fromEntries(
+    ['Ace', 'Bee', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo'].map((n, i) => [
+      (i < 5 ? 'a' : 'b') + (i % 5),
+      n,
+    ]),
+  ),
+  drafts: [null, null],
+});
+
+test('Team Cup ready card names both teams and tags the leaders, never the Final pairs', async t => {
+  const f = fixture(t);
+  seedTeamCup(f, teamDoc('draft'));
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const code = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'teamCupReady',
+    payload: { id: 'tc1' },
+  });
+  await f.hook([f.event('⚔️ จัดทีม TEAM CUP SENA แล้ว #' + code)]);
+  assert.equal(f.calls.length, 1);
+  const [card, tags] = f.calls[0].messages;
+  assert.equal(card.type, 'flex');
+  const json = JSON.stringify(card);
+  assert.match(json, /ทีม Ace/);
+  assert.match(json, /ทีม Fay/);
+  assert.match(json, /ล็อกแล้ว/);
+  // Final pairs: Dan/Eve and Gus/Hal must not appear as pairs
+  assert.ok(!json.includes('Dan / Eve') && !json.includes('Gus / Hal'));
+  assert.deepEqual(flexProblems(card.contents), []);
+  assert.match(tags.text, /Ace, Fay · หัวหน้าทีมเริ่มดราฟ/);
+});
+
+test('Team Cup reveal card lists every match with the Final last; stale codes stay quiet', async t => {
+  const f = fixture(t);
+  const doc = teamDoc('revealed');
+  doc.matches = [
+    { a: [0, 1], b: [0, 3], sa: '', sb: '' },
+    { a: [3, 4], b: [1, 2], sa: '', sb: '', final: true },
+  ];
+  seedTeamCup(f, doc);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    f.calls.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const code = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'teamCupReveal',
+    payload: { id: 'tc1' },
+  });
+  await f.hook([f.event('🎬 เปิดผลดราฟ TEAM CUP SENA #' + code)]);
+  const json = JSON.stringify(f.calls[0].messages[0]);
+  assert.match(json, /Ace \/ Bee/);
+  assert.match(json, /Dan \/ Eve/);
+  assert.match(json, /🔒 Final/);
+  assert.deepEqual(flexProblems(f.calls[0].messages[0].contents), []);
+  const stale = await createNotice(f.env.DB, {
+    club: 'sena',
+    kind: 'teamCupReveal',
+    payload: { id: 'old' },
+  });
+  await f.hook([f.event('🎬 เปิดผลดราฟ TEAM CUP SENA #' + stale)]);
+  assert.equal(f.calls.length, 1);
+});
+
+test('Team Cup result card is valid Flex and names the champion team', () => {
+  const card = teamCupResultBubble({
+    club: 'sena',
+    title: 'Sena Cup · Team',
+    date: 'ส. 12 ธ.ค.',
+    labels: ['🔵 ทีม Ace', '🔴 ทีม Fay'],
+    teams: [
+      ['Ace', 'Bee', 'Cat', 'Dan', 'Eve'],
+      ['Fay', 'Gus', 'Hal', 'Ivy', 'Jo'],
+    ],
+    result: { wins: [5, 5], points: [201, 198], winner: 1, byFinal: true },
+    url: 'https://example.com/court#leaderboard',
+  });
+  assert.deepEqual(flexProblems(card), []);
+  const json = JSON.stringify(card);
+  assert.match(json, /ทีม Fay แชมป์/);
+  assert.match(json, /ตัดสินด้วย Final/);
 });

@@ -9,6 +9,7 @@
   let club = 'sena',
     pay = false,
     collect = false,
+    cup = false,
     bill = null,
     date = null,
     open = null;
@@ -22,6 +23,7 @@
     club = params.get('club') === '88' ? '88' : 'sena';
     pay = params.get('page') === 'pay';
     collect = params.get('page') === 'collect';
+    cup = params.get('page') === 'cup';
     bill = params.get('bill');
     // The card's round (and its sponsor form): only exact values go on to /court.
     date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date') : null;
@@ -38,7 +40,9 @@
     }
     const search = query.toString();
     location.replace(
-      '/court' + (search ? '?' + search : '') + (pay || collect ? '#bills' : '#booking'),
+      '/court' +
+        (search ? '?' + search : '') +
+        (pay || collect ? '#bills' : cup ? '#cup' : '#booking'),
     );
   }
   const q = id => document.getElementById(id),
@@ -112,7 +116,7 @@
       const startLogin = () => {
         const redirect = new URL('/liff.html', location.origin);
         redirect.searchParams.set('club', club);
-        redirect.searchParams.set('page', pay ? 'pay' : collect ? 'collect' : 'book');
+        redirect.searchParams.set('page', pay ? 'pay' : collect ? 'collect' : cup ? 'cup' : 'book');
         if (bill) redirect.searchParams.set('bill', bill);
         if (date) redirect.searchParams.set('date', date);
         if (open) redirect.searchParams.set('open', open);

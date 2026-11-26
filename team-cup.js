@@ -34,6 +34,12 @@ export async function loadTeamCup(db, club) {
     .first();
   return row ? { revision: row.revision, doc: JSON.parse(row.payload) } : null;
 }
+// What anyone may see (Badbot cards): the guest view with today's roster names.
+export async function publicTeamCup(db, club) {
+  const current = await loadTeamCup(db, club);
+  if (!current) return null;
+  return { doc: current.doc, view: teamCupView(current.doc, await rosterOf(db, club)) };
+}
 async function save(db, club, revision, doc) {
   const payload = JSON.stringify(doc),
     now = Date.now();

@@ -24,10 +24,13 @@
 - 2026-11-26 (branch `claude/defense-job-line`, ยังไม่ merge) สายป้องกัน `teal` (Defender / Great Wall / Perfect Parry ขยับวน 1.8 วิ): เลือกได้ใน job picker แต่ไม่ถูกสุ่มเป็นสายเริ่มต้น (`DEFAULT_LINES` ใน `job-rules.js` ทำให้คนที่ยังไม่เลือกสายไม่ถูกย้าย) · PNG การ์ด LINE `public/badges/teal-*.png` (`node scripts/render-badges.cjs teal`, ตอนนี้ render แบบ reduced motion) — ยังไม่ได้ลองบนมือถือจริง
 - 2026-11-26 สายพิเศษ หิมะ/จอมยุทธมาร/กาชา (`EXCLUSIVE_LINES`) ผู้จัดมอบ/ถอดในหน้าเลือกสายของคนนั้น (`action=jobGrant`, ตาราง `player_job_grants`) — spec `2026-11-26-exclusive-job-lines-design.md` · ลองใน Playwright แล้ว ยังไม่ได้ลองบนมือถือ/LINE จริง
 
+- 2026-11-26 (branch `ccr-cc2c2192-o04hbv`, ยังไม่ merge) Cup โหมด Team (spec `2026-11-26-team-cup-design.md`, พรีวิว `docs/previews/team-cup-preview.png`): แท็บ Cup มีสวิตช์ Duo/Team · ผู้จัดจัดทีม 10/12 คน + หัวหน้า + คู่ Final (LV สูงสุด) → หัวหน้าเรียงคู่ในมือถือตัวเอง (แบบปิด) → ผู้จัดกด 🎬 เปิดผลดราฟที่สนาม → กรอกคะแนน/เปลี่ยนตัว → บันทึกเข้า Leaderboard (รายคน + 🥇/💩 ทั้งทีม) · Badbot การ์ดจัดทีม (แท็กหัวหน้า) / เปิดผล / ผล Cup · LIFF `page=cup` · ลอง flow ผู้จัดใน Playwright แล้ว — ยังไม่ได้ลองหัวหน้าทีมล็อกอิน LINE จริง + แท็กในกลุ่มจริง
+
 ## ค้างอยู่
 - commit `667b1e2` บน branch `claude/intelligent-faraday-cv6766` (โหลด iframe บิลล่วงหน้า + `/api/member` พร้อมรายการบิล) — เจ้าของบอกพอแล้ว ไม่ merge หยิบมาใช้ได้ถ้าสั่ง
 - รายการที่เหลืออื่นๆ ดู `docs/BACKLOG.md`
 
 ## สถานะเทส
+- 2026-11-26 (branch `ccr-cc2c2192-o04hbv`, Team Cup): `npm test` 417/417 · build / format:check ผ่าน
 - 2026-11-26 (main, สายพิเศษ): `npm test` 400/400 · build / format:check ผ่าน
 - 2026-11-20 (main af63c0a): `npm test` 359/359 · `npm run build` / `npm run format:check` ผ่าน
