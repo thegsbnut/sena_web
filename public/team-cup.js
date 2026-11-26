@@ -1,0 +1,518 @@
+// Team Cup page (mode switch inside the Cup tab). Talks to /api/teamcup, which decides
+// what each viewer may see; this file only draws what it gets.
+// Spec: docs/superpowers/specs/2026-11-26-team-cup-design.md
+(() => {
+  const panel = document.querySelector('#cup > .panel');
+  if (!panel || !window.SenaTeamCup) return;
+  const R = window.SenaTeamCup;
+  const inLine = /\bLine\//i.test(navigator.userAgent);
+  const h = s =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const SIDE = ['🔵', '🔴'];
+  const STORE = clubStorage('cup-mode');
+
+  // ---- mount: mode switch + container ----
+  const intro = panel.querySelector(':scope > p');
+  const introText = intro?.textContent || '';
+  const bar = document.createElement('div');
+  bar.className = 'cup-mode';
+  bar.setAttribute('role', 'tablist');
+  bar.innerHTML =
+    '<button type="button" role="tab" data-cup-mode="duo">Duo · คู่พบกันหมด</button><button type="button" role="tab" data-cup-mode="team">Team · 2 ทีม</button>';
+  const box = document.createElement('div');
+  box.id = 'teamCup';
+  box.className = 'team-cup';
+  box.hidden = true;
+  (intro || panel.querySelector('h2')).after(bar, box);
+
+  let data = null,
+    mode = null,
+    busy = false,
+    setup = null, // organizer's team form: { side: {id: 0|1}, order: [id…], leaders, finals }
+    editing = null, // { side, order } while a draft is being arranged
+    subPick = null, // { match, team, slot } while choosing a substitute
+    message = '',
+    shareText = '';
+
+  function readMode() {
+    try {
+      return localStorage.getItem(STORE);
+    } catch {
+      return null;
+    }
+  }
+  function setMode(next, remember = true) {
+    mode = next;
+    if (remember)
+      try {
+        localStorage.setItem(STORE, next);
+      } catch {}
+    document.querySelector('#cup').classList.toggle('team-mode', mode === 'team');
+    box.hidden = mode !== 'team';
+    for (const b of bar.querySelectorAll('[data-cup-mode]'))
+      b.setAttribute('aria-selected', String(b.dataset.cupMode === mode));
+    if (intro)
+      intro.textContent =
+        mode === 'team'
+          ? '2 ทีม • 10 หรือ 12 คน • หัวหน้าทีมดราฟลำดับคู่แบบปิด • ชนะ match มากกว่าได้แชมป์'
+          : introText;
+    render();
+  }
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-cup-mode]');
+    if (b) setMode(b.dataset.cupMode);
+  });
+
+  // ---- server ----
+  async function load() {
+    try {
+      const r = await venueFetch('/api/teamcup', { cache: 'no-store' }),
+        d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      data = d;
+      if (mode === null) setMode(readMode() || (d.cup ? 'team' : 'duo'), false);
+      else render();
+    } catch (error) {
+      data ||= { cup: null, revision: 0, canEdit: false };
+      message = 'โหลด Team Cup ไม่สำเร็จ: ' + error.message;
+      if (mode === null) setMode(readMode() || 'duo', false);
+      else render();
+    }
+  }
+  async function post(body) {
+    if (busy) return null;
+    busy = true;
+    message = '';
+    try {
+      const r = await venueFetch('/api/teamcup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, revision: data.revision }),
+        }),
+        d = await r.json();
+      if (!r.ok) {
+        if (r.status === 409) await load();
+        throw Error(d.error);
+      }
+      data = { ...data, cup: d.cup, revision: d.revision };
+      if (d.notice) share(d.notice);
+      return d;
+    } catch (error) {
+      message = error.message;
+      return null;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+  // In the LINE app the notice goes to the group in the organizer's name; elsewhere it is
+  // shown for copying, so Badbot can still answer with the card.
+  function share(notice) {
+    if (inLine && notice.liffId && window.SenaLineNotice) {
+      window.SenaLineNotice.send(notice);
+      shareText = '';
+    } else shareText = notice.text;
+  }
+
+  // ---- helpers ----
+  const cup = () => data?.cup;
+  const isAdmin = () => !!data?.canEdit;
+  const nameIn = (c, s, i) => c.teams[s][i]?.name ?? '?';
+  const pairText = (c, s, p) => p.map(i => nameIn(c, s, i)).join(' / ');
+  const teamLabel = (c, s) =>
+    SIDE[s] + ' ทีม ' + (c.teams[s].find(p => p.id === c.leaders[s])?.name || (s ? 'B' : 'A'));
+  const roster = () =>
+    typeof state === 'object' && Array.isArray(state.players) ? state.players : [];
+  const lvOf = id => Number(roster().find(p => p.id === id)?.lv) || 0;
+
+  // ---- render ----
+  function render() {
+    if (mode !== 'team' || !data) return;
+    const c = cup();
+    let body = '';
+    if (!c || c.status === 'setup') body = isAdmin() ? setupView() : waitingView(c);
+    else if (c.status === 'draft') body = teamsView(c) + draftView(c);
+    else body = revealedView(c);
+    box.innerHTML =
+      body +
+      (shareText
+        ? `<div class="team-share"><p>ส่งข้อความนี้ในกลุ่ม LINE ให้ Badbot ตอบการ์ด:</p><code>${h(shareText)}</code><button type="button" class="secondary" data-tc="copy">คัดลอก</button></div>`
+        : '') +
+      `<p class="team-msg" role="status" aria-live="polite">${h(message)}</p>`;
+  }
+  function waitingView(c) {
+    return `<div class="team-empty">${c ? '⏳ ผู้จัดกำลังจัดทีม' : 'ยังไม่มี Team Cup ตอนนี้'}${isAdmin() ? '' : '<small>ผู้จัดเป็นคนจัดทีมและเลือกหัวหน้า</small>'}</div>`;
+  }
+
+  // Organizer: assign 10/12 players, pick the leaders and the Final pairs.
+  function startSetup() {
+    const c = cup();
+    setup = { side: {}, leaders: [null, null], finals: [[], []], query: '' };
+    if (c?.teams)
+      c.teams.forEach((team, s) => {
+        team.forEach(p => (setup.side[p.id] = s));
+        setup.leaders[s] = c.leaders[s];
+        setup.finals[s] = (c.finals?.[s] || []).map(i => team[i]?.id).filter(Boolean);
+      });
+  }
+  const members = s =>
+    roster()
+      .filter(p => setup.side[p.id] === s)
+      .map(p => p.id);
+  function finalState(s) {
+    const ids = members(s),
+      levels = ids.map(lvOf);
+    if (ids.length < 2) return { ids, opts: null, pair: null };
+    const opts = R.finalOptions(levels);
+    const auto = R.autoFinal(levels);
+    const chosen = setup.finals[s]
+      .map(id => ids.indexOf(id))
+      .filter(i => opts.choose.includes(i))
+      .slice(-opts.need);
+    const picked = [...opts.fixed, ...chosen].sort((x, y) => x - y);
+    const pair = auto || (R.validFinal(levels, picked) ? picked : null);
+    return { ids, opts, pair };
+  }
+  function setupProblem() {
+    const a = members(0),
+      b = members(1);
+    if (a.length !== b.length || !R.SIZES.includes(a.length))
+      return 'ต้องมีทีมละ 5 หรือ 6 คนเท่ากัน (ตอนนี้ ' + a.length + ' : ' + b.length + ')';
+    for (const s of [0, 1]) {
+      if (!members(s).includes(setup.leaders[s])) return 'เลือกหัวหน้า' + SIDE[s] + 'ด้วย';
+      if (!finalState(s).pair) return 'เลือกคู่ Final ' + SIDE[s] + ' ให้ครบ';
+    }
+    return '';
+  }
+  function setupView() {
+    if (!setup) startSetup();
+    if (!roster().length) {
+      setTimeout(render, 1500); // the organizer's roster arrives with /api/state
+      return '<div class="team-empty">กำลังโหลดรายชื่อ… (ต้องเข้าสู่ระบบผู้จัด)</div>';
+    }
+    const q = setup.query.trim().toLowerCase();
+    const list = roster()
+      .filter(
+        p =>
+          !q ||
+          [p.name, p.thai].some(n =>
+            String(n || '')
+              .toLowerCase()
+              .includes(q),
+          ),
+      )
+      .map(
+        p =>
+          `<div class="team-pick-row"><span>${h(p.name)} <small>${h(p.thai || '')}</small></span><span class="lv">${h(p.lv)}</span><span class="team-pick-btns">${[
+            0, 1,
+          ]
+            .map(
+              s =>
+                `<button type="button" class="${setup.side[p.id] === s ? 'on s' + s : ''}" data-tc="assign" data-id="${h(p.id)}" data-side="${s}" aria-pressed="${setup.side[p.id] === s}">${SIDE[s]}</button>`,
+            )
+            .join('')}</span></div>`,
+      )
+      .join('');
+    const team = s => {
+      const { ids, opts, pair } = finalState(s);
+      const rows = ids
+        .map(
+          id =>
+            `<div class="team-member"><button type="button" class="team-leader-btn ${setup.leaders[s] === id ? 'on' : ''}" data-tc="leader" data-id="${h(id)}" data-side="${s}" title="ตั้งเป็นหัวหน้า">👑</button><span>${h(roster().find(p => p.id === id)?.name)}</span><span class="lv">${h(lvOf(id))}</span></div>`,
+        )
+        .join('');
+      let final = '<p class="hint">เลือกคนเข้าทีมก่อน</p>';
+      if (opts) {
+        const name = i => h(roster().find(p => p.id === ids[i])?.name);
+        if (opts.need === 0)
+          final = `<p>🔒 ${pair.map(name).join(' / ')} <small>ล็อกอัตโนมัติ (LV สูงสุด)</small></p>`;
+        else
+          final = `<p>${opts.fixed.length ? '🔒 ' + opts.fixed.map(name).join(' / ') + ' + ' : ''}เลือก ${opts.need} คน จาก LV ${h(lvOf(ids[opts.choose[0]]))}:</p><div class="team-final-pick">${opts.choose
+            .map(
+              i =>
+                `<label><input type="checkbox" data-tc="final" data-side="${s}" data-id="${h(ids[i])}" ${setup.finals[s].includes(ids[i]) ? 'checked' : ''}> ${name(i)}</label>`,
+            )
+            .join('')}</div>`;
+      }
+      return `<div class="team-col s${s}"><h4>${SIDE[s]} ทีม ${s ? 'B' : 'A'} <small>${ids.length} คน</small></h4>${rows || '<p class="hint">ยังไม่มีคน</p>'}<div class="team-final"><b>Final Showdown</b>${final}</div></div>`;
+    };
+    const problem = setupProblem();
+    return `<div class="team-setup"><h3>จัดทีม <small>กด 🔵/🔴 ใส่คนเข้าทีม · 👑 = หัวหน้า</small></h3><div class="team-cols">${team(0)}${team(1)}</div><p class="hint">${h(problem || 'พร้อมแล้ว ✓')}</p><button type="button" class="primary" data-tc="confirm" ${problem || busy ? 'disabled' : ''}>ยืนยันทีม · เริ่มดราฟ</button><p class="hint">Badbot แท็กหัวหน้าทั้งสองคน การ์ดในกลุ่มไม่บอกคู่ Final</p><details class="team-roster" open><summary>รายชื่อก๊วน</summary><input type="search" data-tc="query" placeholder="🔍 ค้นหาชื่อ" value="${h(setup.query)}" aria-label="ค้นหาผู้เล่น"><div class="team-pick">${list}</div></details></div>`;
+  }
+
+  function teamsView(c) {
+    return `<div class="team-cols">${[0, 1]
+      .map(
+        s =>
+          `<div class="team-col s${s}"><h4>${h(teamLabel(c, s))}</h4>${c.teams[s]
+            .map(
+              p =>
+                `<div class="team-member"><span>${p.id === c.leaders[s] ? '👑 ' : ''}${h(p.name)}</span></div>`,
+            )
+            .join(
+              '',
+            )}${c.finals?.[s] ? `<div class="team-final">🔒 Final: <b>${h(pairText(c, s, c.finals[s]))}</b></div>` : '<div class="team-final">🔒 Final: ล็อกแล้ว · เปิดพร้อมผลดราฟ 🤫</div>'}</div>`,
+      )
+      .join('')}</div>`;
+  }
+  function draftView(c) {
+    const admin = isAdmin();
+    let out = `<div class="team-status">${[0, 1]
+      .map(
+        s =>
+          `<div class="${c.submitted[s] ? 'ok' : 'wait'}"><span>${h(teamLabel(c, s))}</span><span>${c.submitted[s] ? '✓ ส่งแล้ว' : '⏳ ยังไม่ส่ง'}</span>${admin && !c.submitted[s] && c.side !== s ? `<button type="button" class="secondary" data-tc="edit" data-side="${s}">✍️ กรอกแทน</button>` : ''}</div>`,
+      )
+      .join('')}</div>`;
+    if (c.side !== null && c.side !== undefined && !editing)
+      out += `<button type="button" class="primary" data-tc="edit" data-side="${c.side}">${c.submitted[c.side] ? '✏️ แก้ลำดับทีมฉัน' : '📝 เรียงคู่ทีมฉัน'}</button><p class="hint">แก้ได้จนกว่าผู้จัดจะกดเปิดผล</p>`;
+    if (editing) out += editorView(c);
+    if (admin) {
+      const ready = c.submitted.every(Boolean);
+      out += `<button type="button" class="primary" data-tc="reveal" ${ready && !busy ? '' : 'disabled'}>🎬 เปิดผลดราฟ${ready ? '' : ' (รอส่งครบ)'}</button><p class="hint">กดตอนเริ่มแข่งที่สนาม · กดแล้วล็อกถาวร · ผู้จัดไม่เห็นลำดับก่อนเปิด</p><button type="button" class="secondary" data-tc="redraft">↺ เริ่มดราฟใหม่ (ล้างทั้งสองฝั่ง แก้ทีมได้)</button>`;
+    }
+    return out;
+  }
+  function editorView(c) {
+    const s = editing.side,
+      final = c.finals?.[s],
+      n = c.teams[s].length;
+    if (!final) return '';
+    const counts = Array(n).fill(0);
+    for (const p of [...editing.order, final]) p.forEach(i => counts[i]++);
+    const rows = editing.order
+      .map(
+        (p, k) =>
+          `<div class="team-row"><span class="mno">M${k + 1}</span><span class="pair">${h(pairText(c, s, p))}</span><button type="button" data-tc="up" data-k="${k}" ${k ? '' : 'disabled'} aria-label="เลื่อนขึ้น">↑</button><button type="button" data-tc="down" data-k="${k}" ${k < editing.order.length - 1 ? '' : 'disabled'} aria-label="เลื่อนลง">↓</button></div>`,
+      )
+      .join('');
+    return `<div class="team-editor s${s}"><h3>${h(teamLabel(c, s))} · เรียงคู่ลงแข่ง</h3><p class="hint">ลำดับและคู่ Final ของอีกฝั่งยังเป็นความลับ 🤫</p>${rows}<div class="team-row final"><span class="mno">M${n === 5 ? 10 : 15}</span><span class="pair">🔒 ${h(pairText(c, s, final))}</span><b>FINAL</b></div><div class="team-quota">${counts.map((x, i) => `<span>${h(nameIn(c, s, i))} ${x} ✓</span>`).join('')}</div><div class="actions"><button type="button" class="primary" data-tc="submit" ${busy ? 'disabled' : ''}>ส่งลำดับ</button><button type="button" class="secondary" data-tc="shuffle">🎲 สุ่ม</button><button type="button" class="secondary" data-tc="cancel">ยกเลิก</button></div></div>`;
+  }
+
+  function revealedView(c) {
+    const r = R.result(c.matches),
+      admin = isAdmin();
+    const score = `<div class="team-score"><div class="s0"><b>${r.wins[0]}</b><small>${h(teamLabel(c, 0))}<br>${r.points[0]} แต้ม</small></div><div class="vs">ชนะ<br>match</div><div class="s1"><b>${r.wins[1]}</b><small>${h(teamLabel(c, 1))}<br>${r.points[1]} แต้ม</small></div></div>`;
+    let champ = '';
+    if (r.winner !== null)
+      champ = `<div class="team-champ"><div>🏆</div><h3>${h(teamLabel(c, r.winner))} แชมป์!</h3><p>ชนะ ${r.wins[r.winner]} – ${r.wins[1 - r.winner]}${r.byFinal ? ' · ตัดสินด้วย Final' : ''} · คะแนนรวม ${r.points[r.winner]} – ${r.points[1 - r.winner]}</p><p>🥇 ${h(c.teams[r.winner].map(p => p.name).join(' '))}<br>💩 ${h(c.teams[1 - r.winner].map(p => p.name).join(' '))}</p></div>`;
+    const name = (k, team, slot, m) => {
+      const s = team === 'a' ? 0 : 1,
+        i = m[team][slot];
+      const tag = m.subs?.[team]?.[slot] ? '<span class="sub-tag">แทน</span>' : '';
+      const open = m.sa === '' && m.sb === '';
+      if (subPick && subPick.match === k && subPick.team === team && subPick.slot === slot) {
+        const options = c.teams[s]
+          .map((p, j) => (m[team].includes(j) ? '' : `<option value="${j}">${h(p.name)}</option>`))
+          .join('');
+        return `<select data-tc="subpick" aria-label="เลือกคนลงแทน"><option value="">แทน ${h(nameIn(c, s, i))} ด้วย…</option>${options}</select>`;
+      }
+      return admin && open
+        ? `<button type="button" class="team-name" data-tc="sub" data-k="${k}" data-team="${team}" data-slot="${slot}">${h(nameIn(c, s, i))}</button>${tag}`
+        : `<span>${h(nameIn(c, s, i))}</span>${tag}`;
+    };
+    const rows = c.matches
+      .map((m, k) => {
+        const val = side =>
+          admin
+            ? `<input type="number" min="0" max="999" step="1" inputmode="numeric" value="${m[side]}" data-tc="score" data-k="${k}" data-side="${side}" aria-label="คะแนน${side === 'sa' ? 'ทีมแรก' : 'ทีมสอง'} match ${k + 1}">`
+            : `<b>${m[side] === '' ? '–' : m[side]}</b>`;
+        const won = R.played(m) ? (m.sa > m.sb ? 'wa' : 'wb') : '';
+        return `<div class="team-match ${m.final ? 'final' : ''} ${won}"><span class="mno">${m.final ? '🔒' : 'M' + (k + 1)}</span><span class="na">${name(k, 'a', 0, m)} / ${name(k, 'a', 1, m)}</span>${val('sa')}<span>:</span>${val('sb')}<span class="nb">${name(k, 'b', 0, m)} / ${name(k, 'b', 1, m)}</span></div>`;
+      })
+      .join('');
+    const finish =
+      admin && r.complete
+        ? `<button type="button" class="primary" data-tc="archive" ${busy ? 'disabled' : ''}>จบการแข่งขันและอัปเดต Leaderboard</button>`
+        : '';
+    return `${champ}${score}<div class="team-matches">${rows}</div>${admin ? '<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เพื่อนร่วมทีมเท่านั้น) · Leaderboard นับตามคนที่ลงจริง</p>' : ''}${finish}${admin ? '<button type="button" class="textbtn" data-tc="reset">ล้าง Team Cup นี้</button>' : ''}`;
+  }
+
+  // ---- actions ----
+  function shuffle(list) {
+    const a = list.map(p => [...p]);
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  async function archive() {
+    const c = cup();
+    const payload = {
+      id: c.id,
+      mode: 'team',
+      teams: c.teams.map(t => t.map(p => p.name)),
+      leaders: c.leaders.map((id, s) =>
+        Math.max(
+          0,
+          c.teams[s].findIndex(p => p.id === id),
+        ),
+      ),
+      matches: c.matches,
+    };
+    busy = true;
+    message = 'กำลังบันทึกผลและอัปเดต Leaderboard…';
+    render();
+    try {
+      await SenaCupHistory.sync(payload, {
+        title: cupName + ' · Team',
+        date: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10),
+        request: async (path, body) => {
+          const r = await venueFetch(
+              path,
+              body
+                ? {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                  }
+                : { cache: 'no-store' },
+            ),
+            d = await r.json();
+          if (!r.ok) throw Error(d.error);
+          return d;
+        },
+      });
+      busy = false;
+      await post({ action: 'reset' });
+      message = 'จบการแข่งขันแล้ว ✓ บันทึกประวัติและอัปเดต Leaderboard แล้ว';
+      window.SenaLeaderboardReload?.();
+    } catch (error) {
+      message = error.message;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('[data-tc]');
+    if (!b || b.disabled || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
+    const c = cup(),
+      act = b.dataset.tc;
+    if (act === 'assign') {
+      const id = b.dataset.id,
+        s = +b.dataset.side;
+      if (setup.side[id] === s) delete setup.side[id];
+      else setup.side[id] = s;
+      for (const t of [0, 1]) if (setup.side[setup.leaders[t]] !== t) setup.leaders[t] = null;
+    } else if (act === 'leader') setup.leaders[+b.dataset.side] = b.dataset.id;
+    else if (act === 'confirm') {
+      const teams = [members(0), members(1)];
+      const ok = await post({
+        action: 'setup',
+        teams,
+        leaders: setup.leaders,
+        finals: [0, 1].map(s => finalState(s).pair),
+      });
+      if (ok) setup = null;
+      return;
+    } else if (act === 'edit') {
+      const s = +b.dataset.side;
+      editing = {
+        side: s,
+        order:
+          c.myOrder && s === c.side
+            ? c.myOrder.map(p => [...p])
+            : R.draftPairs(c.teams[s].length, c.finals[s]),
+      };
+    } else if (act === 'up' || act === 'down') {
+      const k = +b.dataset.k,
+        j = act === 'up' ? k - 1 : k + 1;
+      [editing.order[k], editing.order[j]] = [editing.order[j], editing.order[k]];
+    } else if (act === 'shuffle') editing.order = shuffle(editing.order);
+    else if (act === 'cancel') editing = null;
+    else if (act === 'submit') {
+      const ok = await post({ action: 'draft', side: editing.side, order: editing.order });
+      if (ok) {
+        editing = null;
+        message = 'ส่งลำดับแล้ว ✓ แก้ได้จนกว่าผู้จัดจะกดเปิดผล';
+      }
+    } else if (act === 'reveal') {
+      if (!confirm('เปิดผลดราฟเลยไหม? เปิดแล้วล็อกถาวร')) return;
+      editing = null;
+      await post({ action: 'reveal' });
+      return;
+    } else if (act === 'redraft') {
+      if (!confirm('ล้างลำดับที่ส่งมาแล้วของทั้งสองทีม แล้วกลับไปแก้ทีม?')) return;
+      editing = null;
+      setup = null;
+      await post({ action: 'redraft' });
+      return;
+    } else if (act === 'sub')
+      subPick = { match: +b.dataset.k, team: b.dataset.team, slot: +b.dataset.slot };
+    else if (act === 'archive') return archive();
+    else if (act === 'reset') {
+      if (!confirm('ล้าง Team Cup นี้ทั้งหมด? (ผลที่ยังไม่บันทึกจะหายไป)')) return;
+      setup = null;
+      await post({ action: 'reset' });
+      return;
+    } else if (act === 'copy') {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        message = 'คัดลอกแล้ว ✓ ไปวางในกลุ่ม LINE ได้เลย';
+      } catch {
+        message = 'คัดลอกไม่สำเร็จ กดค้างที่ข้อความเพื่อคัดลอกเอง';
+      }
+    }
+    render();
+  });
+  box.addEventListener('change', async e => {
+    const t = e.target;
+    if (t.dataset.tc === 'final') {
+      const s = +t.dataset.side,
+        list = setup.finals[s].filter(id => id !== t.dataset.id);
+      if (t.checked) list.push(t.dataset.id);
+      setup.finals[s] = list.slice(-(finalState(s).opts?.need || 1));
+      render();
+    } else if (t.dataset.tc === 'score') {
+      const k = +t.dataset.k,
+        m = cup().matches[k],
+        v = t.value === '' ? '' : Number(t.value);
+      const next = { sa: m.sa, sb: m.sb, [t.dataset.side]: v };
+      if (v !== '' && (!Number.isInteger(v) || v < 0 || v > 999)) {
+        message = 'คะแนนต้องเป็นจำนวนเต็ม 0–999';
+        return render();
+      }
+      await post({ action: 'score', match: k, ...next });
+    } else if (t.dataset.tc === 'subpick') {
+      const pick = subPick;
+      subPick = null;
+      if (t.value === '') return render();
+      await post({
+        action: 'sub',
+        match: pick.match,
+        team: pick.team,
+        slot: pick.slot,
+        player: +t.value,
+      });
+    }
+  });
+  box.addEventListener('input', e => {
+    if (e.target.dataset.tc !== 'query') return;
+    setup.query = e.target.value;
+    const at = e.target.selectionStart;
+    render();
+    const input = box.querySelector('[data-tc="query"]');
+    input?.focus();
+    input?.setSelectionRange(at, at);
+  });
+
+  // Leaders wait for the reveal on their own phones: refresh now and then while open.
+  setInterval(() => {
+    if (
+      mode === 'team' &&
+      document.visibilityState === 'visible' &&
+      !busy &&
+      !editing &&
+      !setup &&
+      !document.activeElement?.closest?.('#teamCup') &&
+      cup()?.status === 'draft'
+    )
+      load();
+  }, 20000);
+  window.addEventListener('focus', () => mode === 'team' && !editing && !setup && load());
+  load();
+})();

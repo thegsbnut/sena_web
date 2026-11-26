@@ -108,6 +108,7 @@
         ? '<div class="panel">ยังไม่มีประวัติ 88 Cup • เริ่มบันทึกการแข่งขันแรกได้เลย</div>'
         : '<div class="panel">ยังไม่มีผลแยกรายการ • สถิติจากภาพเก็บเป็นยอดสะสมตั้งต้นแล้ว</div>';
   }
+  window.SenaLeaderboardReload = () => load().catch(error => status(error.message));
   async function load() {
     const res = await venueFetch('/api/leaderboard', { cache: 'no-store' }),
       body = await res.json();
@@ -400,7 +401,7 @@
 // in the Cup page before saving, so there is no edit button (the manual form is Duo only).
 function teamHistoryCard(c, esc, nameOf) {
   const r = SenaTeamCup.result(c.matches),
-    label = t => 'ทีม' + c.teams[t][c.leaders?.[t] ?? 0];
+    label = t => 'ทีม ' + c.teams[t][c.leaders?.[t] ?? 0];
   const pair = (t, p) => nameOf(p.map(i => c.teams[t][i]));
   const awards =
     r.winner === null

@@ -1,0 +1,441 @@
+/* Team Cup (public/team-cup.js) — colours follow rally.css: --ink, --lime, --paper. */
+#cup.team-mode #cupTools,
+#cup.team-mode #cupResults,
+#cup.team-mode #archiveCup,
+#cup.team-mode #cupArchiveHint {
+  display: none !important;
+}
+.cup-mode {
+  display: flex;
+  gap: 0;
+  background: #e2e0c4;
+  border: 1px solid #8e9c7d;
+  border-radius: 99px;
+  padding: 3px;
+  margin: 8px 0 10px;
+  max-width: 420px;
+}
+.cup-mode button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  border-radius: 99px;
+  padding: 8px;
+  font-weight: 800;
+  color: var(--muted, #43594a);
+  cursor: pointer;
+}
+.cup-mode button[aria-selected='true'] {
+  background: var(--ink, #112a20);
+  color: var(--lime, #dbfa30);
+}
+.team-cup {
+  --team-a: #2f7de1;
+  --team-b: #e0533d;
+  margin: 6px 0 12px;
+}
+.team-cup h3 {
+  margin: 12px 0 6px;
+  font-weight: 900;
+}
+.team-cup h3 small,
+.team-cup h4 small {
+  font-weight: 500;
+  color: var(--muted, #43594a);
+  font-size: 12px;
+}
+.team-cup .lv {
+  font-size: 11px;
+  background: #fff;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+  padding: 0 5px;
+  color: #444;
+}
+.team-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-weight: 800;
+  background: #efedd6;
+  border-radius: 10px;
+}
+.team-empty small {
+  display: block;
+  font-weight: 500;
+  color: var(--muted, #43594a);
+  margin-top: 4px;
+}
+.team-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.team-col {
+  border: 1.5px solid;
+  border-radius: 9px;
+  padding: 8px;
+  min-width: 0;
+}
+.team-col.s0 {
+  border-color: var(--team-a);
+  background: #e8f0fb;
+}
+.team-col.s1 {
+  border-color: var(--team-b);
+  background: #fbebe7;
+}
+.team-col h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.team-col.s0 h4 {
+  color: #1d5fb4;
+}
+.team-col.s1 h4 {
+  color: #b73a26;
+}
+.team-member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 3px 0;
+  border-bottom: 1px dashed #c9c6a8;
+}
+.team-member span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-leader-btn {
+  border: 1px solid #b4b29a;
+  background: #fff;
+  border-radius: 6px;
+  padding: 0 4px;
+  opacity: 0.35;
+  cursor: pointer;
+}
+.team-leader-btn.on {
+  opacity: 1;
+  border-color: var(--ink, #112a20);
+}
+.team-final {
+  margin-top: 8px;
+  background: #14382b;
+  color: var(--paper, #f6f2dd);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+}
+.team-final b {
+  color: var(--lime, #dbfa30);
+}
+.team-final p {
+  margin: 4px 0 0;
+}
+.team-final small {
+  color: #b9c9b5;
+}
+.team-final-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+.team-roster summary {
+  font-weight: 800;
+  cursor: pointer;
+  margin: 10px 0 6px;
+}
+.team-roster input[type='search'] {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+}
+.team-pick {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid #c9c6a8;
+  border-radius: 8px;
+  background: #fff;
+}
+.team-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+}
+.team-pick-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.team-pick-row small {
+  color: #7a8576;
+}
+.team-pick-btns {
+  display: flex;
+  gap: 4px;
+}
+.team-pick-btns button {
+  border: 1px solid #c9c6a8;
+  background: #f4f3ea;
+  border-radius: 7px;
+  padding: 3px 7px;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.team-pick-btns button.on {
+  opacity: 1;
+  background: #fff;
+}
+.team-pick-btns button.on.s0 {
+  border-color: var(--team-a);
+}
+.team-pick-btns button.on.s1 {
+  border-color: var(--team-b);
+}
+.team-status > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 10px;
+  border-radius: 8px;
+  margin: 8px 0;
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.team-status > div > span:first-child {
+  flex: 1;
+}
+.team-status .ok {
+  background: #e1f0c8;
+  border: 1px solid #9cbf6b;
+}
+.team-status .wait {
+  background: #fbf0cf;
+  border: 1px solid #d7b85a;
+}
+.team-cup > .primary,
+.team-cup > .secondary,
+.team-setup > .primary {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.team-editor {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fffdf2;
+  border: 1.5px solid;
+}
+.team-editor.s0 {
+  border-color: var(--team-a);
+}
+.team-editor.s1 {
+  border-color: var(--team-b);
+}
+.team-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 36px 36px;
+  gap: 5px;
+  align-items: center;
+  margin: 5px 0;
+}
+.team-row .pair {
+  background: #fff;
+  border: 1px solid #8e9c7d;
+  border-radius: 6px;
+  padding: 7px 8px;
+  font-size: 13px;
+}
+.team-row button {
+  padding: 6px 0;
+}
+.team-row.final {
+  grid-template-columns: 40px 1fr auto;
+}
+.team-row.final .pair {
+  background: #14382b;
+  color: var(--lime, #dbfa30);
+  border-color: #14382b;
+  font-weight: 800;
+}
+.team-cup .mno {
+  font-weight: 900;
+  font-size: 12px;
+  color: var(--muted, #43594a);
+}
+.team-quota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.team-quota span {
+  font-size: 11.5px;
+  background: #e1f0c8;
+  border: 1px solid #9cbf6b;
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+.team-score {
+  display: grid;
+  grid-template-columns: 1fr 70px 1fr;
+  align-items: center;
+  text-align: center;
+  background: var(--ink, #112a20);
+  color: var(--paper, #f6f2dd);
+  border-radius: 10px;
+  padding: 10px 6px;
+  margin: 8px 0;
+}
+.team-score b {
+  display: block;
+  font-size: 32px;
+  font-weight: 950;
+  line-height: 1;
+}
+.team-score .s0 b {
+  color: #8fbaf3;
+}
+.team-score .s1 b {
+  color: #f3a395;
+}
+.team-score small {
+  font-size: 11px;
+  color: #b9c9b5;
+}
+.team-score .vs {
+  font-weight: 900;
+  color: var(--lime, #dbfa30);
+  font-size: 13px;
+}
+.team-match {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 46px 8px 46px minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+  font-size: 12.5px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #c9c6a8;
+}
+.team-match .na {
+  color: #1d5fb4;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.team-match .nb {
+  color: #b73a26;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.team-match input {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 4px 2px;
+}
+.team-match > b {
+  text-align: center;
+}
+.team-match.final {
+  background: #14382b;
+  color: var(--paper, #f6f2dd);
+  border-radius: 8px;
+  padding: 7px 5px;
+  border: 0;
+  margin-top: 5px;
+}
+.team-match.final .na {
+  color: #8fbaf3;
+}
+.team-match.final .nb {
+  color: #f3a395;
+}
+.team-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.team-match select {
+  max-width: 100%;
+  font-size: 12px;
+}
+.sub-tag {
+  font-size: 10px;
+  background: #fbf0cf;
+  border: 1px solid #d7b85a;
+  border-radius: 4px;
+  padding: 0 3px;
+  color: #7a5b00;
+  margin-left: 2px;
+}
+.team-champ {
+  text-align: center;
+  padding: 12px 10px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #fff6c9, #f5e08a);
+  border: 1.5px solid #c9a227;
+  margin: 8px 0;
+  color: #2d2600;
+}
+.team-champ > div {
+  font-size: 32px;
+}
+.team-champ h3 {
+  margin: 2px 0;
+}
+.team-champ p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+.team-share {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #eef7e2;
+  border: 1px solid #9cbf6b;
+}
+.team-share p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.team-share code {
+  display: block;
+  padding: 6px 8px;
+  background: #fff;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.team-msg:empty {
+  display: none;
+}
+.team-msg {
+  font-weight: 700;
+  color: #7a3b00;
+}
+.team-cup-tag {
+  font-size: 11px;
+  background: var(--ink, #112a20);
+  color: var(--lime, #dbfa30);
+  border-radius: 5px;
+  padding: 1px 6px;
+  vertical-align: middle;
+}
+@media (max-width: 420px) {
+  .team-match {
+    grid-template-columns: 26px minmax(0, 1fr) 40px 6px 40px minmax(0, 1fr);
+    font-size: 11.5px;
+  }
+}
