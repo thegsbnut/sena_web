@@ -285,6 +285,124 @@
     opacity: 0;
   }
 }
+/* Exclusive lines (snow, demon, gacha). */
+.jb-spinring {
+  transform-origin: 20px 20px;
+  animation: jb-spin 4s linear infinite;
+}
+.jb-spinslow {
+  animation-duration: 12s;
+}
+.jb-spinmid {
+  animation-duration: 7s;
+}
+.jb-spinrev {
+  transform-origin: 20px 20px;
+  animation: jb-spin 8s linear infinite reverse;
+}
+@keyframes jb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.jb-wl2 {
+  transform-origin: 15.5px 18px;
+  animation: jb-flap 0.5s ease-in-out infinite alternate;
+}
+@keyframes jb-flap {
+  from {
+    transform: rotate(10deg);
+  }
+  to {
+    transform: rotate(-12deg);
+  }
+}
+.jb-sf {
+  animation: jb-sf 3s linear infinite;
+}
+.jb-sf.jb-fast {
+  animation: jb-sfw 1.4s linear infinite;
+}
+@keyframes jb-sf {
+  0% {
+    transform: translate(0, -7px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-3px, 12px);
+    opacity: 0;
+  }
+}
+@keyframes jb-sfw {
+  0% {
+    transform: translate(6px, -6px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-10px, 10px);
+    opacity: 0;
+  }
+}
+.jb-shine {
+  animation: jb-shine2 3.2s ease-in-out infinite;
+}
+@keyframes jb-shine2 {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  65%,
+  100% {
+    transform: translateX(62px);
+  }
+}
+.jb-sway {
+  transform-origin: 7px 40px;
+  animation: jb-sway 2.4s ease-in-out infinite alternate;
+}
+@keyframes jb-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+.jb-flick {
+  transform-origin: 20px 20px;
+  animation: jb-flick 0.9s ease-in-out infinite alternate;
+}
+@keyframes jb-flick {
+  from {
+    transform: scale(0.95) rotate(-3deg);
+  }
+  to {
+    transform: scale(1.07) rotate(3deg);
+  }
+}
+.jb-fa {
+  animation: jb-fa 0.7s steps(1) infinite;
+}
+.jb-fb {
+  opacity: 0;
+  animation: jb-fb 0.7s steps(1) infinite;
+}
+@keyframes jb-fa {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes jb-fb {
+  50% {
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .jb-badge *,
   .jb-pip,

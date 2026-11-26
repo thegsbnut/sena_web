@@ -124,7 +124,7 @@
       ? 'เลือกสายของคุณ'
       : 'เลือกสายให้ ' + target.name;
     jobPicker.querySelector('#jobPickerStatus').textContent = '';
-    jobPicker.querySelector('#jobPickerGrid').innerHTML = SenaJobRules.LINES.map(line => {
+    const card = line => {
       const preview = {
         ...own,
         line,
@@ -133,8 +133,39 @@
         titles: 0,
       };
       const current = own.chosen && own.line === line;
-      return `<button type="button" data-job-line="${line}" aria-pressed="${current}" style="--jb-line:${SenaJobs.JOBS[line].color}">${current ? '<i class="job-picker-check" aria-hidden="true">✓</i>' : ''}${SenaJobs.badgeHtml(preview, 48)}<b>${html(SenaJobs.JOBS[line].th)}</b><small>${html(current ? 'สายปัจจุบัน' : SenaJobs.jobName(preview))}</small></button>`;
-    }).join('');
+      const x = SenaJobRules.isExclusive(line) ? ` class="is-exclusive is-${line}"` : '';
+      return `<button type="button"${x} data-job-line="${line}" aria-pressed="${current}" style="--jb-line:${SenaJobs.JOBS[line].color}">${current ? '<i class="job-picker-check" aria-hidden="true">✓</i>' : ''}${SenaJobs.badgeHtml(preview, 48)}<b>${html(SenaJobs.JOBS[line].th)}</b><small>${html(current ? 'สายปัจจุบัน' : SenaJobs.jobName(preview))}</small></button>`;
+    };
+    // Exclusive lines show only when this player holds them; organizers also get grant/revoke rows.
+    const held = SenaJobRules.EXCLUSIVE_LINES.filter(line => own.grants?.[line]);
+    jobPicker.querySelector('#jobPickerGrid').innerHTML =
+      SenaJobRules.CHOOSABLE.map(card).join('') +
+      (held.length
+        ? `<p class="job-picker-x">✦ ${mine ? 'สายพิเศษของฉัน' : 'สายพิเศษที่ได้รับ'}</p>${held.map(card).join('')}`
+        : '');
+    const grantList = jobPicker.querySelector('#jobGrantList');
+    grantList.hidden = !data?.canEdit;
+    grantList.innerHTML = data?.canEdit
+      ? `<p class="job-picker-x">✦ สายพิเศษ · ผู้จัดมอบ/ถอด</p>${SenaJobRules.EXCLUSIVE_LINES.map(
+          line => {
+            const at = own.grants?.[line];
+            const wearing = at && own.chosen && own.line === line;
+            const when = at
+              ? 'มอบแล้ว ' +
+                new Date(at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) +
+                (wearing ? ' · กำลังใส่อยู่' : '')
+              : 'ยังไม่ได้รับ';
+            const preview = {
+              ...own,
+              line,
+              chosen: true,
+              plays: Math.min(30, Math.max(5, own.plays)),
+              titles: 0,
+            };
+            return `<div class="job-grant-row">${SenaJobs.badgeHtml(preview, 40)}<div><b style="color:${SenaJobs.JOBS[line].color}">${html(SenaJobs.JOBS[line].th)}</b><small${at ? ' class="is-held"' : ''}>${html(when)}</small></div><button type="button" class="${at ? 'job-grant-revoke' : 'job-grant-give'}" data-job-grant="${line}" data-granted="${at ? 'false' : 'true'}">${at ? 'ถอด' : 'มอบ'}</button></div>`;
+          },
+        ).join('')}`
+      : '';
     jobPicker.showModal();
   }
   const formatLevel = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 });
@@ -299,7 +330,7 @@
     root.classList.add('booking-busy');
     const isMap = body.action === 'venueMap',
       isCup = body.action === 'cupCalendar',
-      isJob = body.action === 'job',
+      isJob = body.action === 'job' || body.action === 'jobGrant',
       isSponsor = ['sponsorSave', 'sponsorDelete'].includes(body.action),
       isSpecial = ['specialSave', 'specialDelete'].includes(body.action),
       mapInput = q('#bookingMapUrl');
@@ -338,7 +369,9 @@
       data = await request(body);
       if (body.action === 'settings') dirty = false;
       if (isCup) cupDirty = false;
-      if (isJob) jobPicker.close();
+      // Grant/revoke keeps the picker open, redrawn with the new grants.
+      if (body.action === 'jobGrant') openJobPicker(jobTarget);
+      else if (isJob) jobPicker.close();
       if (isSponsor) {
         q('#bookingSponsorDialog').close();
         sponsorEditing = null;
@@ -515,10 +548,28 @@
   // would stop both the dialog and the gradients from rendering.
   document.body.insertAdjacentHTML(
     'beforeend',
-    `<dialog id="jobPicker" class="booking-feedback job-picker" aria-labelledby="jobPickerTitle"><h2 id="jobPickerTitle">เลือกสายของคุณ</h2><p class="hint">ขั้น job นับจากจำนวนครั้งที่มาตี เปลี่ยนสายได้ตลอดโดยไม่ต้องเริ่มใหม่</p><div class="job-picker-grid" id="jobPickerGrid"></div><p id="jobPickerStatus" class="booking-status" role="status" aria-live="polite"></p><form method="dialog"><button class="secondary">ปิด</button></form></dialog>${SenaJobs.defsHtml()}`,
+    `<dialog id="jobPicker" class="booking-feedback job-picker" aria-labelledby="jobPickerTitle"><h2 id="jobPickerTitle">เลือกสายของคุณ</h2><p class="hint">ขั้น job นับจากจำนวนครั้งที่มาตี เปลี่ยนสายได้ตลอดโดยไม่ต้องเริ่มใหม่</p><div class="job-picker-grid" id="jobPickerGrid"></div><div class="job-grant-list" id="jobGrantList" hidden></div><p id="jobPickerStatus" class="booking-status" role="status" aria-live="polite"></p><form method="dialog"><button class="secondary">ปิด</button></form></dialog>${SenaJobs.defsHtml()}`,
   );
   const jobPicker = document.getElementById('jobPicker');
   jobPicker.addEventListener('click', e => {
+    const grant = e.target.closest('[data-job-grant]');
+    if (grant && !busy && data?.canEdit) {
+      const line = grant.dataset.jobGrant,
+        granted = grant.dataset.granted === 'true',
+        target = data.roster.find(p => p.id === jobTarget),
+        th = SenaJobs.JOBS[line].th;
+      if (!granted) {
+        const wearing = target?.badge?.chosen && target.badge.line === line;
+        const ok = confirm(
+          `ถอด${th}จาก ${target?.name ?? ''}?\n` +
+            (wearing ? 'ป้ายจะกลับเป็นสายเริ่มต้น และขึ้น ! ให้เลือกสายใหม่\n' : '') +
+            'จำนวนครั้งที่มาตีและขั้น job ไม่หาย มอบคืนทีหลังได้',
+        );
+        if (!ok) return;
+      }
+      mutate({ action: 'jobGrant', playerId: jobTarget, line, granted });
+      return;
+    }
     const button = e.target.closest('[data-job-line]');
     if (!button || busy) return;
     button.classList.add('is-saving');

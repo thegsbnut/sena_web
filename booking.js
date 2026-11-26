@@ -24,6 +24,8 @@ import {
   latestCupOf,
   badgesFrom,
   setJobLine,
+  setJobGrant,
+  hasJobGrant,
 } from './job-badges.js';
 const reply = (v, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -595,6 +597,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'specialSave',
           'specialDelete',
           'roundCancel',
+          'jobGrant',
         ].includes(input.action) &&
         !admin
       )
@@ -610,6 +613,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'reroll',
           'courtNumbers',
           'job',
+          'jobGrant',
           'sponsorSave',
           'sponsorDelete',
           'specialSave',
@@ -625,11 +629,33 @@ export async function bookingRoute(req, env, admin, club, member = null) {
         if (!admin && member?.link?.status !== 'approved')
           fail('กรุณาเข้าสู่ระบบ LINE และผูกชื่อก่อน', 401);
         if (!target) fail('กรุณาเลือกผู้เล่น');
-        if (!globalThis.SenaJobRules.LINES.includes(input.line)) fail('สายไม่ถูกต้อง');
+        const { LINES, isExclusive } = globalThis.SenaJobRules;
+        if (!LINES.includes(input.line)) fail('สายไม่ถูกต้อง');
         if (admin && !(await clubStateFor(env.DB, club)).players.some(p => p.id === target))
           fail('ไม่พบผู้เล่นในก๊วน');
+        // Exclusive lines need a grant, even for organizers (they grant with jobGrant).
+        if (isExclusive(input.line) && !(await hasJobGrant(env.DB, club, target, input.line)))
+          fail('สายนี้ต้องได้รับมอบจากผู้จัดก่อน');
         await setJobLine(env.DB, club, target, input.line);
         jobResult = { message: 'เปลี่ยนสายแล้ว' };
+        input = null;
+      }
+      // Organizers grant or revoke an exclusive line; also outside the booking document.
+      if (input?.action === 'jobGrant') {
+        if (!globalThis.SenaJobRules.isExclusive(input.line)) fail('สายไม่ถูกต้อง');
+        const target = typeof input.playerId === 'string' ? input.playerId : '';
+        if (!(await clubStateFor(env.DB, club)).players.some(p => p.id === target))
+          fail('ไม่พบผู้เล่นในก๊วน');
+        const granted = input.granted === true;
+        await setJobGrant(
+          env.DB,
+          club,
+          target,
+          input.line,
+          granted,
+          member?.link?.player_id || 'admin',
+        );
+        jobResult = { message: granted ? 'มอบสายแล้ว' : 'ถอดสายแล้ว' };
         input = null;
       }
     }
@@ -1237,8 +1263,11 @@ export async function bookingRoute(req, env, admin, club, member = null) {
     const ownId = member?.link?.status === 'approved' ? member.link.player_id : null;
     if (!admin)
       for (const p of view.roster)
-        if (p.id !== ownId)
-          p.badge = { ...p.badge, plays: globalThis.SenaJobRules.levelFloor(p.badge.plays) };
+        if (p.id !== ownId) {
+          // Held-but-unworn exclusive lines stay private too.
+          const { grants, ...rest } = p.badge;
+          p.badge = { ...rest, plays: globalThis.SenaJobRules.levelFloor(p.badge.plays) };
+        }
     const sponsorOwner = memberMode(env) ? ownId : null;
     for (const s of view.sessions) {
       if (!s.isCup) continue;

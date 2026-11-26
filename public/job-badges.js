@@ -94,6 +94,36 @@
         ['Perfect Parry', 'จอมปัดป้อง'],
       ],
     },
+    snow: {
+      th: 'สายหิมะ',
+      color: '#4f86bd',
+      exclusive: true,
+      jobs: [
+        ['Frost Walker', 'ผู้ย่างบนน้ำแข็ง'],
+        ['Blizzard Lord', 'จอมพายุหิมะ'],
+        ['Snow Sovereign', 'จักรพรรดิแห่งหิมะ'],
+      ],
+    },
+    demon: {
+      th: 'สายจอมยุทธมาร',
+      color: '#4b1d73',
+      exclusive: true,
+      jobs: [
+        ['Martial Trainee', 'จอมยุทธแบดฝึกหัด'],
+        ['Heretic Blade', 'จอมยุทธนอกรีต'],
+        ['Demon Sect Master', 'เจ้าสำนักมาร'],
+      ],
+    },
+    gacha: {
+      th: 'สายกาชา',
+      color: '#8a3fd1',
+      exclusive: true,
+      jobs: [
+        ['Gacha Roller', 'นักจุ่ม'],
+        ['Salt Lord', 'เจ้าแห่งเกลือ'],
+        ['SSR Pull', 'จุ่มได้ SSR'],
+      ],
+    },
   };
   function swordV(cx, cy, ang, sc) {
     return `<g transform="${tf(cx, cy, ang, sc)}"><path d="M0 -12L1.3 -10.4V2H-1.3V-10.4Z" fill="url(#gBlade)" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><path d="M0 -11V1.5" stroke="#fff" stroke-width=".35" opacity=".8"/><rect x="-3.6" y="2" width="7.2" height="1.3" rx=".5" fill="#ffcc33" stroke="${INK}" stroke-width=".6"/><rect x="-.8" y="3.3" width="1.6" height="3.8" fill="#7a4a24" stroke="${INK}" stroke-width=".5"/><circle cx="0" cy="7.9" r="1.1" fill="#ffcc33" stroke="${INK}" stroke-width=".5"/></g>`;
@@ -153,6 +183,170 @@
   })();
   const BURST = (x, y, sc) =>
     `<path transform="translate(${x} ${y}) scale(${sc})" d="M0 -5L1.3 -1.6L4.6 -2.6L2.3 0L4.8 2.4L1.4 1.6L0 5L-1.4 1.6L-4.8 2.4L-2.3 0L-4.6 -2.6L-1.3 -1.6Z" fill="#fff36b" stroke="${INK}" stroke-width="${0.6 / sc}"/>`;
+  // ---- Exclusive lines (snow, demon, gacha): ported from the badge ladder artifact. ----
+  const RAINBOW = Array.from({ length: 12 }, (_, i) => {
+    const p = (r, a) => `${(20 + r * Math.cos(a)).toFixed(2)} ${(20 + r * Math.sin(a)).toFixed(2)}`;
+    const a0 = (i * Math.PI) / 6,
+      a1 = ((i + 1) * Math.PI) / 6 + 0.02;
+    return `<path d="M${p(20, a0)}A20 20 0 0 1 ${p(20, a1)}L${p(16.8, a1)}A16.8 16.8 0 0 0 ${p(16.8, a0)}Z" fill="hsl(${i * 30} 85% 60%)"/>`;
+  }).join('');
+  const ring = (r, stroke, w, extra = '') =>
+    `<circle cx="20" cy="20" r="${r}" fill="none" stroke="${stroke}" stroke-width="${w}" ${extra}/>`;
+  function hexagram(r, stroke, w, op = 1) {
+    const tri = o =>
+      [0, 1, 2]
+        .map(i => P2(r, -Math.PI / 2 + o + (i * 2 * Math.PI) / 3).replace(' ', ','))
+        .join(' ');
+    return `<g fill="none" stroke="${stroke}" stroke-width="${w}" opacity="${op}"><polygon points="${tri(0)}"/><polygon points="${tri(Math.PI)}"/></g>`;
+  }
+  function runes(r, n, stroke, w = 0.6) {
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI,
+        c = Math.cos(a),
+        sn = Math.sin(a),
+        x = 20 + r * c,
+        y = 20 + r * sn;
+      const tx = -sn * 0.75,
+        ty = c * 0.75;
+      const k = i % 4;
+      if (k === 0) d += `M${P2(r - 1, a)}L${P2(r + 1, a)}`;
+      else if (k === 1)
+        d += `M${(x - tx).toFixed(2)} ${(y - ty).toFixed(2)}L${(x + tx).toFixed(2)} ${(y + ty).toFixed(2)}`;
+      else if (k === 2)
+        d += `M${P2(r - 0.7, a)}L${P2(r + 0.7, a)}M${P2(r + 0.7, a - 0.06)}L${P2(r + 0.7, a + 0.06)}`;
+      else d += `M${x.toFixed(2)} ${y.toFixed(2)}l.01 0`;
+    }
+    return `<path d="${d}" stroke="${stroke}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  }
+  const DARKFLAME = (() => {
+    let d = '';
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * 2 * Math.PI,
+        am = ((i + 0.5) / n) * 2 * Math.PI,
+        a1 = ((i + 1) / n) * 2 * Math.PI;
+      const tip = 21.3 + (i % 3 === 0 ? 1.8 : i % 3 === 1 ? 0.6 : 0);
+      d += `M${P2(16, a0)}Q${P2(19.5, a0 + 0.05)} ${P2(tip, am + 0.2)}Q${P2(18.6, a1 - 0.05)} ${P2(16, a1)}Z`;
+    }
+    return `<path d="${d}" fill="url(#gFlameDark)" stroke="#c77dff" stroke-width=".55" filter="url(#glowV)"/>`;
+  })();
+  const GOLDRAYS = (() => {
+    let d = '';
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 2 * Math.PI,
+        w = 0.09,
+        R = i % 2 ? 21 : 23;
+      d += `M${P2(15, a - w)}L${P2(R, a)}L${P2(15, a + w)}Z`;
+    }
+    return `<g class="spinring spinslow"><path d="${d}" fill="#ffd86b" opacity=".9"/></g>`;
+  })();
+  function featherAt(rx, ry, theta, len, fill, stroke) {
+    const r = (theta * Math.PI) / 180,
+      cx = rx - (len / 2) * Math.cos(r),
+      cy = ry - (len / 2) * Math.sin(r);
+    return `<ellipse cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" rx="${len / 2}" ry="2.3" transform="rotate(${theta} ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="${fill}" stroke="${stroke}" stroke-width=".8"/>`;
+  }
+  function flake(cx, cy, R, col, w) {
+    let d = '';
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 2;
+      d += `M${cx} ${cy}L${(cx + R * Math.cos(a)).toFixed(2)} ${(cy + R * Math.sin(a)).toFixed(2)}`;
+      for (const [k, L] of [
+        [0.42, R * 0.34],
+        [0.7, R * 0.24],
+      ]) {
+        const bx = cx + R * k * Math.cos(a),
+          by = cy + R * k * Math.sin(a);
+        for (const sd of [-1, 1]) {
+          const b = a + sd * 0.8;
+          d += `M${bx.toFixed(2)} ${by.toFixed(2)}L${(bx + L * Math.cos(b)).toFixed(2)} ${(by + L * Math.sin(b)).toFixed(2)}`;
+        }
+      }
+    }
+    return `<path d="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  }
+  const SNOWFALL = (n, cls = '', col = '#fff', edge = '#8cbde6') =>
+    Array.from({ length: n }, (_, i) => {
+      const x = (3 + hash(i, 11) * 34).toFixed(1),
+        y = (4 + hash(i, 23) * 30).toFixed(1),
+        r = (0.55 + hash(i, 37) * 0.6).toFixed(2);
+      return `<circle class="sf ${cls}" style="animation-delay:-${(hash(i, 51) * 3).toFixed(2)}s" cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${edge}" stroke-width=".3"/>`;
+    }).join('');
+  const SHINE = `<g transform="rotate(25 20 20)"><rect class="shine" x="-24" y="-8" width="9" height="56" fill="url(#gShine)"/></g>`;
+  const PLATRIM = `<circle cx="20" cy="20" r="18.8" fill="none" stroke="url(#gPlat)" stroke-width="2.3"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#3f6890" stroke-width=".9"/><circle cx="20" cy="20" r="17.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".9"/>`;
+  const SHARDS = [0, 1, 2, 3, 4, 5]
+    .map(i => {
+      const a = (i * Math.PI) / 3 + 0.3,
+        r = i % 2 ? 14.5 : 12.5;
+      return `<path transform="translate(${(20 + r * Math.cos(a)).toFixed(2)} ${(20 + r * Math.sin(a)).toFixed(2)}) rotate(${Math.round((a * 180) / Math.PI) + 90})" d="M0 -2.8L1.1 0L0 2.8L-1.1 0Z" fill="#f2faff" stroke="#2f6aa3" stroke-width=".4"/>`;
+    })
+    .join('');
+  const GUST = [0, 1, 2]
+    .map(
+      i =>
+        `<path transform="rotate(${i * 120} 20 20)" d="M20 4.5A15.5 15.5 0 0 1 34.5 15" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".9"/><path transform="rotate(${i * 120 + 40} 20 20)" d="M20 8A12 12 0 0 1 30 13" stroke="#eaf6ff" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".8"/>`,
+    )
+    .join('');
+  const AURORA = Array.from({ length: 12 }, (_, i) => {
+    const p = (r, a) => `${(20 + r * Math.cos(a)).toFixed(2)} ${(20 + r * Math.sin(a)).toFixed(2)}`;
+    const a0 = (i * Math.PI) / 6,
+      a1 = ((i + 1) * Math.PI) / 6 + 0.02,
+      h = [185, 170, 200, 230, 260, 210][i % 6];
+    return `<path d="M${p(19.5, a0)}A19.5 19.5 0 0 1 ${p(19.5, a1)}L${p(16.6, a1)}A16.6 16.6 0 0 0 ${p(16.6, a0)}Z" fill="hsl(${h} 80% 78%)"/>`;
+  }).join('');
+  const ICEWINGS = (() => {
+    const f = (t, l) => featherAt(15.5, 18, t, l, 'url(#gIceWing)', '#3f6890');
+    const w = `<g class="wl2">${f(46, 13)}${f(22, 12)}${f(-2, 10)}${f(-26, 7.5)}</g>`;
+    return w + `<g transform="translate(40 0) scale(-1 1)">${w}</g>`;
+  })();
+  const HEXP = (cx, cy, r) =>
+    Array.from({ length: 6 }, (_, i) => {
+      const a = (i * Math.PI) / 3 - Math.PI / 2;
+      return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
+    }).join(' ');
+  const SHINEV = `<g transform="rotate(25 20 20)"><rect class="shine" x="-24" y="-8" width="9" height="56" fill="url(#gShineV)"/></g>`;
+  const DARKRIM = `<circle cx="20" cy="20" r="18.8" fill="none" stroke="url(#gObsid)" stroke-width="2.3"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#000" stroke-width=".9"/><circle cx="20" cy="20" r="17.5" fill="none" stroke="#b388ff" stroke-width=".4" opacity=".7"/>`;
+  const BAMBOO = `<g class="sway"><g fill="#2e3a2c" stroke="#0a0d0a" stroke-width=".5"><rect x="4" y="2" width="2.4" height="38"/><rect x="8.6" y="8" width="1.8" height="32"/></g><path d="M4 10H6.4M4 19H6.4M4 28H6.4M8.6 15H10.4M8.6 25H10.4" stroke="#0a0d0a" stroke-width=".6"/><g fill="#3d4f39"><ellipse cx="9.5" cy="9" rx="3.4" ry=".9" transform="rotate(-30 9.5 9)"/><ellipse cx="2.5" cy="16" rx="3" ry=".8" transform="rotate(25 2.5 16)"/><ellipse cx="12" cy="20" rx="3" ry=".8" transform="rotate(-20 12 20)"/></g></g>`;
+  const LEAVES = Array.from(
+    { length: 5 },
+    (_, i) =>
+      `<ellipse class="sf" style="animation-delay:-${(i * 0.6).toFixed(1)}s" cx="${(12 + i * 5.5).toFixed(1)}" cy="${(6 + (i % 3) * 8).toFixed(1)}" rx="1.4" ry=".5" fill="#6b8a5a" transform="rotate(${i * 37} ${(12 + i * 5.5).toFixed(1)} ${(6 + (i % 3) * 8).toFixed(1)})"/>`,
+  ).join('');
+  const EMBERS = [
+    [10, 30, ''],
+    [30, 31, 'd1'],
+    [15, 34, 'd2'],
+    [26, 27, ''],
+    [33, 22, 'd1'],
+    [7, 22, 'd2'],
+  ]
+    .map(([x, y, c]) => `<circle class="rise ${c}" cx="${x}" cy="${y}" r=".9" fill="#d29bff"/>`)
+    .join('');
+  const PRAYS = (off, R, col, op) => {
+    let d = '';
+    for (let i = 0; i < 16; i++) {
+      const a = ((i * 22.5 + off) * Math.PI) / 180,
+        w = 0.11,
+        r = i % 2 ? R * 0.8 : R;
+      d += `M${P2(4, a - w)}L${P2(r, a)}L${P2(4, a + w)}Z`;
+    }
+    return `<path d="${d}" fill="${col}" opacity="${op}"/>`;
+  };
+  function demonRacket(cx, cy, sc) {
+    let sp = '';
+    for (const t of [-150, -120, -90, -60, -30, 150, 30]) {
+      const a = (t * Math.PI) / 180,
+        bx = 4.6 * Math.cos(a),
+        by = -6 + 6 * Math.sin(a),
+        nx = Math.cos(a),
+        ny = Math.sin(a),
+        px = -ny * 0.9,
+        py = nx * 0.9;
+      sp += `M${(bx + px).toFixed(2)} ${(by + py).toFixed(2)}L${(bx + nx * 2.6).toFixed(2)} ${(by + ny * 2.6).toFixed(2)}L${(bx - px).toFixed(2)} ${(by - py).toFixed(2)}Z`;
+    }
+    return `<g transform="${tf(cx, cy, 0, sc)}"><path d="${sp}" fill="#1a0a24" stroke="#c77dff" stroke-width=".5"/></g>${racketV(cx, cy, 0, sc, '#b14dff', '#1a0a24')}<g transform="${tf(cx, cy, 0, sc)}"><ellipse class="pulse" cx="0" cy="-6" rx="3.4" ry="4.8" fill="#c77dff" opacity=".5" filter="url(#glowV)"/><circle cx="0" cy="10.5" r="1.1" fill="#ff2a4d" filter="url(#glowR)"/></g>`;
+  }
   function jobSvg(line, lvl) {
     if (!lvl)
       return (
@@ -318,6 +512,92 @@
           TWINKLE(6, 24, 'tw tw2') +
           sticker(rim)
         );
+      case 'snow1':
+        return (
+          disc40(
+            'url(#gSnow1)',
+            `<g class="spinring spinslow">${flake(20, 20, 16, '#9ccbf0', 2.2)}${flake(20, 20, 16, '#ffffff', 0.8)}</g>${SNOWFALL(9)}`,
+          ) +
+          shuttleV(20, 21, 0, 0.82, '#5aa6e0') +
+          `<g clip-path="url(#clipC)">${SHINE}</g>` +
+          PLATRIM
+        );
+      case 'snow2':
+        return (
+          disc40(
+            'url(#gSnow2)',
+            `<g class="spinring">${GUST}</g><g class="spinrev">${SHARDS}</g>${flake(20, 20, 9, '#ffffff', 1.1)}${SNOWFALL(12, 'fast')}`,
+          ) +
+          shuttleV(20, 21, -20, 0.72, '#2f6aa3', 'filter="url(#glowC)"') +
+          `<g clip-path="url(#clipC)">${SHINE}</g>` +
+          PLATRIM
+        );
+      case 'snow3':
+        return (
+          disc40(
+            'url(#gSnow3)',
+            `<g class="spinring spinmid">${AURORA}</g>${SNOWFALL(10, '', '#fff', '#9fc4e6')}`,
+          ) +
+          ICEWINGS +
+          `<g class="pulse"><polygon points="${HEXP(20, 22, 10)}" fill="#bfe4ff" filter="url(#glowC)"/></g><polygon points="${HEXP(20, 22, 8.6)}" fill="url(#gIce)" stroke="#3f6890" stroke-width=".9"/><g stroke="#ffffff" stroke-width=".5" opacity=".85"><path d="M20 13.4V30.6M12.6 17.7L27.4 26.3M27.4 17.7L12.6 26.3"/></g>${shuttleV(20, 22.5, 0, 0.5, '#5aa6e0')}<g class="bob"><path d="M12.5 9.5L13.3 5L15.6 7.6L17.6 2.4L20 6.6L22.4 2.4L24.4 7.6L26.7 5L27.5 9.5Z" fill="url(#gIce)" stroke="#3f6890" stroke-width=".8" stroke-linejoin="round"/><circle cx="20" cy="8" r="1" fill="#4fd8ff" stroke="#2f6aa3" stroke-width=".35"/><circle cx="15.6" cy="8.4" r=".65" fill="#b9a4ff"/><circle cx="24.4" cy="8.4" r=".65" fill="#b9a4ff"/></g>` +
+          `<g clip-path="url(#clipC)">${SHINE}</g>` +
+          PLATRIM +
+          `<path class="tw" transform="translate(33 33)" d="M0 -3.4L.9 -.9L3.4 0L.9 .9L0 3.4L-.9 .9L-3.4 0L-.9 -.9Z" fill="#fff" stroke="#3f6890" stroke-width=".5"/><path class="tw tw2" transform="translate(6 31)" d="M0 -2.8L.75 -.75L2.8 0L.75 .75L0 2.8L-.75 .75L-2.8 0L-.75 -.75Z" fill="#fff" stroke="#3f6890" stroke-width=".5"/>`
+        );
+      case 'demon1':
+        return (
+          disc40(
+            'url(#gDark1)',
+            `<g class="spinring spinslow"><circle cx="20" cy="20" r="14" fill="none" stroke="#e6dcef" stroke-width="1.6" stroke-dasharray="66 22" stroke-linecap="round" opacity=".35"/></g>${BAMBOO}${LEAVES}<path d="M0 35Q20 31 40 35V40H0Z" fill="#05040a" opacity=".7"/>`,
+          ) +
+          racketV(22, 22, 8, 0.9, '#a08a6a', '#5a3a2a') +
+          `<g transform="${tf(22, 22, 8, 0.9)}"><path d="M-1.7 10L1.7 10.6M-1.7 11.3L1.7 11.9M-1.7 12.6L1.7 13.2" stroke="#e0102e" stroke-width=".75"/></g><g stroke="#e0102e" stroke-width=".9" fill="none" stroke-linecap="round"><g class="fa"><path d="M22.1 32.3Q26 33 28 36T32 38.5"/><path d="M22.1 32.3Q25 35 25.3 38.6"/></g><g class="fb"><path d="M22.1 32.3Q26.5 31.6 29 34.4T33.6 35.6"/><path d="M22.1 32.3Q24 35.6 23.6 39"/></g></g><circle cx="22.1" cy="32.3" r=".9" fill="#ff2a4d" stroke="#5a0010" stroke-width=".3"/>` +
+          `<g clip-path="url(#clipC)">${SHINEV}</g>` +
+          DARKRIM
+        );
+      case 'demon2':
+        return (
+          disc40(
+            'url(#gDark2)',
+            `<g class="spinring spinslow">${PRAYS(0, 22, '#b14dff', 0.6)}</g><g class="spinrev">${PRAYS(11.25, 17, '#e3c4ff', 0.45)}</g><circle class="pulse" cx="20" cy="19.5" r="9.5" fill="#c77dff" filter="url(#glowV)" opacity=".6"/><g fill="#1a0f22" opacity=".9"><ellipse cx="9" cy="38" rx="12" ry="3.5"/><ellipse cx="32" cy="39" rx="11" ry="3"/></g>`,
+          ) +
+          racketV(20, 25, 0, 0.95, '#7b2cbf', '#1a0a24') +
+          `<g class="pulse"><ellipse cx="20" cy="19.3" rx="3.4" ry="4.6" fill="#e9d6ff" opacity=".55" filter="url(#glowV)"/></g>` +
+          `<g clip-path="url(#clipC)">${SHINEV}</g>` +
+          DARKRIM
+        );
+      case 'demon3':
+        return (
+          `<g class="flick">${DARKFLAME}</g>` +
+          disc40(
+            'url(#gDark3)',
+            `<text x="20" y="21" text-anchor="middle" dominant-baseline="central" font-size="27" fill="#7b2cbf" opacity=".28" font-family="'Noto Serif CJK JP','Yu Mincho',serif">魔</text><g class="spinrev">${hexagram(15, '#ff2a6a', 0.55, 0.7)}${ring(15, '#ff2a6a', 0.4)}</g><g class="spinring spinslow">${runes(17, 30, '#b14dff', 0.6)}</g>${EMBERS}`,
+          ) +
+          demonRacket(20, 25.5, 1.0) +
+          `<g clip-path="url(#clipC)">${SHINEV}</g>` +
+          DARKRIM
+        );
+      case 'gacha1':
+        return (
+          disc40(
+            'url(#gGacha1)',
+            `<circle cx="20" cy="13.5" r="9" fill="#eaf6ff" stroke="${INK}" stroke-width=".9"/><g stroke="${INK}" stroke-width=".5"><circle cx="14.5" cy="16" r="2.2" fill="#ff6b9a"/><circle cx="25.5" cy="16.5" r="2.2" fill="#4fb3ff"/><circle cx="20" cy="19" r="2.2" fill="#ffcc33"/><circle cx="25" cy="10.5" r="1.9" fill="#7ad97a"/></g>${shuttleV(18.5, 12, -20, 0.42)}<path d="M14 8.5Q16 6 19 5.6" stroke="#fff" stroke-width="1.1" fill="none" stroke-linecap="round"/><rect x="11" y="21.5" width="18" height="13" rx="2" fill="#e8413c" stroke="${INK}" stroke-width=".9"/><circle cx="20" cy="26.5" r="2.6" fill="#fff" stroke="${INK}" stroke-width=".7"/><path d="M18.2 26.5h3.6" stroke="${INK}" stroke-width=".8"/><rect x="16.5" y="30.5" width="7" height="2.5" rx="1" fill="#2b2b33"/><g class="bob"><path d="M28 31.5a3.4 3.4 0 0 1 6.8 0Z" fill="#ffcc33" stroke="${INK}" stroke-width=".7"/><path d="M28 31.5a3.4 3.4 0 0 0 6.8 0Z" fill="#fff" stroke="${INK}" stroke-width=".7"/><text x="31.4" y="31.6" text-anchor="middle" dominant-baseline="central" font-size="4.4" fill="${INK}">?</text></g>`,
+          ) + sticker(rim)
+        );
+      case 'gacha2':
+        return (
+          disc40(
+            'url(#gGacha2)',
+            `<path d="M8 10.5a3 3 0 0 1 4.5 -2.5a4 4 0 0 1 7.5 .8a3 3 0 0 1 .6 5.2H9a2.6 2.6 0 0 1 -1 -3.5Z" fill="#5d6577" stroke="${INK}" stroke-width=".6"/><path d="M24 9a2.5 2.5 0 0 1 4 -1.5a3.4 3.4 0 0 1 6 1a2.5 2.5 0 0 1 0 4.5H25a2.2 2.2 0 0 1 -1 -4Z" fill="#6b7385" stroke="${INK}" stroke-width=".6"/><path d="M11 16l-1 2.4M15 16l-1 2.4M19 16l-1 2.4M27 15l-1 2.4M31 15l-1 2.4" stroke="#bfe3ff" stroke-width=".8" stroke-linecap="round"/><path d="M3 40Q7 31 13 32Q20 27 27 32Q33 30 37 40Z" fill="#f4f6f8" stroke="${INK}" stroke-width=".7"/><g fill="#fff" stroke="#9aa4b2" stroke-width=".35"><rect x="9" y="34" width="1.6" height="1.6"/><rect x="15" y="31.5" width="1.6" height="1.6" transform="rotate(20 15.8 32.3)"/><rect x="25" y="33" width="1.6" height="1.6" transform="rotate(-15 25.8 33.8)"/><rect x="30" y="35.5" width="1.6" height="1.6"/></g><g transform="rotate(-10 20 24)"><rect x="14.5" y="16" width="11" height="15" rx="1.5" fill="#c7ccd4" stroke="${INK}" stroke-width=".8"/><rect x="16" y="17.5" width="8" height="12" rx="1" fill="none" stroke="#8d95a3" stroke-width=".5"/><text x="20" y="23.8" text-anchor="middle" dominant-baseline="central" font-size="8" fill="#5b6270">N</text></g>`,
+          ) + sticker(rim)
+        );
+      case 'gacha3':
+        return (
+          disc40(
+            'url(#gGacha3)',
+            `<g class="spinring">${RAINBOW}</g>${GOLDRAYS.replace('#ffd86b', '#ffffff')}<rect class="pulse" x="10.5" y="7" width="19" height="26" rx="3" fill="#fff36b" filter="url(#glowG)"/><rect x="12.5" y="9" width="15" height="22" rx="2" fill="url(#gGold)" stroke="${INK}" stroke-width=".9"/><rect x="14" y="10.5" width="12" height="19" rx="1.3" fill="#fff8d6" stroke="#c98a12" stroke-width=".5"/>${shuttleV(20, 17, 0, 0.5, '#ff3d7f')}<text x="20" y="26" text-anchor="middle" dominant-baseline="central" font-size="6.4" fill="#ff3d7f" stroke="#fff" stroke-width="1.4" paint-order="stroke">SSR</text>${TWINKLE(7, 9, 'tw')}${TWINKLE(33, 30, 'tw tw2')}${TWINKLE(32, 8, 'tw tw2')}`,
+          ) + sticker(rim)
+        );
       case 'pink3':
         return (
           disc40(
@@ -332,7 +612,7 @@
   }
   const NOVICE = ['Novice', 'มือใหม่'];
   const PIP_CROWN = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 15 0.5 3.5 7 8 12 0.5 17 8 23.5 3.5 22 15Z" fill="#173f35"/><rect x="2" y="15.5" width="20" height="2.5" rx="1" fill="#173f35"/></svg>`;
-  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gDef1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f3ea"/><stop offset="1" stop-color="#2bb3a6"/></linearGradient><linearGradient id="jb-gDef2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46c1b8"/><stop offset="1" stop-color="#0b4f52"/></linearGradient><radialGradient id="jb-gDef3" cx=".55" cy=".5"><stop offset="0" stop-color="#3fe0d0"/><stop offset=".5" stop-color="#0b5a5c"/><stop offset="1" stop-color="#031c1e"/></radialGradient><linearGradient id="jb-gBrick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c896"/><stop offset="1" stop-color="#b8915c"/></linearGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gDef1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f3ea"/><stop offset="1" stop-color="#2bb3a6"/></linearGradient><linearGradient id="jb-gDef2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46c1b8"/><stop offset="1" stop-color="#0b4f52"/></linearGradient><radialGradient id="jb-gDef3" cx=".55" cy=".5"><stop offset="0" stop-color="#3fe0d0"/><stop offset=".5" stop-color="#0b5a5c"/><stop offset="1" stop-color="#031c1e"/></radialGradient><linearGradient id="jb-gBrick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c896"/><stop offset="1" stop-color="#b8915c"/></linearGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jb-gSnow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe0fa"/></linearGradient><radialGradient id="jb-gSnow2" cx=".5" cy=".45"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#a8d6f7"/><stop offset="1" stop-color="#3a78b5"/></radialGradient><radialGradient id="jb-gSnow3" cx=".5" cy=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eaf5ff"/><stop offset="1" stop-color="#b3cfec"/></radialGradient><linearGradient id="jb-gPlat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#c9dcee"/><stop offset=".5" stop-color="#ffffff"/><stop offset=".75" stop-color="#9fbad6"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="jb-gShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d8efff"/><stop offset="1" stop-color="#8cc4ee"/></linearGradient><linearGradient id="jb-gIceWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3f3ff"/><stop offset="1" stop-color="#9ccbf0"/></linearGradient><radialGradient id="jb-gDark1" cx=".5" cy=".4"><stop offset="0" stop-color="#4a4252"/><stop offset="1" stop-color="#0e0b12"/></radialGradient><radialGradient id="jb-gDark2" cx=".55" cy=".35"><stop offset="0" stop-color="#3a1650"/><stop offset="1" stop-color="#07030c"/></radialGradient><radialGradient id="jb-gDark3" cx=".5" cy=".55"><stop offset="0" stop-color="#5a1a8a"/><stop offset=".5" stop-color="#14031f"/><stop offset="1" stop-color="#000000"/></radialGradient><linearGradient id="jb-gObsid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a5a80"/><stop offset=".3" stop-color="#140a1c"/><stop offset=".5" stop-color="#b07cf5"/><stop offset=".75" stop-color="#140a1c"/><stop offset="1" stop-color="#5a3a7a"/></linearGradient><linearGradient id="jb-gShineV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9b8ff" stop-opacity="0"/><stop offset=".5" stop-color="#e9d6ff" stop-opacity=".55"/><stop offset="1" stop-color="#d9b8ff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gGacha1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e3ff"/><stop offset="1" stop-color="#b98cf2"/></linearGradient><linearGradient id="jb-gGacha2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b2c3"/><stop offset="1" stop-color="#4a5368"/></linearGradient><radialGradient id="jb-gGacha3" cx=".5" cy=".48"><stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd86b"/><stop offset="1" stop-color="#8a2be2"/></radialGradient><linearGradient id="jb-gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#e9b93a"/><stop offset="1" stop-color="#a86b08"/></linearGradient><linearGradient id="jb-gFlameDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9d4edd"/><stop offset=".5" stop-color="#3c096c"/><stop offset="1" stop-color="#10002b"/></linearGradient><filter id="jb-glowV" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#b388ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowC" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#4ff0ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const prefix = svg =>
     svg
       .replace(/url\(#clipC\)/g, 'url(#jb-clip)')

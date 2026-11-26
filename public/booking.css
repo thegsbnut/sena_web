@@ -1520,6 +1520,70 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   font-size: 11px;
   color: #72805f;
 }
+/* Exclusive job lines: tinted cards, organizer grant/revoke rows. */
+.job-picker-x {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #173f35;
+}
+.job-picker-grid button.is-snow {
+  border-color: #9db8d4;
+  background: linear-gradient(180deg, #f3f9ff, #fffef7);
+}
+.job-picker-grid button.is-demon {
+  border-color: #6a35a8;
+  background: linear-gradient(180deg, #efe8f6, #fffef7);
+}
+.job-picker-grid button.is-gacha {
+  border-color: #c9a0ff;
+  background: linear-gradient(180deg, #f7efff, #fffef7);
+}
+.job-grant-list {
+  margin: 0 0 12px;
+}
+.job-grant-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e5d4;
+}
+.job-grant-row:last-child {
+  border-bottom: 0;
+}
+.job-grant-row b {
+  display: block;
+  font-size: 14px;
+}
+.job-grant-row small {
+  display: block;
+  font-size: 11px;
+  color: #72805f;
+}
+.job-grant-row small.is-held {
+  color: #1f7a4d;
+  font-weight: 700;
+}
+.job-grant-row button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.job-grant-give {
+  border: 1.5px solid #173f35;
+  background: #173f35;
+  color: #fff;
+}
+.job-grant-revoke {
+  border: 1.5px solid #e8b4b0;
+  background: #fff;
+  color: #b3261e;
+}
 /* Cup sponsors (sponsors.js) */
 .booking-sponsors {
   display: grid;
