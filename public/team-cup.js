@@ -85,7 +85,7 @@
       else render();
     }
   }
-  async function post(body) {
+  async function post(body, { quiet = false } = {}) {
     if (busy) return null;
     busy = true;
     message = '';
@@ -109,8 +109,23 @@
       return null;
     } finally {
       busy = false;
-      render();
+      if (!quiet) render();
     }
+  }
+  // Score saves queue up (one after another, each on the latest revision) instead of being
+  // dropped while an earlier save is still on its way, and never rebuild the inputs.
+  let scoreQueue = Promise.resolve();
+  function saveScore(k, side, value) {
+    scoreQueue = scoreQueue.then(async () => {
+      const m = cup().matches[k];
+      const ok = await post(
+        { action: 'score', match: k, sa: m.sa, sb: m.sb, [side]: value },
+        { quiet: true },
+      );
+      if (ok) patchScores();
+      else render(); // an error (or a 409 reload): show the server's scores and the message
+    });
+    return scoreQueue;
   }
   // In the LINE app the notice goes to the group in the organizer's name; elsewhere it is
   // shown for copying, so Badbot can still answer with the card.
@@ -316,13 +331,34 @@
     return `<div class="team-editor s${s}"><h3>${h(teamLabel(c, s))} · เรียงคู่ลงแข่ง</h3>${picker}<p class="hint">ลำดับและคู่ Final ของอีกฝั่งยังเป็นความลับ 🤫</p>${rows}<div class="team-row final"><span class="mno">M${n === 5 ? 10 : 15}</span><span class="pair">🔒 ${h(pairText(c, s, final))}</span><b>FINAL</b></div><div class="team-quota">${counts.map((x, i) => `<span>${h(nameIn(c, s, i))} ${x} ✓</span>`).join('')}</div><div class="actions"><button type="button" class="primary" data-tc="submit" ${busy ? 'disabled' : ''}>ส่งลำดับ</button><button type="button" class="secondary" data-tc="shuffle">🎲 สุ่ม</button><button type="button" class="secondary" data-tc="cancel">ยกเลิก</button></div></div>`;
   }
 
-  function revealedView(c) {
-    const r = R.result(c.matches),
-      admin = isAdmin();
+  // Scoreboard + champion banner, and the finish buttons: redrawn on their own after each
+  // score save (patchScores), so the score inputs are never rebuilt while someone types.
+  function summaryHtml(c) {
+    const r = R.result(c.matches);
     const score = `<div class="team-score"><div class="s0"><b>${r.wins[0]}</b><small>${h(teamLabel(c, 0))}<br>${r.points[0]} แต้ม</small></div><div class="vs">ชนะ<br>match</div><div class="s1"><b>${r.wins[1]}</b><small>${h(teamLabel(c, 1))}<br>${r.points[1]} แต้ม</small></div></div>`;
     let champ = '';
     if (r.winner !== null)
       champ = `<div class="team-champ"><div>🏆</div><h3>${h(teamLabel(c, r.winner))} แชมป์!</h3><p>ชนะ ${r.wins[r.winner]} – ${r.wins[1 - r.winner]}${r.byFinal ? ' · ตัดสินด้วย Final' : ''} · คะแนนรวม ${r.points[r.winner]} – ${r.points[1 - r.winner]}</p><p>🥇 ${h(c.teams[r.winner].map(p => p.name).join(' '))}<br>💩 ${h(c.teams[1 - r.winner].map(p => p.name).join(' '))}</p></div>`;
+    return champ + score;
+  }
+  function finishHtml(c) {
+    if (!isAdmin()) return '';
+    const r = R.result(c.matches);
+    // A test cup can only be cleared, never saved to the leaderboard.
+    const finish = c.test
+      ? `<button type="button" class="primary" data-tc="reset">🧪 จบการทดลอง (ล้างทิ้ง ไม่บันทึกผล)</button>`
+      : r.complete
+        ? `<button type="button" class="primary" data-tc="archive" ${busy ? 'disabled' : ''}>จบการแข่งขันและอัปเดต Leaderboard</button>`
+        : '';
+    return (
+      finish +
+      (c.test
+        ? ''
+        : '<button type="button" class="textbtn" data-tc="reset">ล้าง Team Cup นี้</button>')
+    );
+  }
+  function revealedView(c) {
+    const admin = isAdmin();
     const name = (k, team, slot, m) => {
       const s = team === 'a' ? 0 : 1,
         i = m[team][slot];
@@ -345,18 +381,26 @@
             ? `<input type="number" min="0" max="999" step="1" inputmode="numeric" value="${m[side]}" data-tc="score" data-k="${k}" data-side="${side}" aria-label="คะแนน${side === 'sa' ? 'ทีมแรก' : 'ทีมสอง'} match ${k + 1}">`
             : `<b>${m[side] === '' ? '–' : m[side]}</b>`;
         const won = R.played(m) ? (m.sa > m.sb ? 'wa' : 'wb') : '';
-        return `<div class="team-match ${m.final ? 'final' : ''} ${won}"><span class="mno">${m.final ? '🔒' : 'M' + (k + 1)}</span><span class="na">${name(k, 'a', 0, m)} / ${name(k, 'a', 1, m)}</span>${val('sa')}<span>:</span>${val('sb')}<span class="nb">${name(k, 'b', 0, m)} / ${name(k, 'b', 1, m)}</span></div>`;
+        return `<div class="team-match ${m.final ? 'final' : ''} ${won}" data-k="${k}"><span class="mno">${m.final ? '🔒' : 'M' + (k + 1)}</span><span class="na">${name(k, 'a', 0, m)} / ${name(k, 'a', 1, m)}</span>${val('sa')}<span>:</span>${val('sb')}<span class="nb">${name(k, 'b', 0, m)} / ${name(k, 'b', 1, m)}</span></div>`;
       })
       .join('');
-    // A test cup can only be cleared, never saved to the leaderboard.
-    const finish = !admin
-      ? ''
-      : c.test
-        ? `<button type="button" class="primary" data-tc="reset">🧪 จบการทดลอง (ล้างทิ้ง ไม่บันทึกผล)</button>`
-        : r.complete
-          ? `<button type="button" class="primary" data-tc="archive" ${busy ? 'disabled' : ''}>จบการแข่งขันและอัปเดต Leaderboard</button>`
-          : '';
-    return `${champ}${score}<div class="team-matches">${rows}</div>${admin ? '<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เพื่อนร่วมทีมเท่านั้น) · Leaderboard นับตามคนที่ลงจริง</p>' : ''}${finish}${admin && !c.test ? '<button type="button" class="textbtn" data-tc="reset">ล้าง Team Cup นี้</button>' : ''}`;
+    return `<div class="team-summary">${summaryHtml(c)}</div><div class="team-matches">${rows}</div>${admin ? '<p class="hint">แตะชื่อใน match ที่ยังไม่มีผลเพื่อเปลี่ยนตัว (เพื่อนร่วมทีมเท่านั้น) · Leaderboard นับตามคนที่ลงจริง</p>' : ''}<div class="team-finish">${finishHtml(c)}</div>`;
+  }
+  // After a score save: update everything but the inputs (whose element may hold focus).
+  function patchScores() {
+    const c = cup(),
+      summary = box.querySelector('.team-summary');
+    if (!c?.matches || !summary) return render();
+    summary.innerHTML = summaryHtml(c);
+    box.querySelector('.team-finish').innerHTML = finishHtml(c);
+    c.matches.forEach((m, k) => {
+      const row = box.querySelector(`.team-match[data-k="${k}"]`);
+      const won = R.played(m) ? (m.sa > m.sb ? 'wa' : 'wb') : '';
+      row?.classList.toggle('wa', won === 'wa');
+      row?.classList.toggle('wb', won === 'wb');
+    });
+    const msg = box.querySelector('.team-msg');
+    if (msg) msg.textContent = message;
   }
 
   // ---- actions ----
@@ -541,14 +585,12 @@
       render();
     } else if (t.dataset.tc === 'score') {
       const k = +t.dataset.k,
-        m = cup().matches[k],
         v = t.value === '' ? '' : Number(t.value);
-      const next = { sa: m.sa, sb: m.sb, [t.dataset.side]: v };
       if (v !== '' && (!Number.isInteger(v) || v < 0 || v > 999)) {
         message = 'คะแนนต้องเป็นจำนวนเต็ม 0–999';
         return render();
       }
-      await post({ action: 'score', match: k, ...next });
+      await saveScore(k, t.dataset.side, v);
     } else if (t.dataset.tc === 'subpick') {
       const pick = subPick;
       subPick = null;
