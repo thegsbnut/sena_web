@@ -27,6 +27,10 @@
       "database_name": "sena-db",
       "database_id": "0e9a8106-d9e8-4d61-bfcb-1668f1374b1b"
     },
-    { "binding": "SLIPS_DB", "database_name": "sena-bill-slips" }
+    {
+      "binding": "SLIPS_DB",
+      "database_name": "sena-bill-slips-apac",
+      "database_id": "abea2462-f67b-4f1c-b8ee-cabe2c900629"
+    }
   ]
 }
