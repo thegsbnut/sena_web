@@ -993,7 +993,10 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                   future.map(s => [s.date, sessionIsCup(s, cupWeekFor(doc, club))]),
                 );
                 for (const { date, isCup } of changes) {
-                  const s = session(date);
+                  // Started rounds are allowed: the organizer list shows the latest ones so a
+                  // Cup day that was not held (e.g. tonight) can be turned back into a round.
+                  const s = doc.sessions.find(s => s.id === date);
+                  if (!s) fail('ไม่พบรอบนี้ในตาราง กรุณาโหลดใหม่', 409);
                   if (s.skipped) fail('รอบนี้งดจองวันหยุด กรุณาโหลดค่าล่าสุด', 409);
                   if (isCup === null) delete s.cupOverride;
                   else s.cupOverride = isCup;
