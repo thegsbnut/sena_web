@@ -32,5 +32,38 @@
       "database_name": "sena-bill-slips-apac",
       "database_id": "abea2462-f67b-4f1c-b8ee-cabe2c900629"
     }
-  ]
+  ],
+  // Staging: `npx wrangler deploy --env staging` → Worker sena-web-staging with its own
+  // D1 and its own LINE OA / LIFF (secrets set on that Worker). See docs/STAGING.md.
+  // Nothing here is inherited from the top level: vars, bindings and crons are repeated.
+  "env": {
+    "staging": {
+      "name": "sena-web-staging",
+      "vars": {
+        "LINE_LOGIN_CHANNEL_ID": "2012537788",
+        "LINE_LIFF_ID": "",
+        "LINE_LOGIN_ENABLED": "true",
+        "LINE_MEMBER_AUTH_ENABLED": "true",
+        "LINE_BOOKING_URL": "https://sena-web-staging.thegsbnut.workers.dev/court#booking",
+        "ATTENDANCE_START": "2026-11-28",
+        "SLIP_AI_ENABLED": "true",
+        "SLIP_STORAGE_MB": "100",
+        "SLIP_AI_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct"
+      },
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": ["0 18 * * *"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sena-db-staging",
+          "database_id": "2ed9562d-b3b6-4796-841d-d08ea92b13c3"
+        },
+        {
+          "binding": "SLIPS_DB",
+          "database_name": "sena-bill-slips-staging",
+          "database_id": "25f66cef-5570-426d-b30f-f5f409010b83"
+        }
+      ]
+    }
+  }
 }

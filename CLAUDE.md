@@ -8,6 +8,7 @@
 - D1 สองตัว: `DB` (ข้อมูลหลัก) และ `SLIPS_DB` (รูปสลิปเป็น BLOB)
 - Frontend เป็น vanilla JS/CSS ไม่มี framework ไม่มี bundler — ไฟล์ใน `public/` ถูกเสิร์ฟตรงๆ
 - Deploy: Cloudflare Workers Builds จาก branch `main` (build `npm run build`, deploy `npx wrangler deploy`) — push ขึ้น main = ขึ้น production
+- Staging: branch `staging` → Worker `sena-web-staging` (`env.staging` ใน `wrangler.jsonc`, D1 + LINE OA ทดสอบแยก) — งานที่แตะบิล/จอง/แท็ก ให้ลองที่นี่ก่อน; var/binding ใหม่ต้องใส่ทั้งสองที่ — `docs/STAGING.md`
 - Cron `0 18 * * *` (01:00 เวลาไทย): `scheduledBookings` + `prunePaidSlips`
 
 ## โมดูลฝั่ง Worker

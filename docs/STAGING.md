@@ -1,0 +1,41 @@
+# STAGING — เว็บทดสอบก่อนขึ้น production
+
+| | production | staging |
+|---|---|---|
+| Worker | `sena-web` | `sena-web-staging` |
+| URL | https://sena-web.thegsbnut.workers.dev | https://sena-web-staging.thegsbnut.workers.dev |
+| branch ที่ deploy | `main` | `staging` |
+| deploy command | `npx wrangler deploy` | `npx wrangler deploy --env staging` |
+| D1 | `sena-db`, `sena-bill-slips-apac` | `sena-db-staging`, `sena-bill-slips-staging` |
+| LINE OA (Badbot) | OA จริง กลุ่มจริง | OA ทดสอบ กลุ่มทดสอบ |
+| LIFF | `2012537788-9E2msitp` | LIFF ตัวที่สอง (channel Login เดิม `2012537788`) |
+
+ค่าทั้งหมดของ staging อยู่ใน `env.staging` ของ `wrangler.jsonc` (ไม่สืบทอดจากด้านบน — เพิ่ม var/binding ใหม่ต้องใส่ทั้งสองที่)
+
+## ขั้นตอนทำงาน
+```
+branch งาน → merge เข้า staging → ลองบนมือถือ/กลุ่ม LINE ทดสอบ → เจ้าของสั่ง merge เข้า main
+```
+- งานแก้ข้อความ/CSS เล็กๆ ข้าม staging ได้
+- `staging` เป็น branch ทดสอบ: reset ให้ตรง `main` ได้เสมอเมื่อไม่มีงานค้างลองอยู่
+
+## ข้อมูลเริ่มต้น (คัดลอกจาก production 2026-11-28)
+คัดลอกแค่: `club_state`, `club_state_88` (รายชื่อผู้เล่น), `booking_clubs` (เฉพาะตั้งค่า — ไม่มีรอบ/คนลงชื่อ, รอบสร้างใหม่เอง), `member_links` + `member_admins` (ล็อกอิน LINE แล้วเห็นชื่อตัวเอง/สิทธิ์ผู้จัดเลย — LIFF อยู่ channel Login เดียวกัน userId จึงตรงกัน), `player_jobs`, `player_job_grants`, `cup_name_ids`, `billing_settings`
+ไม่คัดลอก: บิล, สลิป, ประวัติ Cup/Leaderboard, backup, กลุ่ม LINE, session, `session_signing`, พร้อมเพย์ส่วนตัว, โปรไฟล์ LINE
+ข้อมูลนี้มีชื่อและ LINE userId ของสมาชิก — ห้ามส่งออกนอกบัญชี Cloudflare
+
+## ตั้งค่าครั้งแรก (เจ้าของทำใน dashboard)
+1. **Workers Builds**: Cloudflare → Workers & Pages → Create → Import a repository → `thegsbnut/sena_web`
+   - Project/Worker name: `sena-web-staging` (ต้องตรงกับ `env.staging.name`)
+   - Production branch: `staging`
+   - Build command: `npm run build` · Deploy command: `npx wrangler deploy --env staging`
+   - ถ้า Worker `sena-web` (prod) เปิด "builds for non-production branches" อยู่ ปิดได้ — ไม่งั้น push `staging` จะอัป preview version ที่ใช้ D1 จริง
+2. **OA ทดสอบ**: LINE Developers → provider เดิม → Create channel → Messaging API (เช่นชื่อ "Badbot Test")
+   - Webhook URL: `https://sena-web-staging.thegsbnut.workers.dev/api/line/webhook` → Use webhook ON
+   - ปิด Auto-reply / Greeting ใน LINE Official Account Manager · เปิด "Allow bot to join group chats"
+3. **Secrets ของ `sena-web-staging`** (Settings → Variables and Secrets): `ADMIN_KEY` (ตั้งใหม่ ไม่ต้องตรง prod), `LINE_CHANNEL_SECRET` และ `LINE_CHANNEL_ACCESS_TOKEN` **ของ OA ทดสอบ** (ห้ามใช้ของ OA จริง)
+4. **LIFF ตัวที่สอง**: LINE Login channel `2012537788` → LIFF → Add
+   - Endpoint URL: path เดียวกับ LIFF ของ prod แต่โดเมน staging (เช่น `https://sena-web-staging.thegsbnut.workers.dev/liff.html`)
+   - Size Full · scope `openid`, `profile`, `chat_message.write`
+   - ได้ LIFF ID มาแล้วใส่ที่ `env.staging.vars.LINE_LIFF_ID` ใน `wrangler.jsonc` แล้ว push `staging` (ก่อนใส่ ล็อกอิน LINE บน staging ยังไม่ได้)
+5. **กลุ่มทดสอบ**: สร้างกลุ่ม LINE กับเพื่อน → เชิญ OA ทดสอบ → เปิดเว็บ staging เข้าโหมดผู้จัด (`ADMIN_KEY` ของ staging หรือบัญชี LINE ที่เป็นผู้จัด) → หน้าจองคิว ปุ่ม `สร้างคำสั่งเชื่อมกลุ่ม` → วางคำสั่ง `/badbot <code>` ในกลุ่มทดสอบภายใน 10 นาที (ทำทั้ง Sena และ `?club=88` ได้ห้องเดียวกัน)
