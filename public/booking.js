@@ -1115,6 +1115,7 @@
     q('#bookingCupDates').innerHTML =
       data.sessions
         .filter(s => !s.skipped)
+        .sort((a, b) => a.date.localeCompare(b.date))
         .map(
           s =>
             `<label class="booking-check"><input type="checkbox" data-cup-date="${html(s.date)}" data-override="${s.cupOverride ?? ''}" data-original="${s.cupOverride ?? ''}" ${s.isCup ? 'checked' : ''}>${displayDate(s.date)} · ${html(s.start)} น.</label>`,

@@ -881,6 +881,32 @@ test('Cup dates use calendar-month boundaries with distinct defaults for Sena an
   assert.equal(read('sena').sessions[1].isCup, false);
 });
 
+test('organizers can turn a started Cup round back into a normal round', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-10T03:00:00Z') });
+  const f = fixture();
+  t.after(() => f.db.close());
+  const { data } = await f.open(['p0']),
+    sessionId = data.sessions.find(s => s.registrations.length).id;
+  let cookie = await f.login();
+  const cup = { action: 'cupCalendar', week: 0, cupVersion: 0 };
+  let r = await f.call({ ...cup, changes: [{ date: sessionId, isCup: true }] }, { cookie });
+  assert.equal(r.status, 200);
+  t.mock.timers.setTime(Date.parse(sessionId + 'T23:00:00+07:00'));
+  cookie = await f.login();
+  const started = (await (await f.call(null, { cookie })).json()).sessions.find(
+    s => s.id === sessionId,
+  );
+  assert.equal(started.isCup, true);
+  r = await f.call(
+    { ...cup, cupVersion: 1, changes: [{ date: sessionId, isCup: false }] },
+    { cookie },
+  );
+  assert.equal(r.status, 200);
+  const after = (await r.json()).sessions.find(s => s.id === sessionId);
+  assert.equal(after.isCup, false);
+  assert.equal(after.registrations.length, 1);
+});
+
 test('organizer list shows only the 3 latest past sessions with bookings, after the upcoming ones', () => {
   const reg = [{ id: 'r', playerId: 'p0', status: 'confirmed', seq: 1 }];
   const dates = ['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22', '2027-03-08'];
