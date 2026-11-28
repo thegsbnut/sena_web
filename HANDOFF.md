@@ -29,13 +29,14 @@
 - 2026-11-26 (merge #91) Team Cup: ปุ่ม ↻ + "อัปเดต HH:MM น." หัว Team Cup แทนการดึงเองทุก 20 วิ (ยังโหลดใหม่ตอนกลับมาที่หน้า) · bump `team-cup.js/css?v=…-team3` ใน `court.html` (#90 ลืม bump)
 - 2026-11-26 (branch `ccr-cc2c2192-o04hbv`, ยังไม่ merge) Team Cup กรอกคะแนน: บันทึกแล้วไม่วาดช่องกรอกใหม่ (เดิมคีย์บอร์ดหลุดเมื่อ server ตอบตอนแตะช่องถัดไป) อัปเดตเฉพาะสกอร์บอร์ด/แชมป์/ปุ่มจบ (`patchScores`) + คิวบันทึกคะแนน (`saveScore`; เดิมคะแนนที่กรอกระหว่างช่องก่อนยังส่งไม่เสร็จหายเงียบ)
 
-- 2026-11-28 (branch `claude/hopeful-keller-ym1mau`, ยังไม่ merge) ปฏิทิน Cup: เอาติ๊กรอบที่เริ่มแล้ว (เช่น Cup คืนนี้ที่ไม่ได้แข่ง) บันทึกได้ (เดิม `cupCalendar` ใช้ `session()` ที่ปฏิเสธรอบที่เริ่มแล้ว → "รอบนี้เริ่มแล้ว…") + รายการวันเรียงตามวันที่
+- 2026-11-28 (merge main) ปฏิทิน Cup: เอาติ๊กรอบที่เริ่มแล้ว (เช่น Cup คืนนี้ที่ไม่ได้แข่ง) บันทึกได้ (เดิม `cupCalendar` ใช้ `session()` ที่ปฏิเสธรอบที่เริ่มแล้ว → "รอบนี้เริ่มแล้ว…") + รายการวันเรียงตามวันที่
 
 ## ค้างอยู่
 - commit `667b1e2` บน branch `claude/intelligent-faraday-cv6766` (โหลด iframe บิลล่วงหน้า + `/api/member` พร้อมรายการบิล) — เจ้าของบอกพอแล้ว ไม่ merge หยิบมาใช้ได้ถ้าสั่ง
 - รายการที่เหลืออื่นๆ ดู `docs/BACKLOG.md`
 
 ## สถานะเทส
+- 2026-11-28 (main, ปฏิทิน Cup): `npm test` 419/419 · build / format:check ผ่าน
 - 2026-11-26 (branch `ccr-cc2c2192-o04hbv`, Team Cup): `npm test` 418/418 · build / format:check ผ่าน
 - 2026-11-26 (main, สายพิเศษ): `npm test` 400/400 · build / format:check ผ่าน
 - 2026-11-20 (main af63c0a): `npm test` 359/359 · `npm run build` / `npm run format:check` ผ่าน
