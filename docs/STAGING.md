@@ -25,7 +25,7 @@ branch งาน → merge เข้า staging → ลองบนมือถ�
 ข้อมูลนี้มีชื่อและ LINE userId ของสมาชิก — ห้ามส่งออกนอกบัญชี Cloudflare
 
 ## ตั้งค่าครั้งแรก (เจ้าของทำใน dashboard)
-1. **Workers Builds**: Cloudflare → Workers & Pages → Create → Import a repository → `thegsbnut/sena_web`
+1. **Workers Builds** (ทำแล้ว 2026-11-29 ผ่าน API: trigger `sena-web-staging` ใช้ repo connection + build token เดียวกับ prod): Cloudflare → Workers & Pages → Create → Import a repository → `thegsbnut/sena_web`
    - Project/Worker name: `sena-web-staging` (ต้องตรงกับ `env.staging.name`)
    - Production branch: `staging`
    - Build command: `npm run build` · Deploy command: `npx wrangler deploy --env staging`
