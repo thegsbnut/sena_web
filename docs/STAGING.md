@@ -29,7 +29,7 @@ branch งาน → merge เข้า staging → ลองบนมือถ�
    - Project/Worker name: `sena-web-staging` (ต้องตรงกับ `env.staging.name`)
    - Production branch: `staging`
    - Build command: `npm run build` · Deploy command: `npx wrangler deploy --env staging`
-   - ถ้า Worker `sena-web` (prod) เปิด "builds for non-production branches" อยู่ ปิดได้ — ไม่งั้น push `staging` จะอัป preview version ที่ใช้ D1 จริง
+   - Worker `sena-web` (prod) ต้อง build เฉพาะ `main` (ปิด "builds for non-production branches") — ถ้าเปิด push `staging`/branch อื่นจะอัป preview version ของ prod ที่ใช้ D1 จริง + token Badbot จริง · เช็กแล้ว 2026-11-29: ปิดอยู่ (trigger มีแค่ `main`) ห้ามเปิด
 2. **OA ทดสอบ**: LINE Developers → provider เดิม → Create channel → Messaging API (เช่นชื่อ "Badbot Test")
    - Webhook URL: `https://sena-web-staging.thegsbnut.workers.dev/api/line/webhook` → Use webhook ON
    - ปิด Auto-reply / Greeting ใน LINE Official Account Manager · เปิด "Allow bot to join group chats"
