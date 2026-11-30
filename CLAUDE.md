@@ -70,6 +70,7 @@ main ล่าสุด → branch งาน → test/build ผ่าน → mer
 4. **ส่งให้เจ้าของลอง**: เขียนใน `HANDOFF.md` หัวข้อ "บน staging รอทดสอบ": branch, สิ่งที่เปลี่ยน, **ขั้นตอนลองบนมือถือ/ห้องเทส** (กดอะไร ควรเห็นอะไร บอทควรตอบอะไร) แล้วบอกเจ้าของในแชตด้วยลิงก์ staging
 5. **ขึ้น prod**: เฉพาะเมื่อเจ้าของสั่ง ("ขึ้น prod" / "merge เข้า main") → merge **branch งาน** (ไม่ใช่ `staging` ทั้งก้อน — staging อาจมีงานอื่นที่ยังไม่ผ่าน) เข้า `main` ล่าสุด → checks ผ่าน → push `main` → ย้ายรายการใน HANDOFF ออก
 6. **แก้ด่วน** (ข้อความ/CSS เล็กๆ หรือ prod พัง): ข้าม staging ได้เมื่อเจ้าของสั่ง "แก้ด่วน" — ยังต้องผ่าน checks และเจ้าของสั่ง merge
+7. **ตามให้ staging ทัน main** (ทุกครั้งหลัง push `main` ทั้งข้อ 5 และ 6): `git checkout staging && git merge --no-ff origin/main` → checks ผ่าน → push `staging` — ไม่งั้น staging ขาดของที่แก้บน prod แล้วเจ้าของจะลองเจอบั๊กที่แก้ไปแล้ว
 - เจ้าของบอกว่าลองแล้วมีปัญหา → แก้บน branch งานเดิม แล้ว merge เข้า staging ใหม่ (ข้อ 3–4 ซ้ำ)
 - staging รกหรือมีงานที่ทิ้งแล้ว → สร้าง `staging` ใหม่จาก `main` + merge branch ที่ยังรอทดสอบใน HANDOFF (ต้องบอกเจ้าของก่อน และ `staging` ต้องมี `env.staging` เสมอ)
 - งานที่แตะ D1 schema: staging DB แยกจาก prod — ตารางใหม่สร้างเองตาม `schema.js` แต่ข้อมูลที่ย้ายรูปแบบ (migration) ต้องลองบน staging ก่อนเสมอ
