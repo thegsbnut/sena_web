@@ -39,3 +39,6 @@ branch งาน → merge เข้า staging → ลองบนมือถ�
    - Size Full · scope `openid`, `profile`, `chat_message.write`
    - ได้ LIFF ID มาแล้วใส่ที่ `env.staging.vars.LINE_LIFF_ID` ใน `wrangler.jsonc` แล้ว push `staging` (ก่อนใส่ ล็อกอิน LINE บน staging ยังไม่ได้)
 5. **กลุ่มทดสอบ**: สร้างกลุ่ม LINE กับเพื่อน → เชิญ OA ทดสอบ → เปิดเว็บ staging เข้าโหมดผู้จัด (`ADMIN_KEY` ของ staging หรือบัญชี LINE ที่เป็นผู้จัด) → หน้าจองคิว ปุ่ม `สร้างคำสั่งเชื่อมกลุ่ม` → วางคำสั่ง `/badbot <code>` ในกลุ่มทดสอบภายใน 10 นาที (ทำทั้ง Sena และ `?club=88` ได้ห้องเดียวกัน)
+
+## แยกหน้าตา staging กับ prod
+`public/env-badge.js` (โหลดใน `<head>` ทุกหน้า) ดูชื่อโดเมน: มีคำว่า `staging` → แถบส้ม `🧪 STAGING · เว็บทดสอบ` บนสุด (ดันเนื้อหาลง 20px), 🧪 หน้าชื่อแท็บ, theme-color ส้ม · prod ไม่เปลี่ยนอะไร · หน้า HTML ใหม่ต้องใส่ script นี้ด้วย (`test-env-badge.mjs` ตรวจ) · ใน LINE แยกด้วยชื่อ/รูป OA ทดสอบ
