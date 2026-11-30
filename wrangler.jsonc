@@ -41,7 +41,7 @@
       "name": "sena-web-staging",
       "vars": {
         "LINE_LOGIN_CHANNEL_ID": "2012537788",
-        "LINE_LIFF_ID": "",
+        "LINE_LIFF_ID": "2012537788-1400LN1h",
         "LINE_LOGIN_ENABLED": "true",
         "LINE_MEMBER_AUTH_ENABLED": "true",
         "LINE_BOOKING_URL": "https://sena-web-staging.thegsbnut.workers.dev/court#booking",
