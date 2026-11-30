@@ -17,7 +17,7 @@
 branch งาน → merge เข้า staging → ลองบนมือถือ/กลุ่ม LINE ทดสอบ → เจ้าของสั่ง merge เข้า main
 ```
 - งานแก้ข้อความ/CSS เล็กๆ ข้าม staging ได้
-- `staging` เป็น branch ทดสอบ: reset ให้ตรง `main` ได้เสมอเมื่อไม่มีงานค้างลองอยู่
+- `staging` เป็น branch ทดสอบ: reset ให้ตรง `main` ได้เมื่อไม่มีงานค้างลองอยู่ — ห้ามให้ `staging` ไม่มี `env.staging` ใน `wrangler.jsonc` (ไม่งั้น `wrangler deploy --env staging` ถอยไปใช้ config prod แล้ว deploy ทับ `sena-web`)
 
 ## ข้อมูลเริ่มต้น (คัดลอกจาก production 2026-11-28)
 คัดลอกแค่: `club_state`, `club_state_88` (รายชื่อผู้เล่น), `booking_clubs` (เฉพาะตั้งค่า — ไม่มีรอบ/คนลงชื่อ, รอบสร้างใหม่เอง), `member_links` + `member_admins` (ล็อกอิน LINE แล้วเห็นชื่อตัวเอง/สิทธิ์ผู้จัดเลย — LIFF อยู่ channel Login เดียวกัน userId จึงตรงกัน), `player_jobs`, `player_job_grants`, `cup_name_ids`, `billing_settings`
