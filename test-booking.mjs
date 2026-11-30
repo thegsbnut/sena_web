@@ -1391,7 +1391,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-date-bottom \.booking-withdraw-action\s*\{/);
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
-  assert.match(courtHtml, /\/booking\.css\?v=20261130-specialmobile/);
+  assert.match(courtHtml, /\/booking\.css\?v=20261130-specialmobile2/);
   assert.match(courtHtml, /\/booking\.js\?v=20261128-cupstarted/);
   assert.match(
     css,
@@ -1399,11 +1399,11 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   );
   assert.match(
     css,
-    /\.booking-special-grid input\[type='date'\],\s*\.booking-special-grid input\[type='time'\]\s*\{[^}]*-webkit-appearance:\s*none;\s*appearance:\s*none;/,
+    /\.booking-special-grid input\[type='date'\],\s*\.booking-special-grid input\[type='time'\]\s*\{[^}]*-webkit-appearance:\s*none;\s*appearance:\s*none;\s*overflow:\s*hidden;/,
   );
-  assert.match(
+  assert.doesNotMatch(
     css,
-    /@media \(max-width:\s*520px\)\s*\{[\s\S]*\.booking-special-grid\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+    /@media \(max-width:\s*520px\)\s*\{[\s\S]*\.booking-special-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
   );
 });
 
