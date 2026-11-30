@@ -60,19 +60,27 @@ npm run format:check
 - Leaderboard ผูกผู้เล่นด้วย id (`teamIds`, ตาราง `cup_name_ids`) เปลี่ยนชื่อผู้เล่นแล้วประวัติตามเอง; ก๊วนผูกกลุ่ม LINE ได้ห้องเดียว แต่สองก๊วนผูกห้องเดียวกันได้
 - ข้อความน้องขุนเงิน / รูปการ์ด / วิธีดู log production: `BADBOT-REPLY.md` · LIFF / แจ้งเข้ากลุ่ม (`line-notice:client` `stage`): `LINE-LIFF.md`
 
-## ทำงานร่วมกับ AI หลายตัว (Claude / GPT)
-- เครื่องมือ GPT อ่าน `AGENTS.md` ซึ่งชี้กลับมาที่ไฟล์นี้ — แก้กฎที่นี่ที่เดียว
+## ลำดับการพัฒนา (ทุก AI ทำเหมือนกัน — Claude / GPT / Gemini / Antigravity)
+```
+main ล่าสุด → branch งาน → test/build ผ่าน → merge เข้า staging → เจ้าของลองในห้องเทส → เจ้าของสั่ง → merge branch งานเข้า main
+```
+1. **เริ่ม**: อ่าน `HANDOFF.md` → `git fetch` → สร้าง branch ใหม่จาก `origin/main` ล่าสุด (1 งาน = 1 branch, ใช้ชื่อ branch ที่เครื่องมือกำหนดถ้ามี) ห้ามแก้บน `staging`/`main` ตรงๆ
+2. **ทำ**: commit เล็กๆ บ่อยๆ · `npm run format` → `npm test` → `npm run build` ต้องผ่านก่อน push ทุกครั้ง
+3. **ขึ้น staging** (AI ทำเองได้ ไม่ต้องรอสั่ง เมื่อ checks ผ่าน): `git checkout staging && git merge --no-ff <branch>` → push `staging` (= deploy `sena-web-staging` อัตโนมัติ) · ชนกับงานอื่นใน staging → แก้ conflict ใน merge นั้น ห้าม force push `staging`
+4. **ส่งให้เจ้าของลอง**: เขียนใน `HANDOFF.md` หัวข้อ "บน staging รอทดสอบ": branch, สิ่งที่เปลี่ยน, **ขั้นตอนลองบนมือถือ/ห้องเทส** (กดอะไร ควรเห็นอะไร บอทควรตอบอะไร) แล้วบอกเจ้าของในแชตด้วยลิงก์ staging
+5. **ขึ้น prod**: เฉพาะเมื่อเจ้าของสั่ง ("ขึ้น prod" / "merge เข้า main") → merge **branch งาน** (ไม่ใช่ `staging` ทั้งก้อน — staging อาจมีงานอื่นที่ยังไม่ผ่าน) เข้า `main` ล่าสุด → checks ผ่าน → push `main` → ย้ายรายการใน HANDOFF ออก
+6. **แก้ด่วน** (ข้อความ/CSS เล็กๆ หรือ prod พัง): ข้าม staging ได้เมื่อเจ้าของสั่ง "แก้ด่วน" — ยังต้องผ่าน checks และเจ้าของสั่ง merge
+- เจ้าของบอกว่าลองแล้วมีปัญหา → แก้บน branch งานเดิม แล้ว merge เข้า staging ใหม่ (ข้อ 3–4 ซ้ำ)
+- staging รกหรือมีงานที่ทิ้งแล้ว → สร้าง `staging` ใหม่จาก `main` + merge branch ที่ยังรอทดสอบใน HANDOFF (ต้องบอกเจ้าของก่อน และ `staging` ต้องมี `env.staging` เสมอ)
+- งานที่แตะ D1 schema: staging DB แยกจาก prod — ตารางใหม่สร้างเองตาม `schema.js` แต่ข้อมูลที่ย้ายรูปแบบ (migration) ต้องลองบน staging ก่อนเสมอ
+- ส่งต่อได้เมื่อ `npm test` และ `npm run build` ผ่านเท่านั้น · หนึ่ง branch ให้ AI ทำทีละตัว ห้ามสองตัวแก้ branch เดียวพร้อมกัน
+- เครื่องมือ GPT อ่าน `AGENTS.md` ซึ่งชี้กลับมาที่ไฟล์นี้ — แก้กฎที่นี่ที่เดียว · ตัวอย่าง prompt ของเจ้าของ: `docs/PROMPTS.md`
 - `HANDOFF.md` = สถานะงานที่ส่งต่อ: ก่อนหยุดงาน (โควตาใกล้หมด) ให้อัปเดต แล้ว commit + push ทันที ตอนเริ่มงานให้อ่านก่อน
-- หนึ่ง branch ให้ AI ทำทีละตัว ห้ามสองตัวแก้ branch เดียวพร้อมกัน; commit เล็กๆ บ่อยๆ
-- ส่งต่อได้เมื่อ `npm test` และ `npm run build` ผ่านเท่านั้น
-- merge เข้า `main` เมื่อเจ้าของโปรเจกต์สั่งเท่านั้น
 
 ## Antigravity Remote Agent
-- ใช้กฎในหัวข้อนี้เฉพาะตอนทำงานผ่าน Antigravity Remote Agent เท่านั้น
-- ก่อนเริ่มงานให้อ่าน `HANDOFF.md`; ถ้าหยุดงานก่อนเสร็จ (โควตา/หมดเวลา) ให้อัปเดต `HANDOFF.md` แล้ว commit + push ตามกฎ handoff ด้านบน
-- งานที่ขอให้แก้โค้ด: ให้เริ่มจาก `main` ล่าสุดและสร้าง branch ใหม่สำหรับงานนั้น
-- รัน `npm run format`, `npm test` และ `npm run build` ตามกฎเดิมของโปรเจกต์ — ข้อยกเว้นเดียวของกฎ "ส่งต่อได้เมื่อ test/build ผ่านเท่านั้น": หากเช็กที่บังคับรันไม่ได้ ให้รายงานคำสั่งกับ error ที่เจอ แล้วรอเจ้าของโปรเจกต์ตัดสินใจก่อนส่งงาน
-- เมื่อ checks ผ่าน: ให้ใช้ GitHub plugin (`gh api` / `gh pr create`) ส่งไฟล์ที่แก้ขึ้น branch แล้วเปิด Draft PR เข้า `main` พร้อมส่งลิงก์ PR, สรุปสิ่งที่แก้ และผล checks ให้เจ้าของโปรเจกต์ตรวจและกด merge เอง
+- ใช้กฎในหัวข้อนี้เฉพาะตอนทำงานผ่าน Antigravity Remote Agent เท่านั้น — ทำตาม "ลำดับการพัฒนา" ด้านบน และเพิ่ม:
+- รัน `npm run format`, `npm test` และ `npm run build` ตามกฎเดิม — ข้อยกเว้นเดียวของกฎ "ส่งต่อได้เมื่อ test/build ผ่านเท่านั้น": หากเช็กที่บังคับรันไม่ได้ ให้รายงานคำสั่งกับ error ที่เจอ แล้วรอเจ้าของโปรเจกต์ตัดสินใจก่อนส่งงาน (และห้าม merge เข้า staging)
+- เมื่อ checks ผ่าน: merge เข้า `staging` ตามข้อ 3 แล้วใช้ GitHub plugin (`gh api` / `gh pr create`) เปิด Draft PR จาก branch งานเข้า `main` พร้อมลิงก์ PR, สรุปสิ่งที่แก้, ผล checks และขั้นตอนลองบน staging ให้เจ้าของตรวจและกด merge เอง
 - หากถามให้วิเคราะห์หรือรีวิวอย่างเดียว ให้ตอบในแชตโดยไม่ต้องสร้าง branch หรือเปิด PR
 
 ## เอกสารเพิ่มเติม
