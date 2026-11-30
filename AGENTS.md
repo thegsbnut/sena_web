@@ -9,5 +9,6 @@
 - ภาษาไทยในข้อความที่ผู้ใช้เห็น
 - `npm test` และ `npm run build` ต้องผ่านก่อน push
 - รัน `npm run format` ก่อน commit
-- push ขึ้น `main` = deploy production ทำงานบน feature branch แล้วให้เจ้าของโปรเจกต์สั่ง merge
+- push ขึ้น `main` = deploy production · push ขึ้น `staging` = deploy เว็บทดสอบ
+- ลำดับ: branch งานจาก `main` → checks ผ่าน → merge เข้า `staging` + เขียนขั้นตอนลองใน `HANDOFF.md` → เจ้าของลอง → เจ้าของสั่งจึง merge branch งานเข้า `main` (รายละเอียด: หัวข้อ "ลำดับการพัฒนา" ใน `CLAUDE.md`)
 - ห้าม commit secrets
