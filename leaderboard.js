@@ -1,5 +1,7 @@
 import { clubOf, DEFAULT_CLUB } from './clubs.js';
 import { baseline } from './leaderboard-data.js';
+import { logError } from './log.js';
+import { recomputeLvSuggestions } from './lv-suggest.js';
 import './public/team-cup-rules.js';
 import './public/engine.js';
 import { SQL, cupTableSql } from './schema.js';
@@ -36,7 +38,7 @@ const nameId = (ident, name) => {
   const k = key(name, ident.club);
   return ident.legacy.get(k) || ident.byName.get(k) || null;
 };
-const slotId = (ident, cup, t, k) => cup.teamIds?.[t]?.[k] || nameId(ident, cup.teams[t][k]);
+export const slotId = (ident, cup, t, k) => cup.teamIds?.[t]?.[k] || nameId(ident, cup.teams[t][k]);
 export const slotKey = (ident, cup, t, k) => {
   const id = slotId(ident, cup, t, k);
   return id ? 'id:' + id : 'n:' + key(cup.teams[t][k], ident.club);
@@ -510,7 +512,18 @@ export async function leaderboardRoute(req, env, isAdmin, club = DEFAULT_CLUB, m
         { error: 'รายการนี้บันทึกแล้วหรือมีการแก้จากอีกเครื่อง กรุณาโหลดประวัติใหม่ก่อน' },
         409,
       );
-    return reply({ ok: true, revision: input.revision + 1 });
+    let lvSuggestionsPending = 0;
+    try {
+      const computed = await recomputeLvSuggestions(env.DB, club, {
+        id: input.id,
+        title: input.cup.title,
+        date: input.cup.date,
+      });
+      lvSuggestionsPending = computed.state.pending.length;
+    } catch (error) {
+      logError('lv-suggest', error, { club });
+    }
+    return reply({ ok: true, revision: input.revision + 1, lvSuggestionsPending });
   }
   if (req.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
   const result = await env.DB.prepare(

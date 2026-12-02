@@ -9,6 +9,7 @@ import { lineAdmin, lineWebhook } from './line.js';
 import { bookingRoute, scheduledBookings } from './booking.js';
 import { backupsRoute, prepareBackups } from './backups.js';
 import { leaderboardRoute } from './leaderboard.js';
+import { lvSuggestionsRoute } from './lv-suggest.js';
 import { teamCupRoute } from './team-cup.js';
 import { queueRoute } from './court-queue.js';
 import './public/engine.js';
@@ -267,6 +268,8 @@ export default {
         const member = req.method === 'GET' ? await memberFor(req, env, club) : null;
         return await leaderboardRoute(req, env, admin, club, member);
       }
+      if (path === '/api/lv-suggestions')
+        return await lvSuggestionsRoute(req, env, await authorized(req, env), club);
       if (path === '/api/login' && req.method === 'POST') {
         if (!env.DB)
           return json({ error: 'กรุณาผูกฐานข้อมูล D1 ชื่อ DB กับ Worker ใน Production' }, 503);

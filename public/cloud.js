@@ -126,6 +126,11 @@ async function cloudLoad(force = false) {
       } catch {}
     }
     redrawCloud();
+    window.dispatchEvent(
+      new CustomEvent('sena:cloud', {
+        detail: { canEdit: cloudEditable, revision: cloudRevision },
+      }),
+    );
     cloudStatus(
       (cloudEditable ? 'ผู้จัด • ' : 'โหมดเพื่อน • จัดคู่และ Sena Cup ได้ ไม่ต้องล็อกอิน • ') +
         (cloudDirty && !cloudEditable

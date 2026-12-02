@@ -1,0 +1,222 @@
+/* LV adjustment suggestions panel (admin-only, top of #roster). */
+.lv-suggest-box {
+  margin-bottom: 16px;
+  border: 1.5px solid var(--line, #a2ad91);
+  background: var(--paper, #f6f2dd);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+.lv-suggest-box[open] {
+  padding: 16px;
+}
+.lv-suggest-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 800;
+  color: var(--ink, #112a20);
+  user-select: none;
+}
+.lv-suggest-summary::-webkit-details-marker {
+  display: none;
+}
+.lv-suggest-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.lv-suggest-caret {
+  display: inline-block;
+  font-size: 12px;
+  transition: transform 0.15s ease;
+  color: var(--muted, #43594a);
+}
+.lv-suggest-box[open] > .lv-suggest-summary .lv-suggest-caret {
+  transform: rotate(90deg);
+}
+.lv-suggest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--green, #092e24);
+  color: var(--lime, #dbfa30);
+}
+.lv-suggest-pill.is-empty {
+  background: #e3e6d3;
+  color: var(--muted, #43594a);
+}
+.lv-suggest-sub {
+  margin: 8px 0 12px;
+  font-size: 13px;
+  color: var(--muted, #43594a);
+}
+.lv-suggest-status {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green, #092e24);
+}
+.lv-suggest-status.is-error {
+  color: #b42318;
+}
+.lv-suggest-list {
+  display: grid;
+  gap: 12px;
+}
+.lv-suggest-card {
+  background: #fbfaf0;
+  border: 1px solid #c6cdb7;
+  border-radius: 12px;
+  padding: 14px;
+}
+.lv-suggest-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lv-suggest-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink, #112a20);
+}
+.lv-delta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.lv-delta-badge.is-up {
+  background: #6ee26b;
+  color: #092e24;
+}
+.lv-delta-badge.is-down {
+  background: #f26d61;
+  color: #fff;
+}
+.lv-suggest-transition {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink, #112a20);
+  margin: 4px 0 6px;
+}
+.lv-suggest-transition .is-up {
+  color: #16794b;
+}
+.lv-suggest-transition .is-down {
+  color: #c83228;
+}
+.lv-suggest-stats {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted, #43594a);
+  margin: 0 0 12px;
+}
+.lv-suggest-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.lv-btn-approve {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  background: var(--green, #092e24);
+  color: var(--lime, #dbfa30);
+}
+.lv-btn-reject {
+  border: 1.5px solid var(--ink, #112a20);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink, #112a20);
+}
+.lv-btn-approve:disabled,
+.lv-btn-reject:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.lv-suggest-empty {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  color: var(--muted, #43594a);
+}
+.lv-history {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #c6cdb7;
+}
+.lv-history summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #112a20);
+}
+.lv-history-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted, #43594a);
+}
+.lv-history-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f0edd7;
+}
+.lv-history-tag {
+  font-weight: 700;
+}
+.lv-history-tag.is-approved {
+  color: #16794b;
+}
+.lv-history-tag.is-rejected {
+  color: #8a4b2a;
+}
+
+/* Red numeric badge on bottom-bar "รายชื่อ" tab when suggestions are pending. */
+body.nxc nav.next-tabbar .tab[data-lv-badge]::after {
+  content: attr(data-lv-badge);
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e5321f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #102219;
+  box-sizing: border-box;
+}
