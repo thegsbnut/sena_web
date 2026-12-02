@@ -652,7 +652,7 @@
         return (
           disc40(
             'url(#gPink3)',
-            `${heartAt(8, 30, 0.22, '#ffd1e6', 'rise')}${heartAt(32, 31, 0.18, '#ffd1e6', 'rise d1')}${heartAt(30, 14, 0.2, '#ffd1e6', 'rise d2')}`,
+            `<g class="rise">${heartAt(8, 30, 0.22, '#ffd1e6')}</g><g class="rise d1">${heartAt(32, 31, 0.18, '#ffd1e6')}</g><g class="rise d2">${heartAt(30, 14, 0.2, '#ffd1e6')}</g>`,
           ) +
           `<g class="beat"><path d="${HEART}" transform="translate(20 20.5) scale(1.25) translate(-20 -20)" fill="url(#gHeart)" stroke="${INK}" stroke-width=".7"/><ellipse cx="14.5" cy="15" rx="2" ry="1.2" fill="#fff" opacity=".8" transform="rotate(-30 14.5 15)"/></g>` +
           shuttleV(20.5, 20.5, -15, 0.5) +
