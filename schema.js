@@ -101,6 +101,9 @@ export const SQL = {
   // Team Cup being organized (team-cup.js): one row per club, drafts kept out of club_state.
   teamCups:
     'CREATE TABLE IF NOT EXISTS team_cups (club TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  // LV adjustment suggestions after Cups (lv-suggest.js): one row per club, admin-only.
+  lvSuggestions:
+    'CREATE TABLE IF NOT EXISTS lv_suggestions (club TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
 };
 
 // ---- slip images (SLIPS_DB) ----
