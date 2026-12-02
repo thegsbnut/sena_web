@@ -390,6 +390,8 @@ export async function lvSuggestionsRoute(req, env, isAdmin, club = DEFAULT_CLUB)
     if (pIdx === -1) return reply({ error: 'ไม่พบผู้เล่นในรายชื่อ' }, 404);
 
     const player = roster.state.players[pIdx];
+    if (player.lv !== item.currentLv)
+      return reply({ error: 'LV ของผู้เล่นนี้ถูกเปลี่ยนไปแล้ว กรุณาโหลดรายการใหม่' }, 409);
     appliedFromLv = player.lv;
     appliedToLv = Math.min(
       LV_SUGGEST_CONFIG.maxLv,
