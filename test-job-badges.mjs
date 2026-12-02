@@ -556,7 +556,7 @@ function exclusiveEnv() {
 }
 
 test('exclusive lines are never defaults nor choosable', () => {
-  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha', 'nemesis']);
+  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha', 'nemesis', 'care', 'bug', 'pete']);
   for (const line of R.EXCLUSIVE_LINES) {
     assert.ok(R.LINES.includes(line));
     assert.ok(!R.CHOOSABLE.includes(line));
@@ -734,6 +734,9 @@ test('exclusive badge art renders every level with all gradients defined', async
       ['Martial Trainee', 'Heretic Blade', 'Demon Sect Master'],
       ['Gacha Roller', 'Salt Lord', 'SSR Pull'],
       ['Rival', 'Jinx', 'Nemesis'],
+      ['Caretaker', 'Court Medic', 'Life Guardian'],
+      ['Glitch', 'Exploit', 'Game Breaker'],
+      ['Shato Shato Fruit', 'Shuppatsu!', 'One Pete'],
     ],
   );
   for (const line of R.EXCLUSIVE_LINES)

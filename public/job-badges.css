@@ -327,6 +327,87 @@
     stroke-dasharray: none;
   }
 }
+/* Bug line: RGB glitch jitter, slice flicker, loading bar. Class One Pete: sailing boat, waves. */
+.jb-gJit {
+  animation: jb-gJit 1.6s steps(1) infinite;
+}
+.jb-gSl {
+  opacity: 0;
+  animation: jb-gSl 1.6s steps(1) infinite;
+}
+.jb-gBar {
+  transform-origin: 12px 26px;
+  animation: jb-gBar 2.4s ease-in-out infinite;
+}
+.jb-sail {
+  animation: jb-sail 4s ease-in-out infinite;
+}
+.jb-wave {
+  animation: jb-wave 2.2s linear infinite;
+}
+@keyframes jb-gJit {
+  0%,
+  62%,
+  88%,
+  100% {
+    transform: none;
+  }
+  64% {
+    transform: translate(1.2px, -0.4px);
+  }
+  68% {
+    transform: translate(-1.4px, 0.5px);
+  }
+  72% {
+    transform: translate(0.6px, 0);
+  }
+  86% {
+    transform: translate(-0.8px, -0.3px);
+  }
+}
+@keyframes jb-gSl {
+  64%,
+  72% {
+    opacity: 0.9;
+  }
+  66%,
+  74%,
+  88%,
+  100% {
+    opacity: 0;
+  }
+  86% {
+    opacity: 0.7;
+  }
+}
+@keyframes jb-gBar {
+  0% {
+    transform: scaleX(0.05);
+  }
+  70%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes jb-sail {
+  0%,
+  100% {
+    transform: translate(-3px, 0.4px) rotate(-2deg);
+  }
+  50% {
+    transform: translate(3px, -0.6px) rotate(2deg);
+  }
+}
+@keyframes jb-wave {
+  to {
+    transform: translateX(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-gSl {
+    opacity: 0;
+  }
+}
 /* Exclusive lines (snow, demon, gacha, nemesis). */
 .jb-spinring {
   transform-origin: 20px 20px;

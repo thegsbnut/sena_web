@@ -1557,6 +1557,18 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   border-color: #ff8cc0;
   background: linear-gradient(180deg, #ffeef6, #fffef7);
 }
+.job-picker-grid button.is-care {
+  border-color: #e8a0a4;
+  background: linear-gradient(180deg, #fff1f1, #fffef7);
+}
+.job-picker-grid button.is-bug {
+  border-color: #7fb8ff;
+  background: linear-gradient(180deg, #eef4ff, #fffef7);
+}
+.job-picker-grid button.is-pete {
+  border-color: #7fb8ff;
+  background: linear-gradient(180deg, #eaf4ff, #fffef7);
+}
 .job-grant-list {
   margin: 0 0 12px;
 }
