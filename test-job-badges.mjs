@@ -556,7 +556,7 @@ function exclusiveEnv() {
 }
 
 test('exclusive lines are never defaults nor choosable', () => {
-  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha']);
+  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha', 'nemesis']);
   for (const line of R.EXCLUSIVE_LINES) {
     assert.ok(R.LINES.includes(line));
     assert.ok(!R.CHOOSABLE.includes(line));
@@ -733,6 +733,7 @@ test('exclusive badge art renders every level with all gradients defined', async
       ['Frost Walker', 'Blizzard Lord', 'Snow Sovereign'],
       ['Martial Trainee', 'Heretic Blade', 'Demon Sect Master'],
       ['Gacha Roller', 'Salt Lord', 'SSR Pull'],
+      ['Rival', 'Jinx', 'Nemesis'],
     ],
   );
   for (const line of R.EXCLUSIVE_LINES)
@@ -742,4 +743,25 @@ test('exclusive badge art renders every level with all gradients defined', async
       for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
         assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
     }
+});
+
+test('nemesis badge uses the owner artwork and every reference resolves', async () => {
+  await import('./public/job-badges.js');
+  const J = globalThis.SenaJobs;
+  assert.ok(globalThis.SenaJobRules.isExclusive('nemesis'));
+  assert.deepEqual(
+    J.JOBS.nemesis.jobs.map(j => j[0]),
+    ['Rival', 'Jinx', 'Nemesis'],
+  );
+  for (const [plays, lvl] of [
+    [5, 1],
+    [15, 2],
+    [30, 3],
+  ]) {
+    const html = J.badgeHtml({ line: 'nemesis', plays, chosen: true }, 35);
+    assert.ok(html.includes(`href="/badges/nemesis-art-${lvl}.webp"`));
+    assert.ok(!html.includes('undefined'));
+    for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
+      assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
+  }
 });

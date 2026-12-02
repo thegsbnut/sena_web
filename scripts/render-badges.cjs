@@ -12,6 +12,14 @@ const SIZE = 72;
     viewport: { width: 400, height: 400 },
     reducedMotion: 'reduce',
   });
+  // Badges may reference artwork files (/badges/*.webp): serve them from public/.
+  await page.route('http://badges.local/**', route => {
+    const file = new URL(route.request().url()).pathname;
+    return file.startsWith('/badges/')
+      ? route.fulfill({ path: path.join(root, file) })
+      : route.fulfill({ contentType: 'text/html', body: '' });
+  });
+  await page.goto('http://badges.local/');
   await page.setContent(
     `<style>html,body{margin:0;background:transparent}#b{padding:20px;display:inline-block}</style><div id="d"></div><div id="b"></div>`,
   );
@@ -37,6 +45,8 @@ const SIZE = 72;
         )),
       [badge, SIZE],
     );
+    // Artwork files load asynchronously: give them a moment before the screenshot.
+    if (await page.$('#b image')) await page.waitForTimeout(400);
     // A square canvas keeps the stars (drawn below the disc) inside the image.
     const box = await page.$('#b .jb-badge').then(e => e.boundingBox());
     const side = SIZE * 1.2;
