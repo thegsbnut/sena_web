@@ -285,7 +285,49 @@
     opacity: 0;
   }
 }
-/* Exclusive lines (snow, demon, gacha). */
+/* Nemesis: light sweep, light running along the arrow, hopping sparkle. */
+.jb-nShine {
+  animation: jb-nShine 2.6s ease-in-out infinite;
+}
+.jb-nRun {
+  stroke-dasharray: 6 60;
+  animation: jb-nRun 1.6s linear infinite;
+}
+.jb-nHop {
+  animation: jb-nHop 1.2s ease-in-out infinite;
+}
+@keyframes jb-nShine {
+  0%,
+  20% {
+    transform: translateX(0);
+  }
+  70%,
+  100% {
+    transform: translateX(64px);
+  }
+}
+@keyframes jb-nRun {
+  from {
+    stroke-dashoffset: 66;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes jb-nHop {
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-nShine {
+    opacity: 0;
+  }
+  .jb-nRun {
+    stroke-dasharray: none;
+  }
+}
+/* Exclusive lines (snow, demon, gacha, nemesis). */
 .jb-spinring {
   transform-origin: 20px 20px;
   animation: jb-spin 4s linear infinite;

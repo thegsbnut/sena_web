@@ -1553,6 +1553,10 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   border-color: #c9a0ff;
   background: linear-gradient(180deg, #f7efff, #fffef7);
 }
+.job-picker-grid button.is-nemesis {
+  border-color: #ff8cc0;
+  background: linear-gradient(180deg, #ffeef6, #fffef7);
+}
 .job-grant-list {
   margin: 0 0 12px;
 }
