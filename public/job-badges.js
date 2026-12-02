@@ -134,6 +134,36 @@
         ['Nemesis', 'ของแสลงตัวจริง'],
       ],
     },
+    care: {
+      th: 'สาย Take Care',
+      color: '#c8102e',
+      exclusive: true,
+      jobs: [
+        ['Caretaker', 'ผู้ดูแล'],
+        ['Court Medic', 'หน่วยพยาบาลข้างคอร์ท'],
+        ['Life Guardian', 'ผู้คุ้มครองชีวิต'],
+      ],
+    },
+    bug: {
+      th: 'ตัวบัค (BUG)',
+      color: '#5b3cff',
+      exclusive: true,
+      jobs: [
+        ['Glitch', 'ตัวบัค'],
+        ['Exploit', 'ช่องโหว่ระบบเดินได้'],
+        ['Game Breaker', 'ตัวพังสมดุลเกม'],
+      ],
+    },
+    pete: {
+      th: 'Class One Pete',
+      color: '#1f6fe0',
+      exclusive: true,
+      jobs: [
+        ['Shato Shato Fruit', 'ผลไม้ต้องสาปลูกขนไก่'],
+        ['Shuppatsu!', 'ออกเรือ!'],
+        ['One Pete', 'เทพสายฟ้าแห่งคอร์ท'],
+      ],
+    },
   };
   function swordV(cx, cy, ang, sc) {
     return `<g transform="${tf(cx, cy, ang, sc)}"><path d="M0 -12L1.3 -10.4V2H-1.3V-10.4Z" fill="url(#gBlade)" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><path d="M0 -11V1.5" stroke="#fff" stroke-width=".35" opacity=".8"/><rect x="-3.6" y="2" width="7.2" height="1.3" rx=".5" fill="#ffcc33" stroke="${INK}" stroke-width=".6"/><rect x="-.8" y="3.3" width="1.6" height="3.8" fill="#7a4a24" stroke="${INK}" stroke-width=".5"/><circle cx="0" cy="7.9" r="1.1" fill="#ffcc33" stroke="${INK}" stroke-width=".5"/></g>`;
@@ -381,6 +411,71 @@
     }
     return `<path d="${d}" fill="url(#gFlamePink)" stroke="#ffb3d6" stroke-width=".5" filter="url(#glowP)"/>`;
   })();
+  // ---- Take Care (exclusive): first aid, court medic, life guardian. ----
+  const BOLT = (x, y, sc, cls) =>
+    `<path class="${cls}" transform="translate(${x} ${y}) scale(${sc})" d="M5 0L-2 13H3L-5 28L9 9H3L9 0Z" fill="#fff36b" stroke="#fff" stroke-width=".6" filter="url(#glowG)"/>`;
+  const ECG = 'M3 23H11L13 18L16 28L19.5 11L23 26L25 23H37';
+  const PLUS = (x, y, s, c) =>
+    `<path transform="translate(${x} ${y}) scale(${s})" d="M-1 -3H1V-1H3V1H1V3H-1V1H-3V-1H-1Z" fill="${c}" stroke="#7a0610" stroke-width="${0.35 / s}"/>`;
+  const CSHIELD = 'M20 12L29.5 15.2V21.5Q29.5 29 20 34Q10.5 29 10.5 21.5V15.2Z';
+  const ROSERIM = `<circle cx="20" cy="20" r="18.7" fill="none" stroke="url(#gRose)" stroke-width="2.4"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#3a0208" stroke-width=".9"/><circle cx="20" cy="20" r="17.3" fill="none" stroke="#ffd9a8" stroke-width=".4" opacity=".85"/>`;
+  const GOLDGRID = `<g stroke="#ffcf8a" stroke-width=".25" opacity=".22">${[8, 13, 18, 23, 28, 33].map(v => `<path d="M0 ${v}H40M${v} 0V40"/>`).join('')}</g>`;
+  const CROSSEMB = (cx, cy, s) =>
+    `<g transform="translate(${cx} ${cy}) scale(${s})"><path d="M-2.2 -6.6H2.2V-2.2H6.6V2.2H2.2V6.6H-2.2V2.2H-6.6V-2.2H-2.2Z" fill="url(#gCrossW)" stroke="url(#gRose)" stroke-width="1.1" stroke-linejoin="round"/><path d="M-2.2 -6.6H2.2V-2.2H6.6" stroke="#fff" stroke-width=".5" fill="none" opacity=".9"/></g>`;
+  const GSPARK = [
+    [9, 31, ''],
+    [31, 30, 'd1'],
+    [29, 11, 'd2'],
+    [10, 13, 'd1'],
+    [20, 34, 'd2'],
+  ]
+    .map(([x, y, c]) => `<g class="rise ${c}">${PLUS(x, y, 0.42, '#ffd9a8')}</g>`)
+    .join('');
+  const ROYALWINGS = (() => {
+    const f = (t, l) => featherAt(14.5, 20, t, l, 'url(#gRose)', '#5a2a00');
+    const w = `<g class="wl2">${f(46, 13.5)}${f(22, 12.5)}${f(-2, 10.5)}${f(-26, 8)}</g>`;
+    return w + `<g transform="translate(40 0) scale(-1 1)">${w}</g>`;
+  })();
+  // ---- bug line (exclusive): glitch / exploit / game breaker ----
+  const RGB = inner =>
+    `<g class="gJit"><g transform="translate(-1 0)" filter="url(#tintC)" opacity=".8">${inner}</g><g transform="translate(1 0)" filter="url(#tintM)" opacity=".8">${inner}</g>${inner}</g>`;
+  const SCAN = `<g stroke="#fff" stroke-width=".25" opacity=".07">${Array.from({ length: 20 }, (_, i) => `<path d="M0 ${i * 2 + 1}H40"/>`).join('')}</g>`;
+  const SLICES = `<rect class="gSl" x="0" y="11" width="40" height="2.2" fill="#00e5ff" opacity=".8"/><rect class="gSl" x="6" y="25" width="30" height="1.4" fill="#ff2bd6" style="animation-delay:.2s"/><rect class="gSl" x="0" y="18" width="22" height="1" fill="#fff" style="animation-delay:.5s"/>`;
+  const BITS = (n, col) =>
+    Array.from(
+      { length: n },
+      (_, i) =>
+        `<text class="sf" style="animation-delay:-${(hash(i, 71) * 3).toFixed(2)}s" x="${(3 + hash(i, 13) * 33).toFixed(1)}" y="${(5 + hash(i, 29) * 28).toFixed(1)}" font-size="3.4" font-family="ui-monospace,monospace" font-weight="700" fill="${col}" opacity=".75">${hash(i, 41) > 0.5 ? 1 : 0}</text>`,
+    ).join('');
+  const HOLORIM = `<circle cx="20" cy="20" r="18.7" fill="none" stroke="url(#gHolo)" stroke-width="2.3"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#000" stroke-width=".9"/>`;
+  const FRAGS = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4 + 0.2,
+      r = i % 2 ? 16 : 13.5,
+      s = i % 3 ? 1.6 : 2.2;
+    return `<rect x="${(20 + r * Math.cos(a) - s / 2).toFixed(2)}" y="${(20 + r * Math.sin(a) - s / 2).toFixed(2)}" width="${s}" height="${s}" fill="${i % 2 ? '#00e5ff' : '#ff2bd6'}" opacity=".9"/>`;
+  }).join('');
+  // ---- class one pete (exclusive): fruit / set sail / thunder god ----
+  const SPARK2 = (x, y, s, cls) =>
+    `<path class="${cls}" transform="translate(${x} ${y}) scale(${s})" d="M0 -3L1 -.6L3 -1.2L1.2 .6L2 3L0 1.2L-2 3L-1.2 .6L-3 -1.2L-1 -.6Z" fill="#ffe680" stroke="#2a7bff" stroke-width="${0.4 / s}"/>`;
+  const VOLTRIM = `<circle cx="20" cy="20" r="18.7" fill="none" stroke="url(#gVolt)" stroke-width="2.3"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#020617" stroke-width=".9"/>`;
+  const WAVES = (y, col, op) =>
+    `<g class="wave"><path d="M-8 ${y}${Array.from({ length: 7 }, (_, i) => `q2 -1.4 4 0t4 0`).join('')}V40H-8Z" fill="${col}" opacity="${op}"/></g>`;
+  const ORBIT6 = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3;
+    return shuttleV(
+      +(20 + 14.2 * Math.cos(a)).toFixed(2),
+      +(20 + 14.2 * Math.sin(a)).toFixed(2),
+      Math.round((a * 180) / Math.PI) + 90,
+      0.32,
+      '#ffd23f',
+    );
+  }).join('');
+  const ARCS = Array.from({ length: 6 }, (_, i) => {
+    const a0 = (i * Math.PI) / 3,
+      a1 = ((i + 1) * Math.PI) / 3,
+      am = (a0 + a1) / 2;
+    return `M${P2(14.2, a0)}L${P2(12.4, am - 0.15)}L${P2(15.6, am + 0.1)}L${P2(14.2, a1)}`;
+  }).join('');
   function jobSvg(line, lvl) {
     if (!lvl)
       return (
@@ -648,6 +743,96 @@
           `<g class="spinring spinslow">${GOLDRAYS}</g><g class="flick">${PINKFLAME}</g><circle cx="20" cy="20" r="18.2" fill="url(#gGold)" stroke="#5a2a00" stroke-width=".8"/><circle cx="20" cy="20" r="16.9" fill="none" stroke="#fff3b0" stroke-width=".5"/><image href="${NEM_ART(3)}" x="3.4" y="3.4" width="33.2" height="33.2"/><path class="nRun" d="M15 22Q24 21 30.5 12" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" filter="url(#glowG)"/>${NHEARTS}<g class="spinrev"><circle cx="20" cy="20" r="19.6" fill="none" stroke="#ffd86b" stroke-width=".7" stroke-dasharray="1.2 3.4"/></g>${TWINKLE(36, 5, 'tw')}${TWINKLE(4, 34, 'tw tw2')}${TWINKLE(35, 33, 'tw tw2')}` +
           NSHINE
         );
+      case 'care1':
+        return (
+          disc40(
+            'url(#gCareD1)',
+            `${GOLDGRID}<path d="${ECG}" stroke="#ffcf8a" stroke-width=".8" fill="none" opacity=".35" stroke-linejoin="round"/><path class="nRun" d="${ECG}" stroke="#ffe9c4" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round" filter="url(#glowG)"/><g class="beat"><path d="${HEART}" transform="translate(20 21) scale(.62) translate(-20 -20)" fill="none" stroke="url(#gRose)" stroke-width="2.6" stroke-linejoin="round"/></g>${CROSSEMB(20, 19.5, 0.5)}`,
+          ) +
+          `<g clip-path="url(#clipC)">${SHINE}</g>` +
+          ROSERIM
+        );
+      case 'care2':
+        return (
+          disc40(
+            'url(#gCareD2)',
+            `<g class="spinring spinslow">${PRAYS(0, 22, '#ffcf8a', 0.32)}</g><g class="spinrev">${PRAYS(11.25, 15, '#fff1dc', 0.22)}</g><circle class="pulse" cx="20" cy="20" r="10" fill="#ffb35c" opacity=".45" filter="url(#glowG)"/>${GSPARK}`,
+          ) +
+          `<g class="beat">${CROSSEMB(20, 20, 1.45)}</g><circle cx="20" cy="20" r="14.6" fill="none" stroke="#ffcf8a" stroke-width=".5" stroke-dasharray="1.4 1.8" opacity=".8"/>` +
+          `<g clip-path="url(#clipC)">${SHINE}</g>` +
+          ROSERIM
+        );
+      case 'care3':
+        return (
+          `${GOLDRAYS}` +
+          disc40(
+            'url(#gCareD3)',
+            `<g class="spinring spinslow">${PRAYS(0, 22, '#ffcf8a', 0.28)}</g><circle class="pulse" cx="20" cy="22" r="11" fill="#ff5a3c" filter="url(#glowG)" opacity=".55"/>${GSPARK}`,
+          ) +
+          ROYALWINGS +
+          `<path d="${CSHIELD}" fill="url(#gShieldR)" stroke="url(#gRose)" stroke-width="1.6" stroke-linejoin="round"/><path d="M20 14.2L27.6 16.8V21.6Q27.6 27.6 20 31.7" stroke="#ffb3a8" stroke-width=".5" fill="none"/><g class="beat"><path d="${HEART}" transform="translate(20 23.2) scale(.38) translate(-20 -20)" fill="url(#gCrossW)" stroke="#5a2a00" stroke-width="1.6"/>${CROSSEMB(20, 22.4, 0.32)}</g><g class="bob"><ellipse cx="20" cy="8.2" rx="6" ry="1.7" fill="none" stroke="url(#gRose)" stroke-width="1.4" filter="url(#glowG)"/></g><circle cx="20" cy="20" r="18.4" fill="none" stroke="url(#gGold)" stroke-width="2.2"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#3a0208" stroke-width=".8"/><g class="spinrev"><circle cx="20" cy="20" r="17.1" fill="none" stroke="#fff3b0" stroke-width=".55" stroke-dasharray="1 2.4"/></g>${TWINKLE(35, 5, 'tw')}${TWINKLE(5, 34, 'tw tw2')}${TWINKLE(35, 34, 'tw tw2')}` +
+          NSHINE
+        );
+      case 'bug1':
+        return (
+          disc40('url(#gBug1)', `${SCAN}${BITS(8, '#00e5ff')}${SLICES}`) +
+          RGB(shuttleV(20, 21, 0, 0.95, '#ff2bd6')) +
+          `<g clip-path="url(#clipC)">${NSHINE}</g>` +
+          sticker('#9fe8ff')
+        );
+      case 'bug2':
+        return (
+          disc40('url(#gBug2)', `${SCAN}${BITS(12, '#ff8ff0')}${SLICES}`) +
+          `<g class="gJit"><rect x="7.5" y="9.5" width="25" height="20" rx="1.6" fill="#0d1230" stroke="#00e5ff" stroke-width=".9"/><rect x="7.5" y="9.5" width="25" height="4" rx="1.6" fill="#00e5ff"/><circle cx="30" cy="11.5" r=".9" fill="#ff2bd6"/><text x="10" y="12.6" font-size="2.6" font-family="ui-monospace,monospace" font-weight="800" fill="#05070f">ERROR</text><text x="13.5" y="22.6" text-anchor="middle" font-size="7.5" font-weight="900" fill="#ff2bd6">!</text><rect x="12" y="25" width="17" height="2" rx="1" fill="none" stroke="#7fb8ff" stroke-width=".5"/><rect class="gBar" x="12" y="25" width="17" height="2" rx="1" fill="#00e5ff"/></g>` +
+          RGB(racketV(25, 23.5, 25, 0.6, '#ff2bd6', '#00e5ff')) +
+          `<g clip-path="url(#clipC)">${NSHINE}</g>` +
+          `<circle cx="20" cy="20" r="18.8" fill="none" stroke="#c9d6ff" stroke-width="1.8"/><circle cx="20" cy="20" r="19.6" fill="none" stroke="#000" stroke-width=".9"/>`
+        );
+      case 'bug3':
+        return (
+          `<g class="spinring spinslow">${PRAYS(0, 23, '#00e5ff', 0.5)}</g><g class="spinrev">${PRAYS(11.25, 22, '#ff2bd6', 0.45)}</g>` +
+          disc40(
+            'url(#gBug3)',
+            `${SCAN}${BITS(14, '#7df9ff')}<g class="pulse"><path d="${crackPath(20, 20, 10, 22, 9, 1)}" stroke="#00e5ff" stroke-width="1.4" fill="none" filter="url(#glowCy)"/></g><path d="${crackPath(20, 20, 10, 22, 9, 1)}" stroke="#fff" stroke-width=".45" fill="none"/><g class="spinring">${runes(16.2, 32, '#ff2bd6', 0.6)}</g><g class="spinrev">${FRAGS}</g>${SLICES}<circle class="pulse" cx="20" cy="21" r="8" fill="#7a5cff" opacity=".5" filter="url(#glowCy)"/>`,
+          ) +
+          RGB(
+            racketV(20, 24.5, 0, 0.8, '#ffffff', '#ff2bd6') + shuttleV(20, 14, 0, 0.42, '#00e5ff'),
+          ) +
+          `<g class="bob"><text x="20" y="5.6" text-anchor="middle" font-size="5.2" font-family="ui-monospace,monospace" font-weight="900" fill="#fff" stroke="#000" stroke-width="1.2" paint-order="stroke" filter="url(#glowCy)">&lt;/&gt;</text></g>` +
+          HOLORIM +
+          `<g class="spinrev"><circle cx="20" cy="20" r="17.1" fill="none" stroke="#bff6ff" stroke-width=".5" stroke-dasharray="2 1.2 .5 1.2"/></g>${TWINKLE(35, 6, 'tw')}${TWINKLE(5, 34, 'tw tw2')}` +
+          NSHINE
+        );
+      case 'pete1':
+        return (
+          disc40(
+            'url(#gPete1)',
+            `<circle class="pulse" cx="20" cy="23" r="11" fill="#6a4cf0" opacity=".55" filter="url(#glowC)"/>${BOLT(5, 6, 0.35, 'tw')}${BOLT(31, 9, 0.3, 'tw tw2')}`,
+          ) +
+          `<g class="bob"><circle cx="20" cy="24.5" r="8.6" fill="url(#gFruit)" stroke="${INK}" stroke-width=".9"/><path d="M12.2 22.5Q20 25.5 27.8 22.5" stroke="#ffd23f" stroke-width="1.6" fill="none"/><path d="M12.2 22.5Q20 25.5 27.8 22.5" stroke="${INK}" stroke-width=".4" fill="none" stroke-dasharray=".9 .9"/><ellipse cx="16.6" cy="21" rx="2.2" ry="1.3" fill="#fff" opacity=".7" transform="rotate(-30 16.6 21)"/>${shuttleV(20, 14.6, 180, 0.62, '#ffd23f')}</g>${SPARK2(29, 30, 0.7, 'tw')}${SPARK2(10, 31, 0.55, 'tw tw2')}` +
+          sticker('#cfe6ff')
+        );
+      case 'pete2':
+        return (
+          disc40(
+            'url(#gPete2)',
+            `<circle cx="29" cy="11" r="4.2" fill="#fff3b0" opacity=".95"/><path d="M0 21.5H15.5L14 31H0Z" fill="#3f9a4a" stroke="${INK}" stroke-width=".6"/><path d="M1.5 23H14.2M1.2 26.5H13.8M7.2 21.5V31" stroke="#fff" stroke-width=".55"/><path d="M15.3 21.2V33" stroke="#5a3a1a" stroke-width="1.2"/>${WAVES(29, '#2a7bd8', 0.9)}<g class="sail"><path d="M15 29.5H34L31 33.5H18Z" fill="#8a4a1e" stroke="${INK}" stroke-width=".7" stroke-linejoin="round"/><path d="M24.5 29.5V12" stroke="${INK}" stroke-width=".8"/><path d="M24.9 13L33 28H24.9Z" fill="#fff" stroke="${INK}" stroke-width=".7" stroke-linejoin="round"/><path d="M24.9 18.5L30 28M24.9 23L27.6 28" stroke="#9aa6c0" stroke-width=".45"/><path d="M24.1 14.5L18 27.5H24.1Z" fill="#f2f6ff" stroke="${INK}" stroke-width=".6" stroke-linejoin="round"/><rect x="24.5" y="11" width="4" height="2.3" fill="#e8413c" stroke="${INK}" stroke-width=".4"/></g>${WAVES(32.5, '#1b5fae', 1)}`,
+          ) +
+          `<path class="tw" d="M6 12h3M7.5 10.5v3" stroke="#fff" stroke-width=".7"/>` +
+          sticker('#e6f2ff')
+        );
+      case 'pete3':
+        return (
+          `<g class="spinring spinslow">${PRAYS(0, 23, '#8fd4ff', 0.55)}</g>` +
+          disc40(
+            'url(#gPete3)',
+            `<circle class="pulse" cx="20" cy="20" r="12" fill="#36a3ff" opacity=".55" filter="url(#glowC)"/>${BOLT(3, 4, 0.4, 'tw')}${BOLT(30, 22, 0.36, 'tw tw2')}${BOLT(6, 24, 0.3, 'tw tw2')}`,
+          ) +
+          `<g class="spinring spinmid"><path d="${ARCS}" stroke="#bfe9ff" stroke-width=".7" fill="none" class="tw" filter="url(#glowC)"/>${ORBIT6}</g><g filter="url(#glowC)">${racketV(20, 22.5, 0, 0.95, '#ffd23f', '#1f3f8a')}</g><path class="tw tw2" d="M21.5 2.2L18.6 7.4H21.2L19.6 10.4" stroke="#fff36b" stroke-width="1.1" fill="none" stroke-linejoin="round" filter="url(#glowG)"/>` +
+          VOLTRIM +
+          `<g class="spinrev"><circle cx="20" cy="20" r="17.2" fill="none" stroke="#ffd23f" stroke-width=".55" stroke-dasharray="1 2.3"/></g>${TWINKLE(35, 5, 'tw')}${TWINKLE(5, 35, 'tw tw2')}` +
+          NSHINE
+        );
       case 'pink3':
         return (
           disc40(
@@ -662,7 +847,7 @@
   }
   const NOVICE = ['Novice', 'มือใหม่'];
   const PIP_CROWN = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 15 0.5 3.5 7 8 12 0.5 17 8 23.5 3.5 22 15Z" fill="#173f35"/><rect x="2" y="15.5" width="20" height="2.5" rx="1" fill="#173f35"/></svg>`;
-  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gDef1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f3ea"/><stop offset="1" stop-color="#2bb3a6"/></linearGradient><linearGradient id="jb-gDef2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46c1b8"/><stop offset="1" stop-color="#0b4f52"/></linearGradient><radialGradient id="jb-gDef3" cx=".55" cy=".5"><stop offset="0" stop-color="#3fe0d0"/><stop offset=".5" stop-color="#0b5a5c"/><stop offset="1" stop-color="#031c1e"/></radialGradient><linearGradient id="jb-gBrick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c896"/><stop offset="1" stop-color="#b8915c"/></linearGradient><filter id="jb-glowP" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff4fa3"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jb-gFlamePink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd1e6"/><stop offset=".5" stop-color="#ff3d8f"/><stop offset="1" stop-color="#7a0036"/></linearGradient><linearGradient id="jb-gShineN" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jb-gSnow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe0fa"/></linearGradient><radialGradient id="jb-gSnow2" cx=".5" cy=".45"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#a8d6f7"/><stop offset="1" stop-color="#3a78b5"/></radialGradient><radialGradient id="jb-gSnow3" cx=".5" cy=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eaf5ff"/><stop offset="1" stop-color="#b3cfec"/></radialGradient><linearGradient id="jb-gPlat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#c9dcee"/><stop offset=".5" stop-color="#ffffff"/><stop offset=".75" stop-color="#9fbad6"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="jb-gShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d8efff"/><stop offset="1" stop-color="#8cc4ee"/></linearGradient><linearGradient id="jb-gIceWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3f3ff"/><stop offset="1" stop-color="#9ccbf0"/></linearGradient><radialGradient id="jb-gDark1" cx=".5" cy=".4"><stop offset="0" stop-color="#4a4252"/><stop offset="1" stop-color="#0e0b12"/></radialGradient><radialGradient id="jb-gDark2" cx=".55" cy=".35"><stop offset="0" stop-color="#3a1650"/><stop offset="1" stop-color="#07030c"/></radialGradient><radialGradient id="jb-gDark3" cx=".5" cy=".55"><stop offset="0" stop-color="#5a1a8a"/><stop offset=".5" stop-color="#14031f"/><stop offset="1" stop-color="#000000"/></radialGradient><linearGradient id="jb-gObsid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a5a80"/><stop offset=".3" stop-color="#140a1c"/><stop offset=".5" stop-color="#b07cf5"/><stop offset=".75" stop-color="#140a1c"/><stop offset="1" stop-color="#5a3a7a"/></linearGradient><linearGradient id="jb-gShineV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9b8ff" stop-opacity="0"/><stop offset=".5" stop-color="#e9d6ff" stop-opacity=".55"/><stop offset="1" stop-color="#d9b8ff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gGacha1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e3ff"/><stop offset="1" stop-color="#b98cf2"/></linearGradient><linearGradient id="jb-gGacha2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b2c3"/><stop offset="1" stop-color="#4a5368"/></linearGradient><radialGradient id="jb-gGacha3" cx=".5" cy=".48"><stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd86b"/><stop offset="1" stop-color="#8a2be2"/></radialGradient><linearGradient id="jb-gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#e9b93a"/><stop offset="1" stop-color="#a86b08"/></linearGradient><linearGradient id="jb-gFlameDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9d4edd"/><stop offset=".5" stop-color="#3c096c"/><stop offset="1" stop-color="#10002b"/></linearGradient><filter id="jb-glowV" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#b388ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowC" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#4ff0ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const DEFS = `<clipPath id="jb-clip"><circle cx="20" cy="20" r="19.4"/></clipPath><pattern id="jb-netPat" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5V2.5" fill="none" stroke="#fff" stroke-width=".4" opacity=".85"/></pattern><linearGradient id="jb-gNovice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6de"/><stop offset="1" stop-color="#a3aa9b"/></linearGradient><radialGradient id="jb-gSmash"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#a50f2d"/></radialGradient><radialGradient id="jb-gRed2" cx=".5" cy=".35"><stop offset="0" stop-color="#ef4b5a"/><stop offset="1" stop-color="#7a0a1c"/></radialGradient><radialGradient id="jb-gRed3" cx=".5" cy=".62"><stop offset="0" stop-color="#ff6a2a"/><stop offset=".45" stop-color="#8a1010"/><stop offset="1" stop-color="#2a0404"/></radialGradient><linearGradient id="jb-gGreen1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be8b2"/><stop offset="1" stop-color="#1f9d55"/></linearGradient><linearGradient id="jb-gGreen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c47a"/><stop offset="1" stop-color="#0f5132"/></linearGradient><radialGradient id="jb-gGreen3" cx=".5" cy=".4"><stop offset="0" stop-color="#34c77b"/><stop offset="1" stop-color="#05301c"/></radialGradient><linearGradient id="jb-gYellow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4a3"/><stop offset="1" stop-color="#f5c400"/></linearGradient><linearGradient id="jb-gYellow2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f29e00"/></linearGradient><radialGradient id="jb-gYellow3"><stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#e09a00"/></radialGradient><linearGradient id="jb-gPink1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6ea"/><stop offset="1" stop-color="#ff8fc2"/></linearGradient><linearGradient id="jb-gPink2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa6d1"/><stop offset="1" stop-color="#d9408a"/></linearGradient><radialGradient id="jb-gPink3"><stop offset="0" stop-color="#ff8cc0"/><stop offset="1" stop-color="#9c0052"/></radialGradient><linearGradient id="jb-gHeart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9cc2"/><stop offset="1" stop-color="#e0004f"/></linearGradient><linearGradient id="jb-gBlue1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8d4ff"/><stop offset="1" stop-color="#2f7be0"/></linearGradient><linearGradient id="jb-gBlue2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2f0"/><stop offset="1" stop-color="#164a9e"/></linearGradient><radialGradient id="jb-gBlue3" cx=".5" cy=".35"><stop offset="0" stop-color="#4a8cff"/><stop offset="1" stop-color="#081a48"/></radialGradient><linearGradient id="jb-gDef1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f3ea"/><stop offset="1" stop-color="#2bb3a6"/></linearGradient><linearGradient id="jb-gDef2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46c1b8"/><stop offset="1" stop-color="#0b4f52"/></linearGradient><radialGradient id="jb-gDef3" cx=".55" cy=".5"><stop offset="0" stop-color="#3fe0d0"/><stop offset=".5" stop-color="#0b5a5c"/><stop offset="1" stop-color="#031c1e"/></radialGradient><linearGradient id="jb-gBrick" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c896"/><stop offset="1" stop-color="#b8915c"/></linearGradient><filter id="jb-glowP" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff4fa3"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jb-gFlamePink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd1e6"/><stop offset=".5" stop-color="#ff3d8f"/><stop offset="1" stop-color="#7a0036"/></linearGradient><linearGradient id="jb-gShineN" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="jb-gBug1" cx=".5" cy=".45"><stop offset="0" stop-color="#1c2a4a"/><stop offset="1" stop-color="#05070f"/></radialGradient><radialGradient id="jb-gBug2" cx=".5" cy=".4"><stop offset="0" stop-color="#22184a"/><stop offset="1" stop-color="#04030c"/></radialGradient><radialGradient id="jb-gBug3" cx=".5" cy=".5"><stop offset="0" stop-color="#3a1a6a"/><stop offset=".5" stop-color="#0c0820"/><stop offset="1" stop-color="#000"/></radialGradient><linearGradient id="jb-gHolo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset=".35" stop-color="#ffffff"/><stop offset=".55" stop-color="#ff2bd6"/><stop offset=".8" stop-color="#7a5cff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient><filter id="jb-tintC" x="-20%" y="-20%" width="140%" height="140%"><feFlood flood-color="#00e5ff"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="jb-tintM" x="-20%" y="-20%" width="140%" height="140%"><feFlood flood-color="#ff2bd6"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="jb-glowCy" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#00e5ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="jb-gPete1" cx=".5" cy=".4"><stop offset="0" stop-color="#2b4fa8"/><stop offset="1" stop-color="#060d26"/></radialGradient><linearGradient id="jb-gPete2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf7a"/><stop offset=".45" stop-color="#7cc4f5"/><stop offset="1" stop-color="#1b5fae"/></linearGradient><radialGradient id="jb-gPete3" cx=".5" cy=".5"><stop offset="0" stop-color="#2a7bff"/><stop offset=".5" stop-color="#0a2366"/><stop offset="1" stop-color="#020617"/></radialGradient><radialGradient id="jb-gFruit" cx=".38" cy=".35"><stop offset="0" stop-color="#d9c4ff"/><stop offset=".5" stop-color="#6a4cf0"/><stop offset="1" stop-color="#22106a"/></radialGradient><linearGradient id="jb-gVolt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#8fd4ff"/><stop offset=".55" stop-color="#ffd23f"/><stop offset=".8" stop-color="#2a7bff"/><stop offset="1" stop-color="#ffffff"/></linearGradient><radialGradient id="jb-gCareD1" cx=".5" cy=".4"><stop offset="0" stop-color="#8a1226"/><stop offset="1" stop-color="#22020a"/></radialGradient><radialGradient id="jb-gCareD2" cx=".5" cy=".45"><stop offset="0" stop-color="#b8172a"/><stop offset=".6" stop-color="#5a0614"/><stop offset="1" stop-color="#1e0207"/></radialGradient><radialGradient id="jb-gCareD3" cx=".5" cy=".5"><stop offset="0" stop-color="#e0303f"/><stop offset=".45" stop-color="#6a0816"/><stop offset="1" stop-color="#160105"/></radialGradient><linearGradient id="jb-gRose" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3e2"/><stop offset=".25" stop-color="#e6ad74"/><stop offset=".5" stop-color="#fff6ea"/><stop offset=".75" stop-color="#b06a32"/><stop offset="1" stop-color="#ffe3c2"/></linearGradient><linearGradient id="jb-gCrossW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fbeedd"/><stop offset="1" stop-color="#e2bf96"/></linearGradient><linearGradient id="jb-gShieldR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b72"/><stop offset=".55" stop-color="#d7101e"/><stop offset="1" stop-color="#7a0610"/></linearGradient><linearGradient id="jb-gBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cfd8e3"/><stop offset="1" stop-color="#8a97a8"/></linearGradient><linearGradient id="jb-gHolyWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff2c4"/><stop offset="1" stop-color="#f0c35a"/></linearGradient><filter id="jb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1" result="b"/><feFlood flood-color="#ff2a4d"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2" result="b"/><feFlood flood-color="#ffd86b"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="jb-gSnow1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe0fa"/></linearGradient><radialGradient id="jb-gSnow2" cx=".5" cy=".45"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#a8d6f7"/><stop offset="1" stop-color="#3a78b5"/></radialGradient><radialGradient id="jb-gSnow3" cx=".5" cy=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eaf5ff"/><stop offset="1" stop-color="#b3cfec"/></radialGradient><linearGradient id="jb-gPlat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#c9dcee"/><stop offset=".5" stop-color="#ffffff"/><stop offset=".75" stop-color="#9fbad6"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="jb-gShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#d8efff"/><stop offset="1" stop-color="#8cc4ee"/></linearGradient><linearGradient id="jb-gIceWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3f3ff"/><stop offset="1" stop-color="#9ccbf0"/></linearGradient><radialGradient id="jb-gDark1" cx=".5" cy=".4"><stop offset="0" stop-color="#4a4252"/><stop offset="1" stop-color="#0e0b12"/></radialGradient><radialGradient id="jb-gDark2" cx=".55" cy=".35"><stop offset="0" stop-color="#3a1650"/><stop offset="1" stop-color="#07030c"/></radialGradient><radialGradient id="jb-gDark3" cx=".5" cy=".55"><stop offset="0" stop-color="#5a1a8a"/><stop offset=".5" stop-color="#14031f"/><stop offset="1" stop-color="#000000"/></radialGradient><linearGradient id="jb-gObsid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a5a80"/><stop offset=".3" stop-color="#140a1c"/><stop offset=".5" stop-color="#b07cf5"/><stop offset=".75" stop-color="#140a1c"/><stop offset="1" stop-color="#5a3a7a"/></linearGradient><linearGradient id="jb-gShineV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9b8ff" stop-opacity="0"/><stop offset=".5" stop-color="#e9d6ff" stop-opacity=".55"/><stop offset="1" stop-color="#d9b8ff" stop-opacity="0"/></linearGradient><linearGradient id="jb-gGacha1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e3ff"/><stop offset="1" stop-color="#b98cf2"/></linearGradient><linearGradient id="jb-gGacha2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b2c3"/><stop offset="1" stop-color="#4a5368"/></linearGradient><radialGradient id="jb-gGacha3" cx=".5" cy=".48"><stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd86b"/><stop offset="1" stop-color="#8a2be2"/></radialGradient><linearGradient id="jb-gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#e9b93a"/><stop offset="1" stop-color="#a86b08"/></linearGradient><linearGradient id="jb-gFlameDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9d4edd"/><stop offset=".5" stop-color="#3c096c"/><stop offset="1" stop-color="#10002b"/></linearGradient><filter id="jb-glowV" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#b388ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="jb-glowC" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1" result="b"/><feFlood flood-color="#4ff0ff"/><feComposite in2="b" operator="in" result="c"/><feMerge><feMergeNode in="c"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
   const prefix = svg =>
     svg
       .replace(/url\(#clipC\)/g, 'url(#jb-clip)')
