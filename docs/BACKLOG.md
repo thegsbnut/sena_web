@@ -17,3 +17,4 @@
   - สัญญาณว่าต้องทำทั้งหมด: ลองบน staging ผ่านแต่ prod พัง
 - ไอเดียยังไม่ตัดสินใจ: job พิเศษแจกในกิจกรรม, แจ้งเตือนส่วนตัวใน LINE, ดู neurons Workers AI กับสลิปจริง
 - ตัดสินใจไม่ทำ: ชื่อผู้รับ, QR รวมหลายบิล, ปุ่มทวงเข้ากลุ่มอัตโนมัติ, dev-login bypass บน production, รูปโปรไฟล์ LINE (โหลด LINE SDK แล้ว LIFF ช้า — เจ้าของไม่ยอมให้ช้า), cache ไฟล์ static / Smart Placement · Worker `sena-web-next` เจ้าของขอเก็บไว้
+- commit `667b1e2` บน branch `claude/intelligent-faraday-cv6766` (โหลด iframe บิลล่วงหน้า + `/api/member` พร้อมรายการบิล) — เจ้าของบอกพอแล้ว ไม่ merge หยิบมาใช้ได้ถ้าสั่ง
