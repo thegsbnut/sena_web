@@ -23,7 +23,11 @@
     token = null,
     pendingCancellation = null,
     sponsorEditing = null,
-    serverClockOffset = 0;
+    serverClockOffset = 0,
+    // The last request's group message ({ notice, done }) and the one in the dialog.
+    noticeDelivery = null,
+    noticeDeliveries = 0,
+    feedbackNotice = null;
   const sponsorAwards = [
     ['champ', '🥇 แชมป์'],
     ['runnerUp', '🥈 รองแชมป์'],
@@ -218,10 +222,40 @@
     q('#bookingStatus').textContent = text;
     q('#bookingStatus').className = 'booking-status' + (error ? ' is-error' : '');
   }
-  function feedback(title, message) {
+  // The booking's group message under the success text: the player waits for ✓
+  // before closing LINE, and can send it again when it did not go out.
+  const NOTICE_STATUS = {
+    pending: 'กำลังแจ้งในกลุ่ม LINE… รอสักครู่ก่อนปิดหน้านี้',
+    sent: '✓ แจ้งในกลุ่ม LINE แล้ว',
+    failed: 'แจ้งในกลุ่ม LINE ไม่สำเร็จ (จองสำเร็จแล้ว)',
+  };
+  function showNoticeStatus(delivery) {
+    const line = q('#bookingFeedbackNotice'),
+      resend = q('#bookingFeedbackResend');
+    const show = state => {
+      if (q('#bookingFeedback').dataset.delivery !== String(delivery.id)) return;
+      line.hidden = !NOTICE_STATUS[state];
+      line.textContent = NOTICE_STATUS[state] || '';
+      line.className = 'booking-feedback-notice is-' + state;
+      resend.hidden = state !== 'failed';
+      resend.disabled = false;
+    };
+    q('#bookingFeedback').dataset.delivery = String(delivery.id);
+    feedbackNotice = delivery.notice;
+    show('pending');
+    delivery.done.then(
+      result => show(result?.state),
+      () => show('failed'),
+    );
+  }
+  function feedback(title, message, delivery = null) {
     const dialog = q('#bookingFeedback');
     q('#bookingFeedbackTitle').textContent = title;
     q('#bookingFeedbackMessage').textContent = message;
+    q('#bookingFeedbackNotice').hidden = true;
+    q('#bookingFeedbackResend').hidden = true;
+    delete dialog.dataset.delivery;
+    if (delivery) showNoticeStatus(delivery);
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else alert(title + '\n' + message);
@@ -247,7 +281,9 @@
         ...value,
       });
     if (value.serverNow) serverClockOffset = Date.parse(value.serverNow) - Date.now();
-    if (notify && value.notice) setTimeout(() => window.SenaLineNotice?.send(value.notice));
+    // The group message goes out in the background; the booking dialog shows how it went.
+    if (notify && value.notice && window.SenaLineNotice)
+      noticeDelivery = { notice: value.notice, done: window.SenaLineNotice.send(value.notice) };
     return value;
   }
   async function load(silent = false) {
@@ -365,6 +401,7 @@
     for (const input of cupInputs) input.disabled = true;
     if (isCup) q('#bookingCupReload').hidden = true;
     report('กำลังบันทึก…');
+    noticeDelivery = null;
     try {
       data = await request(body);
       if (body.action === 'settings') dirty = false;
@@ -445,6 +482,7 @@
             (result.message || 'ตรวจสอบรายชื่อในวันที่เลือกได้ด้านล่าง') +
             '\n\n' +
             details.join('\n'),
+          noticeDelivery && { ...noticeDelivery, id: ++noticeDeliveries },
         );
       }
     } catch (e) {
@@ -542,7 +580,7 @@
  <form method="dialog"><button id="bookingDetailsClose" type="submit" aria-label="ปิด" autofocus><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
  </header>
  <p id="bookingDetailsStatus" role="status"></p><div id="bookingDetailsContent"></div></dialog>
- <div class="booking-action" id="bookingAction" hidden><b id="bookingSelection" aria-live="polite"></b><button type="button" class="primary" id="bookingContinue">ดำเนินการจอง</button></div><p class="booking-footnote">วันหยุดอ้างอิงปฏิทินวันหยุดหลักปี 2569–2570 รวมวันหยุดราชการและธนาคารบางประเภท ผู้จัดเพิ่มวันหยุดพิเศษ / วันปิดสนามได้ • <a href="https://www.bot.or.th/th/financial-institutions-holiday.html" target="_blank" rel="noopener">อ้างอิง ธปท.</a> / <a href="https://www.sec.or.th/EN/Pages/News_Detail.aspx?SECID=13329" target="_blank" rel="noopener">ก.ล.ต.</a></p><dialog id="bookingFeedback" class="booking-feedback" aria-labelledby="bookingFeedbackTitle"><h2 id="bookingFeedbackTitle"></h2><p id="bookingFeedbackMessage"></p><form method="dialog"><button class="primary booking-primary" autofocus>ตกลง</button></form></dialog>`;
+ <div class="booking-action" id="bookingAction" hidden><b id="bookingSelection" aria-live="polite"></b><button type="button" class="primary" id="bookingContinue">ดำเนินการจอง</button></div><p class="booking-footnote">วันหยุดอ้างอิงปฏิทินวันหยุดหลักปี 2569–2570 รวมวันหยุดราชการและธนาคารบางประเภท ผู้จัดเพิ่มวันหยุดพิเศษ / วันปิดสนามได้ • <a href="https://www.bot.or.th/th/financial-institutions-holiday.html" target="_blank" rel="noopener">อ้างอิง ธปท.</a> / <a href="https://www.sec.or.th/EN/Pages/News_Detail.aspx?SECID=13329" target="_blank" rel="noopener">ก.ล.ต.</a></p><dialog id="bookingFeedback" class="booking-feedback" aria-labelledby="bookingFeedbackTitle"><h2 id="bookingFeedbackTitle"></h2><p id="bookingFeedbackMessage"></p><p id="bookingFeedbackNotice" class="booking-feedback-notice" role="status" hidden></p><button type="button" class="secondary" id="bookingFeedbackResend" hidden>ส่งแจ้งในกลุ่มอีกครั้ง</button><form method="dialog"><button class="primary booking-primary" autofocus>ตกลง</button></form></dialog>`;
   // The picker and the shared SVG gradients live outside #booking: the roster tab
   // (app.js) opens the picker while this section is hidden, and a hidden parent
   // would stop both the dialog and the gradients from rendering.
@@ -1490,6 +1528,14 @@
     if (button.dataset.sponsorEdit)
       openSponsor(button.dataset.sponsorSession, button.dataset.sponsorEdit);
     if (button.id === 'sponsorBack') q('#bookingSponsorDialog').close();
+    if (button.id === 'bookingFeedbackResend' && feedbackNotice && window.SenaLineNotice) {
+      button.disabled = true;
+      showNoticeStatus({
+        id: ++noticeDeliveries,
+        notice: feedbackNotice,
+        done: window.SenaLineNotice.send(feedbackNotice),
+      });
+    }
     if (button.id === 'bookingSpecialAdd') return openSpecial(null);
     if (button.dataset.specialEdit) return openSpecial(button.dataset.specialEdit);
     if (button.id === 'specialBack') return q('#bookingSpecialDialog').close();
