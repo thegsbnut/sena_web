@@ -912,6 +912,25 @@ nav .tab {
 .booking-feedback form {
   display: block;
 }
+.booking-feedback-notice {
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 700;
+  background: #e8ecd6;
+}
+.booking-feedback-notice.is-sent {
+  background: #d7efd9;
+  color: #0e6b31;
+}
+.booking-feedback-notice.is-failed {
+  background: #fbe3dc;
+  color: #9a2b12;
+}
+#bookingFeedbackResend {
+  width: 100%;
+  margin-bottom: 10px;
+}
 .booking-feedback::backdrop {
   background: #001c17b3;
 }

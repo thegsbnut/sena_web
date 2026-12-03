@@ -8,6 +8,7 @@ import { prepareMembers } from './member.js';
 import { billingLineMessages } from './billing.js';
 import { groupMentionTarget } from './line-mentions.js';
 import { createNotice, noticeDay } from './line-notices.js';
+import { holidayOn } from './booking-holidays.js';
 import { badgeImage, rosterBubble } from './line-roster-card.js';
 import { owedMessage, paidBubble } from './line-bill-card.js';
 import {
@@ -825,6 +826,9 @@ test('typed roster shortcuts select Sena, เสนา, 88 or all courts', async
 test('closed rounds stay visible with an explicit status and skipped rounds are excluded', async t => {
   const f = fixture(t),
     date = future(1);
+  // The closed round must not land on a public holiday (5 Dec etc.), or 'skip' hides it.
+  let closedDay = 2;
+  while (holidayOn(future(closedDay))) closedDay++;
   const skipped = session(date);
   skipped.skipped = true;
   const doc = {
@@ -838,7 +842,7 @@ test('closed rounds stay visible with an explicit status and skipped rounds are 
     },
     settingsVersion: 1,
     seq: 5,
-    sessions: [skipped, session(future(2), { closed: true })],
+    sessions: [skipped, session(future(closedDay), { closed: true })],
   };
   f.db.prepare("UPDATE booking_clubs SET payload=? WHERE club='sena'").run(JSON.stringify(doc));
   await f.hook([f.event('แบดบอต รายชื่อ')]);

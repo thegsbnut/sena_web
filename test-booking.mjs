@@ -1391,8 +1391,8 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-date-bottom \.booking-withdraw-action\s*\{/);
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
-  assert.match(courtHtml, /\/booking\.css\?v=20261130-specialmobile2/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261128-cupstarted/);
+  assert.match(courtHtml, /\/booking\.css\?v=20261203-noticestatus/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261203-noticestatus/);
   assert.match(
     css,
     /\.booking-special-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/,

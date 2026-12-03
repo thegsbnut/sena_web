@@ -99,6 +99,7 @@ export async function noticeReport(req) {
     lineContext: field(body.context, 20),
     permission: field(body.permission, 20),
     error: field(body.error, 300),
+    retry: body.retry === 1 ? 1 : 0,
   };
   (body.stage === 'sent' ? console.log : console.warn)(JSON.stringify(entry));
   return new Response(null, { status: 204 });
