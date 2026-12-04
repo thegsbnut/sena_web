@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-03 (main หลัง merge `feat/guest-novice-badge`): `npm test` 445/445 · build / format:check ผ่าน
+- 2026-12-04 (main หลัง merge `fix/liff-bills-tabbar-overlap`): `npm test` 448/448 · build / format:check ผ่าน
