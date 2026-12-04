@@ -153,22 +153,11 @@
         color: var(--muted);
       }
       .halo {
-        margin: 10px 0 14px;
-        padding: 14px;
-        border-radius: 999px;
-        border: 1px solid rgba(148, 163, 184, 0.25);
-      }
-      .halo-1 {
-        background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(30, 58, 138, 0.22));
-        border-color: rgba(56, 189, 248, 0.35);
-      }
-      .halo-2 {
-        background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(12, 74, 110, 0.22));
-        border-color: rgba(103, 232, 249, 0.42);
-      }
-      .halo-3 {
-        background: linear-gradient(135deg, rgba(217, 70, 239, 0.24), rgba(59, 7, 100, 0.35));
-        border-color: rgba(232, 121, 249, 0.45);
+        margin: 12px 0 16px;
+        padding: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .tier-th {
         font-size: 17px;
@@ -680,7 +669,7 @@
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
       <defs>
-        <clipPath id="jb-clip"><circle cx="20" cy="20" r="19.3" /></clipPath>
+        <clipPath id="jb-clip"><circle cx="20" cy="20" r="19.6" /></clipPath>
         <clipPath id="jb-clip3"><circle cx="20" cy="20" r="18.2" /></clipPath>
 
         <linearGradient id="jb-gVoidRim" x1="0" y1="0" x2="1" y2="1">
@@ -973,7 +962,7 @@
                 <span class="tier-tag">${t.tag}</span>
                 <span class="tier-plays">${t.plays}</span>
               </div>
-              <div class="halo halo-${t.lvl}">${badgeMarkup(t.svg, 132, showExtras)}</div>
+              <div class="halo halo-${t.lvl}">${badgeMarkup(t.svg, 156, showExtras)}</div>
               <div class="tier-th">${t.th}</div>
               <div class="tier-en">${t.en}</div>
               <p class="tier-desc">${t.desc}</p>
