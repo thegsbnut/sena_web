@@ -4,7 +4,7 @@
 **ไฟล์นี้เก็บเฉพาะสถานะงานที่ยังไม่จบ (สั้นที่สุด ≤ ~20 บรรทัด — hook โหลดทุก session; ขั้นตอนลองยาวๆ ใส่ `docs/PENDING-TESTS.md`):** งานที่เสร็จแล้วให้ลบออก (ประวัติอยู่ใน git log) · ข้อควรรู้ถาวรอยู่ `CLAUDE.md` · งานค้างระยะยาวอยู่ `docs/BACKLOG.md` · วิธีดู production/ทดสอบ อยู่ `docs/DEV-NOTES.md`
 
 ## บน staging รอทดสอบ (branch · สิ่งที่เปลี่ยน · ขั้นตอนลองบนมือถือ/ห้องเทส)
-- (ไม่มี)
+- 2026-12-03 `feat/lazy-tabs-and-skeletons` · lazy-load แท็บอันดับ/Team Cup (โหลดตอนกดแท็บ/เปิดโปรไฟล์) + skeleton loading หน้าจองและหน้าบิล (ลดจอแวบ) · ลองบน staging: (1) เปิด `/court` จากห้องเทส → เห็น skeleton ก่อนรอบจองโผล่ (2) แตะโปรไฟล์บนหัวเว็บ → แถว Cup โหลดสถิติขึ้น (3) กดแท็บ `Cup` และ `อันดับ` → โหลดขึ้นครบไม่ค้าง (4) กดแท็บ `บิล` → เห็น skeleton ธีมมืดก่อนรายการบิลขึ้น ไม่แวบสีครีม
 
 ## งานที่ขึ้น main แล้วแต่ยังไม่ได้ลองบน LINE/มือถือจริง (ขั้นตอนลอง: `docs/PENDING-TESTS.md`)
 - 2026-12-03 `claude/tender-knuth-fo17do` · จองแล้ว Badbot แจ้งในกลุ่ม + กล่องสถานะ/ปุ่มส่งอีกครั้ง
@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-03 (main หลัง merge `claude/tender-knuth-fo17do`): `npm test` 432/432 · build / format:check ผ่าน
+- 2026-12-03 (`feat/lazy-tabs-and-skeletons`): `npm test` 437/437 · build / format:check ผ่าน

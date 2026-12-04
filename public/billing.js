@@ -72,6 +72,8 @@
   document.body.classList.toggle('embedded', embedded);
   // In the court page's frame: keep swipes at the top/bottom edge inside the frame.
   document.documentElement.classList.toggle('embedded', embedded);
+  const isHomeInit = !id && !collect && params.get('custom') !== 'new';
+  if (isHomeInit) document.body.classList.add('home');
   document.querySelector('#back').href = '/court' + clubQuery + '#booking';
   const picker = document.querySelector('#venuePicker');
   const clubSelect = picker.querySelector('select');
@@ -1093,9 +1095,9 @@
     else await showCustom();
   }
   async function load() {
-    document.body.classList.remove('home');
     picker.hidden = Boolean(id);
     if (id) {
+      document.body.classList.remove('home');
       bill = await request();
       showBill();
       return;
@@ -1777,6 +1779,7 @@
       if (manage && !payerToken)
         root.innerHTML =
           '<h1>บิลค่าใช้จ่าย</h1><a class="button" href="/court#booking">เข้าสู่ระบบผู้จัดจากหน้าจอง</a>';
+      else if (root.querySelector('.bill-skeleton')) root.innerHTML = '';
       throw error;
     }
   });

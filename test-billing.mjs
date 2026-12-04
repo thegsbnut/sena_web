@@ -844,3 +844,24 @@ test('SLIP_STORAGE_MB sets the slip storage cap', async t => {
   f.env.SLIP_STORAGE_MB = 'oops';
   assert.equal((await b.pay(b.view.payers[0])).status, 200);
 });
+
+test('billing shows initial skeleton immediately, sets home class early to avoid flash, and clears skeleton on error', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('./public/billing.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('./public/billing.css', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('./public/billing.js', import.meta.url), 'utf8');
+
+  assert.match(html, /\/billing\.css\?v=20261203-lazyskeleton/);
+  assert.match(html, /\/billing\.js\?v=20261203-lazyskeleton/);
+  assert.match(html, /<div id="billing">\s*<div class="bill-skeleton" aria-hidden="true">/);
+  assert.match(css, /\.bill-skeleton\s*\{/);
+  assert.match(css, /body\.nxc\.home \.bill-sk-primary\s*\{/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bill-sk\s*\{/);
+  assert.match(js, /const isHomeInit = !id && !collect && params\.get\('custom'\) !== 'new';/);
+  assert.match(js, /if \(isHomeInit\) document\.body\.classList\.add\('home'\);/);
+  assert.match(
+    js,
+    /async function load\(\) \{\s*picker\.hidden = Boolean\(id\);\s*if \(id\) \{\s*document\.body\.classList\.remove\('home'\);/,
+  );
+  assert.match(js, /root\.querySelector\('\.bill-skeleton'\)\)\s*root\.innerHTML = ''/);
+});

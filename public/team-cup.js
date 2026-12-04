@@ -2,7 +2,8 @@
 // what each viewer may see; this file only draws what it gets.
 // Spec: docs/superpowers/specs/2026-11-26-team-cup-design.md
 (() => {
-  const panel = document.querySelector('#cup > .panel');
+  const cupSection = document.querySelector('#cup');
+  const panel = cupSection?.querySelector(':scope > .panel');
   if (!panel || !window.SenaTeamCup) return;
   const R = window.SenaTeamCup;
   const inLine = /\bLine\//i.test(navigator.userAgent);
@@ -31,6 +32,7 @@
   let data = null,
     mode = null,
     busy = false,
+    loading = null,
     setup = null, // organizer's team form: { side: {id: 0|1}, leaders, query, test }
     editing = null, // { side, order } while a draft is being arranged
     subPick = null, // { match, team, slot } while choosing a substitute
@@ -52,7 +54,7 @@
       try {
         localStorage.setItem(STORE, next);
       } catch {}
-    document.querySelector('#cup').classList.toggle('team-mode', mode === 'team');
+    cupSection.classList.toggle('team-mode', mode === 'team');
     box.hidden = mode !== 'team';
     for (const b of bar.querySelectorAll('[data-cup-mode]'))
       b.setAttribute('aria-selected', String(b.dataset.cupMode === mode));
@@ -69,21 +71,27 @@
   });
 
   // ---- server ----
-  async function load() {
-    try {
-      const r = await venueFetch('/api/teamcup', { cache: 'no-store' }),
-        d = await r.json();
-      if (!r.ok) throw Error(d.error);
-      data = d;
-      loadedAt = new Date();
-      if (mode === null) setMode(readMode() || (d.cup ? 'team' : 'duo'), false);
-      else render();
-    } catch (error) {
-      data ||= { cup: null, revision: 0, canEdit: false };
-      message = 'โหลด Team Cup ไม่สำเร็จ: ' + error.message;
-      if (mode === null) setMode(readMode() || 'duo', false);
-      else render();
-    }
+  function load() {
+    if (loading) return loading;
+    loading = (async () => {
+      try {
+        const r = await venueFetch('/api/teamcup', { cache: 'no-store' }),
+          d = await r.json();
+        if (!r.ok) throw Error(d.error);
+        data = d;
+        loadedAt = new Date();
+        if (mode === null) setMode(readMode() || (d.cup ? 'team' : 'duo'), false);
+        else render();
+      } catch (error) {
+        data ||= { cup: null, revision: 0, canEdit: false };
+        message = 'โหลด Team Cup ไม่สำเร็จ: ' + error.message;
+        if (mode === null) setMode(readMode() || 'duo', false);
+        else render();
+      } finally {
+        loading = null;
+      }
+    })();
+    return loading;
   }
   async function post(body, { quiet = false } = {}) {
     if (busy) return null;
@@ -614,6 +622,12 @@
     input?.setSelectionRange(at, at);
   });
 
-  window.addEventListener('focus', () => mode === 'team' && !editing && !setup && load());
-  load();
+  document.querySelector('[data-tab="cup"]')?.addEventListener('click', () => {
+    if (!editing && !setup) load();
+  });
+  window.addEventListener(
+    'focus',
+    () => !cupSection.hidden && mode === 'team' && !editing && !setup && load(),
+  );
+  if (!cupSection.hidden) load();
 })();

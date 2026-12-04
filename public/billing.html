@@ -6,21 +6,34 @@
  <meta name="referrer" content="no-referrer">
  <meta name="theme-color" content="#173f35">
  <title>บิลค่าใช้จ่าย · SENA COURT</title><script src="/env-badge.js?v=20261130-staging2"></script>
- <link rel="stylesheet" href="/billing.css?v=20261121-bounce">
+ <link rel="stylesheet" href="/billing.css?v=20261203-lazyskeleton">
  <link rel="stylesheet" href="/next-nav.css?v=10">
  <script defer src="/slip-check-text.js?v=20261112-slip-ai"></script>
  <script defer src="/billing-overview.js?v=20261113-sorted"></script>
  <script defer src="/line-notice.js?v=20261203-status"></script>
  <script defer src="/custom-split.js?v=20261117-collect"></script>
  <script defer src="/billing-custom.js?v=20261119-slip-custom"></script>
- <script defer src="/billing.js?v=20261121-line"></script>
+ <script defer src="/billing.js?v=20261203-lazyskeleton"></script>
 </head>
 <body class="nxc">
  <a id="back" href="/court#booking" hidden>← SENA COURT</a>
  <section class="venue-picker" id="venuePicker" hidden><label for="clubSelect">เลือกก๊วน / สนาม</label><select id="clubSelect" aria-label="เลือกก๊วน / สนาม"><option value="sena">Sena</option><option value="88">88</option></select></section>
  <main>
   <p id="status" role="status">กำลังโหลดบิล…</p>
-  <div id="billing"></div>
+  <div id="billing">
+   <div class="bill-skeleton" aria-hidden="true">
+    <div class="bill-sk-card bill-sk-primary">
+     <div class="bill-sk-row"><span class="bill-sk bill-sk-title"></span><span class="bill-sk bill-sk-pill"></span></div>
+     <span class="bill-sk bill-sk-amt"></span>
+     <span class="bill-sk bill-sk-sub"></span>
+     <div class="bill-sk-actions"><span class="bill-sk bill-sk-btn"></span><span class="bill-sk bill-sk-btn"></span></div>
+    </div>
+    <div class="bill-sk-card bill-sk-secondary">
+     <div class="bill-sk-row"><span class="bill-sk bill-sk-title"></span><span class="bill-sk bill-sk-pill"></span></div>
+     <span class="bill-sk bill-sk-sub"></span>
+    </div>
+   </div>
+  </div>
  </main>
  <dialog id="receipt" aria-labelledby="receiptInfo">
   <div id="receiptInfo" class="receipt-info"></div>
