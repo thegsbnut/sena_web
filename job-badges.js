@@ -4,7 +4,8 @@
 import './public/job-rules.js';
 import './public/engine.js';
 import { cupHistoryTable, cupMedals, identityFrom, legacyNames } from './leaderboard.js';
-import { SQL } from './schema.js';
+import { SQL, badgeCacheTriggersFor } from './schema.js';
+import { logError } from './log.js';
 
 // A night that has a Cup counts as this many plays toward the badge level (normal night = 1).
 export const CUP_DAY_PLAYS = 3;
@@ -15,6 +16,15 @@ export async function prepareJobTables(db) {
   await db.prepare(SQL.attendance).run();
   await db.prepare(SQL.playerJobs).run();
   await db.prepare(SQL.playerJobGrants).run();
+}
+
+async function prepareBadgeCache(db, club) {
+  await prepareJobTables(db);
+  await db.prepare(SQL.cupNameIds).run();
+  const table = await cupHistoryTable(db, club);
+  await db.prepare(SQL.badgeCache).run();
+  for (const sql of badgeCacheTriggersFor(club)) await db.prepare(sql).run();
+  return table;
 }
 
 // Count confirmed roster players (not guests, not waitlist) of every session
@@ -35,24 +45,48 @@ export async function recordAttendance(db, club, doc, players, today, since = ''
   let added = 0;
   for (let i = 0; i < rows.length; i += 30) {
     const chunk = rows.slice(i, i + 30);
+    // RETURNING 1 counts only inserted attendance rows (D1 meta.changes also counts triggers).
     const result = await db
       .prepare(
         'INSERT OR IGNORE INTO attendance (club, session_date, player_id) VALUES ' +
-          chunk.map(() => '(?,?,?)').join(','),
+          chunk.map(() => '(?,?,?)').join(',') +
+          ' RETURNING 1',
       )
       .bind(...chunk.flat())
-      .run();
-    added += result.meta.changes;
+      .all();
+    added += result.results.length;
   }
   return added;
 }
 
-// The rows behind the badges. Read on its own so the booking route can run it
-// alongside the booking document instead of after it.
+// The rows behind the badges. Read from D1 cache when warm, and recomputed on miss
+// (triggers invalidate payload whenever attendance, jobs, grants, cups, or legacy ids change).
 export async function readBadgeSource(db, club) {
-  await prepareJobTables(db);
-  const table = await cupHistoryTable(db, club);
-  const [plays, jobs, grants, cups, legacy] = await Promise.all([
+  const table = await prepareBadgeCache(db, club);
+  const cached = await db
+    .prepare('SELECT version, payload FROM badge_cache WHERE club=?')
+    .bind(club)
+    .first();
+  if (cached?.payload) {
+    try {
+      const parsed = JSON.parse(cached.payload);
+      return {
+        plays: parsed.plays || [],
+        jobs: parsed.jobs || [],
+        grants: parsed.grants || [],
+        cups: parsed.cups || [],
+        legacy: new Map(parsed.legacy || []),
+      };
+    } catch (error) {
+      logError('badge-cache:parse', error, { club });
+    }
+  }
+  const legacy = await legacyNames(db, club);
+  const current = await db
+    .prepare('SELECT version FROM badge_cache WHERE club=?')
+    .bind(club)
+    .first();
+  const [plays, jobs, grants, cups] = await Promise.all([
     db.prepare('SELECT player_id, session_date FROM attendance WHERE club=?').bind(club).all(),
     db.prepare('SELECT player_id, line FROM player_jobs WHERE club=?').bind(club).all(),
     db
@@ -60,7 +94,6 @@ export async function readBadgeSource(db, club) {
       .bind(club)
       .all(),
     db.prepare(`SELECT sequence, payload FROM ${table}`).all(),
-    legacyNames(db, club),
   ]);
   const cupList = cups.results.map(r => ({ sequence: r.sequence, cup: JSON.parse(r.payload) }));
   // Weighted at read time, so a Cup recorded after the nightly job still counts retroactively.
@@ -71,13 +104,41 @@ export async function readBadgeSource(db, club) {
       r.player_id,
       (totals.get(r.player_id) || 0) + (cupDates.has(r.session_date) ? CUP_DAY_PLAYS : 1),
     );
-  return {
+  const source = {
     plays: [...totals].map(([player_id, n]) => ({ player_id, n })),
     jobs: jobs.results,
     grants: grants.results,
     cups: cupList,
     legacy,
   };
+  const now = new Date().toISOString();
+  const serialized = JSON.stringify({
+    plays: source.plays,
+    jobs: source.jobs,
+    grants: source.grants,
+    cups: source.cups,
+    legacy: [...legacy],
+  });
+  try {
+    if (!current) {
+      await db
+        .prepare(
+          'INSERT OR IGNORE INTO badge_cache (club, version, payload, updated_at) VALUES (?, 0, ?, ?)',
+        )
+        .bind(club, serialized, now)
+        .run();
+    } else {
+      await db
+        .prepare(
+          'UPDATE badge_cache SET payload=?, updated_at=? WHERE club=? AND version=? AND payload IS NULL',
+        )
+        .bind(serialized, now, club, current.version)
+        .run();
+    }
+  } catch (error) {
+    logError('badge-cache:write', error, { club });
+  }
+  return source;
 }
 
 // Same pick as leaderboard.js latestCup (newest date, then newest sequence),

@@ -68,18 +68,22 @@
               return;
             }
             const target = players.find(p => p.id === picker.value)?.name || '';
-            if (
-              !confirm(
-                action === 'reassign'
-                  ? 'ย้ายบัญชี LINE นี้ไปเป็น ' +
-                      target +
-                      '? เปลี่ยนการผูกทั้งสองสนาม สิทธิ์จองและบิลจะอ้างถึงชื่อใหม่นี้'
-                  : 'ลบการผูก LINE ของ ' +
-                      item.name +
-                      '? ลบการผูกทั้งสองสนาม เปิด LIFF อีกครั้งจะเลือกชื่อใหม่ได้ ข้อมูลผู้เล่น บิล และประวัติยังอยู่',
-              )
-            )
-              return;
+            const ok = await window.SenaConfirm(
+              action === 'reassign'
+                ? {
+                    title: `ย้ายบัญชี LINE ไปเป็น ${target}?`,
+                    message: 'เปลี่ยนการผูกทั้งสองสนาม สิทธิ์จองและบิลจะอ้างถึงชื่อใหม่นี้',
+                    confirmText: 'บันทึกการแมพ',
+                  }
+                : {
+                    title: `ลบการผูก LINE ของ ${item.name}?`,
+                    message:
+                      'ลบการผูกทั้งสองสนาม เปิด LIFF อีกครั้งจะเลือกชื่อใหม่ได้ ข้อมูลผู้เล่น บิล และประวัติยังอยู่',
+                    confirmText: 'ลบการผูก LINE',
+                    danger: true,
+                  },
+            );
+            if (!ok) return;
             for (const b of buttons) b.disabled = true;
             try {
               await api(action, {

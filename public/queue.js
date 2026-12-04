@@ -394,7 +394,7 @@
   }
 
   // ---------- events ----------
-  document.addEventListener('click', e => {
+  document.addEventListener('click', async e => {
     const pickBox = e.target.closest('input[data-pick]');
     if (pickBox) {
       if ($('#setupLabels')) courtLabels = $('#setupLabels').value;
@@ -441,7 +441,14 @@
       pid = b.dataset.pid;
     const act = b.dataset.act;
     if (act === 'finish') return openFinish(S.courts[court]);
-    if (act === 'leave' && !confirm(P(pid).name + ' กลับบ้าน? (กดเพิ่มกลับเข้าคิวได้ทีหลัง)'))
+    if (
+      act === 'leave' &&
+      !(await window.SenaConfirm({
+        title: `${P(pid).name} กลับบ้าน?`,
+        message: 'กดเพิ่มกลับเข้าคิวได้ทีหลัง',
+        confirmText: 'นำออกจากคิว',
+      }))
+    )
       return;
     send(act, { court, pid });
   });
@@ -479,8 +486,16 @@
       return toast('คอร์ต ' + label(last) + ' กำลังตีอยู่ จบเกมก่อนแล้วค่อยลดคอร์ต');
     send('removeCourt');
   };
-  $('#endQueue').onclick = () => {
-    if (confirm('ปิดคิววันนี้? (กด "ย้อนกลับ" ได้ถ้ากดผิด)')) send('end');
+  $('#endQueue').onclick = async () => {
+    if (
+      await window.SenaConfirm({
+        title: 'ปิดคิววันนี้?',
+        message: 'กด "ย้อนกลับ" ได้ถ้ากดผิด',
+        confirmText: 'ปิดคิววันนี้',
+        danger: true,
+      })
+    )
+      send('end');
   };
   $('#lvToggle').onclick = () => {
     showLv = !showLv;

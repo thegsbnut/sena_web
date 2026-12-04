@@ -49,13 +49,18 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelector('#clubBrand').textContent = venueLabel.toUpperCase();
     for (const id of ['baselineNote', 'aliasNote'])
       if (document.getElementById(id)) document.getElementById(id).hidden = activeClub === '88';
-    select.onchange = () => {
+    select.onchange = async () => {
       const next = select.value;
       if (next === activeClub) return;
       const historyDirty = document.querySelector('#historyEditor')?.dataset.dirty === '1';
       if (
         ((typeof cloudDirty !== 'undefined' && cloudDirty) || historyDirty) &&
-        !confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากก๊วนนี้เพื่อเปลี่ยนก๊วนหรือไม่?')
+        !(await window.SenaConfirm({
+          title: 'เปลี่ยนก๊วน?',
+          message: 'มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากก๊วนนี้เพื่อเปลี่ยนก๊วนหรือไม่?',
+          confirmText: 'เปลี่ยนก๊วน',
+          danger: true,
+        }))
       ) {
         select.value = activeClub;
         return;

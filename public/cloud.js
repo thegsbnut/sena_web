@@ -92,7 +92,17 @@ function redrawCloud() {
 }
 async function cloudLoad(force = false) {
   if (cloudBusy || (cloudDirty && !force)) return;
-  if (force && cloudDirty && !confirm('โหลดข้อมูลกลางแทนการแก้ไขที่ยังไม่ได้บันทึก?')) return;
+  if (
+    force &&
+    cloudDirty &&
+    !(await window.SenaConfirm({
+      title: 'โหลดข้อมูลกลางแทน?',
+      message: 'การแก้ไขที่ยังไม่ได้บันทึกในเครื่องนี้จะถูกแทนที่',
+      confirmText: 'โหลดข้อมูลกลาง',
+      danger: true,
+    }))
+  )
+    return;
   cloudBusy = true;
   try {
     const r = await venueFetch('/api/state', { cache: 'no-store' }),
@@ -197,9 +207,15 @@ $('#cloudSave').onclick = async () => {
   }
 };
 $('#cloudRefresh').onclick = () => cloudLoad(true);
-$('#cloudImport').onclick = () => {
+$('#cloudImport').onclick = async () => {
   if (!legacyBackup) return alert('ไม่มีข้อมูลเดิมในเบราว์เซอร์นี้');
-  if (!confirm('นำข้อมูลเดิมในเครื่องมาเตรียมแทนข้อมูลกลาง? จากนั้นกดบันทึกขึ้นออนไลน์เพื่อยืนยัน'))
+  if (
+    !(await window.SenaConfirm({
+      title: 'นำข้อมูลเดิมในเครื่องมาใช้?',
+      message: 'จะเตรียมข้อมูลเดิมมาแทนข้อมูลกลาง จากนั้นกดบันทึกขึ้นออนไลน์เพื่อยืนยัน',
+      confirmText: 'นำเข้าข้อมูลเดิม',
+    }))
+  )
     return;
   try {
     let s = JSON.parse(legacyBackup);
@@ -280,7 +296,14 @@ backupFile.onchange = async () => {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.players) || !Array.isArray(data.selected))
       throw Error('ไฟล์สำรองไม่ถูกต้อง');
-    if (!confirm('นำเข้าทั้งรายชื่อ ตาราง และคะแนนจากไฟล์? ต้องกดบันทึกขึ้นออนไลน์อีกครั้ง'))
+    if (
+      !(await window.SenaConfirm({
+        title: 'นำเข้าข้อมูลจากไฟล์?',
+        message: 'จะนำเข้าทั้งรายชื่อ ตาราง และคะแนนจากไฟล์ จากนั้นต้องกดบันทึกขึ้นออนไลน์อีกครั้ง',
+        confirmText: 'นำเข้าข้อมูล',
+        danger: true,
+      }))
+    )
       return;
     state = data;
     redrawCloud();
