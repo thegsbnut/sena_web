@@ -299,6 +299,12 @@
       if (!silent) status(`อัปเดต ${syncTime.format(new Date())} น.`);
       loaded = true;
     } catch (e) {
+      if (!data) {
+        q('#bookingDates').removeAttribute('aria-busy');
+        q('#bookingDates').innerHTML = '';
+        q('#bookingDetail').removeAttribute('aria-busy');
+        q('#bookingDetail').innerHTML = '';
+      }
       status(e.message, true);
     } finally {
       busy = false;
@@ -552,8 +558,11 @@
         .join('') || '<p class="hint">ยังไม่มีประวัติการถอนตัว</p>'
     }<p class="hint">เวลาไทย · ประวัติเริ่มเก็บหลังเปิดใช้ระบบนี้</p></section>`;
   }
+  const bookingSkeletonCard = `<div class="booking-date booking-skeleton" aria-hidden="true"><div class="booking-sk-top"><span class="booking-sk booking-sk-title"></span><span class="booking-sk booking-sk-pill"></span></div><span class="booking-sk booking-sk-sub"></span><div class="booking-sk-bottom"><span class="booking-sk booking-sk-btn"></span><span class="booking-sk booking-sk-btn"></span></div></div>`;
+  const bookingSkeletonHtml = bookingSkeletonCard.repeat(3);
+  const bookingDetailSkeletonHtml = `<div class="booking-detail-skeleton" aria-hidden="true"><span class="booking-sk booking-sk-title"></span><span class="booking-sk booking-sk-sub"></span><span class="booking-sk booking-sk-line"></span><span class="booking-sk booking-sk-line"></span></div>`;
   root.innerHTML = `<div id="bookingLogin" class="booking-login" hidden><div><b id="bookingLoginTitle"></b><small id="bookingLoginText"></small></div><a id="bookingMemberLogin" class="booking-login-cta" href="${html(venueUrl('/liff.html'))}"></a></div>
- <div class="booking-layout"><div><section class="panel booking-dates"><div class="sectionhead"><h2>เลือกวันตีแบด</h2><p id="bookingStatus" class="booking-status" role="status" aria-live="polite"></p><button type="button" class="booking-refresh" id="bookingRefresh" aria-label="อัปเดตคิว" title="อัปเดตคิว">↻</button></div><div class="booking-meta"><p class="hint" id="bookingPattern"></p><a id="bookingVenueMap" class="booking-map-link" target="_blank" rel="noopener noreferrer" hidden>📍 แผนที่สนาม ↗</a></div><div id="bookingFromLine" class="booking-from-line" role="status" hidden><span id="bookingFromLineText"></span><button type="button" id="bookingFromLineClose" aria-label="ปิดแถบนี้">✕</button></div><div id="bookingDates"></div><button type="button" class="secondary booking-more" id="bookingMore" aria-controls="bookingDates" aria-expanded="false" hidden>ดูวันเพิ่มเติม</button><button type="button" class="booking-special-add" id="bookingSpecialAdd" aria-haspopup="dialog" hidden><b aria-hidden="true">+</b>เพิ่มวันตีพิเศษ</button></section>
+ <div class="booking-layout"><div><section class="panel booking-dates"><div class="sectionhead"><h2>เลือกวันตีแบด</h2><p id="bookingStatus" class="booking-status" role="status" aria-live="polite"></p><button type="button" class="booking-refresh" id="bookingRefresh" aria-label="อัปเดตคิว" title="อัปเดตคิว">↻</button></div><div class="booking-meta"><p class="hint" id="bookingPattern"></p><a id="bookingVenueMap" class="booking-map-link" target="_blank" rel="noopener noreferrer" hidden>📍 แผนที่สนาม ↗</a></div><div id="bookingFromLine" class="booking-from-line" role="status" hidden><span id="bookingFromLineText"></span><button type="button" id="bookingFromLineClose" aria-label="ปิดแถบนี้">✕</button></div><div id="bookingDates" aria-busy="true">${bookingSkeletonHtml}</div><button type="button" class="secondary booking-more" id="bookingMore" aria-controls="bookingDates" aria-expanded="false" hidden>ดูวันเพิ่มเติม</button><button type="button" class="booking-special-add" id="bookingSpecialAdd" aria-haspopup="dialog" hidden><b aria-hidden="true">+</b>เพิ่มวันตีพิเศษ</button></section>
  <dialog id="bookingSpecialDialog" class="booking-feedback booking-submit booking-special-dialog" aria-labelledby="bookingSpecialTitle"><form id="bookingSpecialForm"><h2 id="bookingSpecialTitle">⭐ เพิ่มวันตีพิเศษ</h2><p class="hint">ลงชื่อคุณเป็นคนแรกให้ · ขาประจำไม่ถูกลงชื่อให้อัตโนมัติ · ไม่นับเป็นวันแข่ง Cup · 1 วัน = 1 รอบ</p><div class="booking-special-grid"><label>วันที่<input id="specialDate" type="date" required></label><label>ชื่อรายการ<input id="specialTitle" type="text" maxlength="40" required placeholder="เช่น ตีวันเสาร์"></label><label>เริ่ม<input id="specialStart" type="time" required></label><label>สิ้นสุด<input id="specialEnd" type="time" required></label><label class="wide">ชื่อสนาม<input id="specialVenue" type="text" maxlength="60" placeholder="เช่น Smash Arena"></label><label>เลขคอร์ต<input id="specialCourts" type="text" maxlength="80" placeholder="เช่น 3, 4"></label><label>ตัวจริง (4–24 คน)<input id="specialCapacity" type="number" min="4" max="24" required></label><label>จำนวนเกม (1–30)<input id="specialRounds" type="number" min="1" max="30" required></label><label>ลิงก์แผนที่<input id="specialMap" type="url" inputmode="url" maxlength="2048" placeholder="ไม่บังคับ"></label></div><fieldset id="specialPlayersBox" class="booking-special-players"><legend>ลงชื่อให้เลย <small>(ไม่บังคับ)</small></legend><div class="booking-special-pick-head"><input id="specialPlayerSearch" type="search" placeholder="🔍 ค้นหาชื่อ" aria-label="ค้นหาผู้เล่น" autocomplete="off"><span id="specialPickCount" role="status"></span></div><div id="specialPlayers" class="booking-special-pick"></div><p class="hint">เรียงลำดับตามที่กด · เกินจำนวนตัวจริงจะเป็นคิวสำรอง</p></fieldset><p id="bookingSpecialStatus" role="status"></p><div class="actions"><button type="submit" class="primary" id="specialSubmit">สร้างวันตีพิเศษ</button><button type="button" class="secondary" id="specialBack">กลับ</button></div><p id="specialDeleteRow" hidden><button type="button" class="textbtn booking-special-delete" id="specialDelete">ยกเลิกวันตีพิเศษนี้</button> <span id="specialDeleteConfirm" hidden><span id="specialDeleteText"></span> <button type="button" class="secondary" id="specialDeleteYes">ยืนยันยกเลิก</button></span></p></form></dialog>
  <dialog id="bookingCancelDialog" class="booking-feedback" aria-labelledby="bookingCancelTitle" aria-describedby="bookingCancelName bookingCancelDeadline bookingCancelWarning"><h2 id="bookingCancelTitle">ยืนยันถอนตัว</h2><p id="bookingCancelName"></p><p id="bookingCancelDeadline" class="hint"></p><p id="bookingCancelWarning" class="booking-cancel-warning" hidden>⚠ เลยเวลาถอนปลอดภัยแล้ว หากผู้เล่นไม่ครบจนไม่สามารถตีได้ อาจมีค่าใช้จ่าย โดยผู้จัดจะพิจารณาอีกครั้ง</p><p id="bookingCancelStatus" role="status"></p><div class="actions"><button type="button" class="primary" id="bookingCancelConfirm">ยืนยันถอนตัว</button><button type="button" class="secondary" id="bookingCancelBack">กลับ</button></div></dialog>
  <dialog id="bookingSponsorDialog" class="booking-feedback booking-submit booking-sponsor-dialog" aria-labelledby="bookingSponsorTitle"><form id="bookingSponsorForm"><h2 id="bookingSponsorTitle">🎁 สปอนเซอร์</h2><label for="sponsorPrize">ของรางวัล</label><input id="sponsorPrize" type="text" maxlength="60" required placeholder="เช่น ลูกแบด 1 หลอด"><fieldset class="booking-sponsor-awards"><legend>มอบให้</legend>${sponsorAwards.map(([value, label]) => `<label><input type="radio" name="sponsorAward" value="${value}"><span>${label}</span></label>`).join('')}</fieldset><input id="sponsorAwardNote" type="text" maxlength="30" placeholder="เช่น คนตบแรงสุด" aria-label="มอบให้ใคร" hidden><label for="sponsorMessage">ข้อความถึงเพื่อนๆ <small>(ไม่ใส่ก็ได้)</small></label><input id="sponsorMessage" type="text" maxlength="60" placeholder="เช่น สู้ๆ นะทุกคน"><div id="sponsorNameField" hidden><label for="sponsorDisplayName">ชื่อผู้สนับสนุน</label><input id="sponsorDisplayName" type="text" maxlength="30"><p class="hint" id="sponsorNameHint"></p></div><label class="booking-check" id="sponsorNotifyRow"><input type="checkbox" id="sponsorNotify" checked> แจ้งเข้ากลุ่ม LINE ของก๊วน</label><p id="bookingSponsorStatus" role="status"></p><div class="actions"><button type="submit" class="primary" id="sponsorSubmit">ยืนยันเป็นสปอนเซอร์</button><button type="button" class="secondary" id="sponsorBack">กลับ</button></div><p id="sponsorDeleteRow" hidden><button type="button" class="textbtn" id="sponsorDelete">ยกเลิกการเป็นสปอนเซอร์</button> <span id="sponsorDeleteConfirm" hidden>แน่ใจไหม? <button type="button" class="secondary" id="sponsorDeleteYes">ยืนยันยกเลิก</button></span></p></form></dialog>
@@ -573,7 +582,7 @@
  <p id="bookingLineSetupStatus" role="status" class="hint"></p>
  </details>
  <form id="bookingSettings"></form></details></div>
- <div id="bookingInlineDetails"><div id="bookingDetailPanels"><section class="panel booking-detail"><div class="sectionhead"><h2>คิวลงคอร์ต</h2><span id="bookingDetailBadge" class="booking-chip"></span></div><div id="bookingDetail"></div></section><section class="panel booking-matches"><div class="sectionhead"><h2>⚡ ตารางพร้อมลุย</h2><span class="booking-chip">จัดคู่อัตโนมัติ</span></div><div id="bookingSchedule"></div></section></div></div></div>
+ <div id="bookingInlineDetails"><div id="bookingDetailPanels"><section class="panel booking-detail"><div class="sectionhead"><h2>คิวลงคอร์ต</h2><span id="bookingDetailBadge" class="booking-chip"></span></div><div id="bookingDetail" aria-busy="true">${bookingDetailSkeletonHtml}</div></section><section class="panel booking-matches"><div class="sectionhead"><h2>⚡ ตารางพร้อมลุย</h2><span class="booking-chip">จัดคู่อัตโนมัติ</span></div><div id="bookingSchedule"></div></section></div></div></div>
  <dialog id="bookingDetailsDialog" class="booking-details-dialog" aria-labelledby="bookingDetailsTitle" aria-describedby="bookingDetailsMeta">
  <header class="booking-details-header">
  <div><h2 id="bookingDetailsTitle">รายละเอียด / ถอนตัว</h2><p id="bookingDetailsMeta"></p></div>
@@ -671,6 +680,7 @@
   meSheet.setAttribute('aria-labelledby', 'meSheetName');
   document.body.append(meSheet);
   let promptpayCache = null;
+  let leaderboardLoading = false;
   const myPlayer = () =>
     (data?.member?.playerId && data.roster.find(p => p.id === data.member.playerId)) || null;
   function renderProfile() {
@@ -690,7 +700,8 @@
     if (meSheet.open) fillSheet();
   }
   // Stats come from data the page already has: booking sessions, the bills-tab count
-  // (next-shell.js) and the leaderboard snapshot (leaderboard.js). No extra requests.
+  // (next-shell.js) and the leaderboard snapshot (leaderboard.js). When the leaderboard
+  // tab has not been opened yet, opening the sheet loads the snapshot on demand.
   function myStats(me) {
     const now = data.sessions
       .filter(s => !s.started && !s.skipped)
@@ -704,12 +715,15 @@
     const due = window.SenaBillsDue;
     const bills = typeof due !== 'number' ? '—' : due > 0 ? `ค้าง ${due} บิล` : 'ไม่มี ✓';
     const key = me.name.trim().toLowerCase();
-    const row = window.SenaLeaderboardSnapshot?.standings?.find(
-      p => p.name.trim().toLowerCase() === key,
-    );
-    const cup = row
-      ? `อันดับ ${row.position} · 👑 ${row.crown || 0} · 💩 ${row.poo || 0}`
-      : 'ยังไม่มีสถิติ';
+    const snap = window.SenaLeaderboardSnapshot;
+    const row = snap?.standings?.find(p => p.name.trim().toLowerCase() === key);
+    const cup = !snap
+      ? leaderboardLoading
+        ? 'กำลังโหลด…'
+        : '—'
+      : row
+        ? `อันดับ ${row.position} · 👑 ${row.crown || 0} · 💩 ${row.poo || 0}`
+        : 'ยังไม่มีสถิติ';
     return { booked, bills, due: typeof due === 'number' && due > 0, cup };
   }
   const shortDate = d =>
@@ -751,9 +765,19 @@
   }
   meChip?.addEventListener('click', () => {
     if (!myPlayer()) return;
+    if (!window.SenaLeaderboardSnapshot && !leaderboardLoading && window.SenaLeaderboardReload) {
+      leaderboardLoading = true;
+      Promise.resolve(window.SenaLeaderboardReload()).finally(() => {
+        leaderboardLoading = false;
+        if (meSheet.open) fillSheet();
+      });
+    }
     fillSheet();
     meSheet.showModal();
     if (promptpayCache === null) loadPromptpay();
+  });
+  window.addEventListener('sena:leaderboard', () => {
+    if (meSheet.open) fillSheet();
   });
   meSheet.addEventListener('click', async e => {
     if (e.target === meSheet || e.target.closest('[data-me-close]')) return meSheet.close();
@@ -966,6 +990,7 @@
         ? `ดูวันเพิ่มเติม · 🏆 ${cupName}`
         : 'ดูวันเพิ่มเติม';
     const visibleSessions = showAllDates ? sessions : sessions.slice(0, 3);
+    q('#bookingDates').removeAttribute('aria-busy');
     q('#bookingDates').innerHTML = sessions.length
       ? visibleSessions
           .map(s => {
@@ -1101,6 +1126,7 @@
       status('เบราว์เซอร์ไม่ให้เก็บรหัสจัดการการจอง กรุณาเปิดเว็บใน Safari / Chrome โดยตรง', true);
   }
   function renderDetail() {
+    q('#bookingDetail').removeAttribute('aria-busy');
     const s = data.sessions.find(s => s.id === focusId);
     const sessionTime = s
       ? `${s.start}–${s.end} น.${courtSuffix(s)}${s.cancelled ? ' • ยกเลิกแล้ว' : s.skipped ? ' • งดรับจองวันหยุด' : s.closed ? ' • ปิดรับจอง' : ''}`

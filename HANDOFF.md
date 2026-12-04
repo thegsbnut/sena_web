@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-03 (main หลัง merge `claude/tender-knuth-fo17do`): `npm test` 432/432 · build / format:check ผ่าน
+- 2026-12-03 (main หลัง merge `feat/lazy-tabs-and-skeletons`): `npm test` 437/437 · build / format:check ผ่าน

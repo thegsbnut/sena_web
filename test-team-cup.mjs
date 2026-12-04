@@ -501,3 +501,97 @@ test('a test cup posts nothing to LINE and cannot be saved to the leaderboard', 
   // a real (non-test) team cup with another id still saves
   assert.equal((await save('real-cup')).status, 200);
 });
+
+test('team-cup.js lazy-loads on Cup tab click and only refreshes on focus when #cup is visible', async () => {
+  const { readFileSync } = await import('node:fs');
+  const vm = await import('node:vm');
+  const makeEl = (extra = {}) => {
+    const clickListeners = [];
+    return {
+      hidden: false,
+      innerHTML: '',
+      textContent: '',
+      className: '',
+      id: '',
+      classList: { toggle() {} },
+      setAttribute() {},
+      after() {},
+      addEventListener(type, fn) {
+        if (type === 'click') clickListeners.push(fn);
+      },
+      click() {
+        for (const fn of clickListeners) fn({ target: this });
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      ...extra,
+    };
+  };
+  const cupIntro = makeEl({ textContent: 'intro' });
+  const panel = makeEl({
+    querySelector: sel => (sel === ':scope > p' ? cupIntro : makeEl()),
+  });
+  const cupSection = makeEl({
+    hidden: true,
+    querySelector: sel => (sel === ':scope > .panel' ? panel : null),
+  });
+  const cupTab = makeEl();
+  const winListeners = new Map();
+  const fetches = [];
+  let resolveFetch;
+  const responses = [
+    () => new Promise(resolve => (resolveFetch = resolve)),
+    () => ({ cup: { status: 'setup' }, revision: 2, canEdit: false }),
+  ];
+  const sandbox = {
+    document: {
+      querySelector: sel =>
+        sel === '#cup' ? cupSection : sel === '[data-tab="cup"]' ? cupTab : makeEl(),
+      createElement: () => makeEl(),
+    },
+    navigator: { userAgent: '' },
+    clubStorage: k => k,
+    localStorage: { getItem: () => null, setItem() {} },
+    venueFetch: async path => {
+      fetches.push(path);
+      const next = responses.shift();
+      const body = typeof next === 'function' ? await next() : (next ?? {});
+      return { ok: !body.error, json: async () => body };
+    },
+    Intl,
+    Date,
+    console,
+  };
+  sandbox.window = sandbox;
+  sandbox.SenaTeamCup = R;
+  sandbox.addEventListener = (type, fn) => {
+    if (!winListeners.has(type)) winListeners.set(type, []);
+    winListeners.get(type).push(fn);
+  };
+  const emitFocus = () => {
+    for (const fn of winListeners.get('focus') || []) fn();
+  };
+
+  vm.default.runInNewContext(readFileSync('./public/team-cup.js', 'utf8'), sandbox);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(fetches.length, 0);
+
+  // Focus while #cup is hidden does not trigger a fetch.
+  emitFocus();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(fetches.length, 0);
+
+  // Clicking Cup tab twice while in-flight triggers a single /api/teamcup fetch.
+  cupSection.hidden = false;
+  cupTab.click();
+  cupTab.click();
+  assert.equal(fetches.length, 1);
+  resolveFetch({ cup: { status: 'setup' }, revision: 1, canEdit: false });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(fetches.length, 1);
+
+  // Focus while #cup is visible and in team mode refreshes /api/teamcup.
+  emitFocus();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(fetches.length, 2);
+});

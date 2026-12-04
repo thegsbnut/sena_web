@@ -108,23 +108,33 @@
         ? '<div class="panel">ยังไม่มีประวัติ 88 Cup • เริ่มบันทึกการแข่งขันแรกได้เลย</div>'
         : '<div class="panel">ยังไม่มีผลแยกรายการ • สถิติจากภาพเก็บเป็นยอดสะสมตั้งต้นแล้ว</div>';
   }
+  let loading = null;
   window.SenaLeaderboardReload = () => load().catch(error => status(error.message));
-  async function load() {
-    const res = await venueFetch('/api/leaderboard', { cache: 'no-store' }),
-      body = await res.json();
-    if (!res.ok) throw Error(body.error);
-    data = body;
-    draw();
-    window.SenaLeaderboardSnapshot = {
-      history: data.history,
-      standings: data.standings,
-      me: data.me || null,
-    };
-    window.dispatchEvent(
-      new CustomEvent('sena:leaderboard', { detail: window.SenaLeaderboardSnapshot }),
-    );
-    // Loaded fine: no caption (the line only shows progress and errors).
-    status('');
+  function load() {
+    if (loading) return loading;
+    if (!window.SenaLeaderboardSnapshot) status('กำลังโหลดสถิติ…');
+    loading = (async () => {
+      try {
+        const res = await venueFetch('/api/leaderboard', { cache: 'no-store' }),
+          body = await res.json();
+        if (!res.ok) throw Error(body.error);
+        data = body;
+        draw();
+        window.SenaLeaderboardSnapshot = {
+          history: data.history,
+          standings: data.standings,
+          me: data.me || null,
+        };
+        window.dispatchEvent(
+          new CustomEvent('sena:leaderboard', { detail: window.SenaLeaderboardSnapshot }),
+        );
+        // Loaded fine: no caption (the line only shows progress and errors).
+        status('');
+      } finally {
+        loading = null;
+      }
+    })();
+    return loading;
   }
   function openEditor(record = null, current = false) {
     if (!data.canEdit) return;
@@ -395,7 +405,7 @@
       event => status('กรอกข้อมูลให้ครบ: ' + event.target.validationMessage),
       true,
     );
-  load().catch(e => status(e.message));
+  if (!section.hidden) load().catch(e => status(e.message));
 })();
 // A Team Cup in the history list: champion team, wins and the Final. Its scores are fixed
 // in the Cup page before saving, so there is no edit button (the manual form is Duo only).

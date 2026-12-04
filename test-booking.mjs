@@ -1391,8 +1391,8 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-date-bottom \.booking-withdraw-action\s*\{/);
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
-  assert.match(courtHtml, /\/booking\.css\?v=20261203-noticestatus/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261203-noticestatus/);
+  assert.match(courtHtml, /\/booking\.css\?v=20261203-lazyskeleton/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261203-lazyskeleton/);
   assert.match(
     css,
     /\.booking-special-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/,
@@ -1713,4 +1713,29 @@ test('special day: changing its time or venue tags the list; other edits post no
   assert.equal(notice.kind, 'specialChange');
   assert.equal(notice.payload.sessionId, f.free);
   assert.deepEqual(notice.payload.playerIds, ['p3']);
+});
+
+test('booking UI shows initial loading skeletons, clears on error, and lazy-loads leaderboard from profile sheet', () => {
+  const js = readFileSync(new URL('./public/booking.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('./public/booking.css', import.meta.url), 'utf8');
+  const courtHtml = readFileSync(new URL('./public/court.html', import.meta.url), 'utf8');
+
+  assert.match(js, /<div id="bookingDates" aria-busy="true">\$\{bookingSkeletonHtml\}<\/div>/);
+  assert.match(
+    js,
+    /<div id="bookingDetail" aria-busy="true">\$\{bookingDetailSkeletonHtml\}<\/div>/,
+  );
+  assert.match(js, /if \(!data\) \{\s*q\('#bookingDates'\)\.removeAttribute\('aria-busy'\);/);
+  assert.match(
+    js,
+    /q\('#bookingDates'\)\.removeAttribute\('aria-busy'\);[\s\S]*q\('#bookingDetail'\)\.removeAttribute\('aria-busy'\);/,
+  );
+  assert.match(
+    js,
+    /!window\.SenaLeaderboardSnapshot && !leaderboardLoading && window\.SenaLeaderboardReload/,
+  );
+  assert.match(css, /\.booking-skeleton\s*\{/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.booking-sk\s*\{/);
+  assert.match(courtHtml, /leaderboard\.js\?v=20261203-lazyskeleton/);
+  assert.match(courtHtml, /team-cup\.js\?v=20261203-lazyskeleton/);
 });
