@@ -3,7 +3,7 @@
   // Lines anyone may pick in the job picker.
   const CHOOSABLE = ['red', 'green', 'yellow', 'pink', 'blue', 'teal'];
   // Lines only an organizer can grant (table player_job_grants); never a default.
-  const EXCLUSIVE_LINES = ['snow', 'demon', 'gacha', 'nemesis', 'care', 'bug', 'pete', 'gojo'];
+  const EXCLUSIVE_LINES = ['snow', 'demon', 'gacha', 'nemesis', 'care', 'bug', 'pete'];
   // Every line that has badge art.
   const LINES = [...CHOOSABLE, ...EXCLUSIVE_LINES];
   const isExclusive = line => EXCLUSIVE_LINES.includes(line);

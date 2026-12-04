@@ -1588,10 +1588,6 @@ main:has(#booking:not([hidden])) > .venue-picker small {
   border-color: #7fb8ff;
   background: linear-gradient(180deg, #eaf4ff, #fffef7);
 }
-.job-picker-grid button.is-gojo {
-  border-color: #a855f7;
-  background: linear-gradient(180deg, #f3e8ff, #eef7ff);
-}
 .job-grant-list {
   margin: 0 0 12px;
 }
