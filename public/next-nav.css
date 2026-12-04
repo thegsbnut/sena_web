@@ -3,6 +3,7 @@ body.nxc main {
   padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 body.nxc nav.next-tabbar {
+  --nav-pad-b: 8px;
   position: fixed;
   left: 0;
   right: 0;
@@ -14,7 +15,8 @@ body.nxc nav.next-tabbar {
   gap: 0;
   margin: 0;
   padding: 6px max(6px, env(safe-area-inset-right, 0px))
-    calc(8px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    calc(var(--nav-pad-b) + env(safe-area-inset-bottom, 0px))
+    max(6px, env(safe-area-inset-left, 0px));
   background: #102219;
   border: 0;
   border-top: 2px solid var(--lime);
@@ -85,8 +87,8 @@ body.nxc #booking:has(.booking-action:not([hidden])) {
 /* Bills tab: the bills page runs in a frame that fills the screen above the bottom menu. */
 body.nxc #bills:not([hidden]) {
   position: fixed;
-  inset: var(--head-h, 0px) 0 var(--nav-h, 66px) 0;
-  z-index: 101;
+  inset: var(--head-h, 0px) 0 calc(var(--nav-h, 66px) + env(safe-area-inset-bottom, 0px)) 0;
+  z-index: 98;
   margin: 0;
   padding: 0;
   background: #0b1c15;

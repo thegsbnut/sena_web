@@ -512,7 +512,10 @@ test('bills tab frame starts below the court header so the brand and profile chi
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('./public/next-nav.css', import.meta.url), 'utf8');
   const shell = readFileSync(new URL('./public/next-shell.js', import.meta.url), 'utf8');
-  assert.match(css, /inset: var\(--head-h, 0px\) 0 var\(--nav-h, 66px\) 0;/);
+  assert.match(
+    css,
+    /inset:\s*var\(--head-h, 0px\) 0 calc\(var\(--nav-h, 66px\) \+ env\(safe-area-inset-bottom, 0px\)\) 0;/,
+  );
   assert.match(shell, /'--head-h'/);
 });
 
