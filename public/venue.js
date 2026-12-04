@@ -41,6 +41,25 @@ function venueText(text) {
     : text;
 }
 let leavingClub = false;
+async function switchClub(next, hash = '') {
+  next = next === '88' ? '88' : 'sena';
+  if (next === activeClub) return false;
+  const historyDirty = document.querySelector('#historyEditor')?.dataset.dirty === '1';
+  if (
+    ((typeof cloudDirty !== 'undefined' && cloudDirty) || historyDirty) &&
+    !(await window.SenaConfirm({
+      title: 'เปลี่ยนก๊วน?',
+      message: 'มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากก๊วนนี้เพื่อเปลี่ยนก๊วนหรือไม่?',
+      confirmText: 'เปลี่ยนก๊วน',
+      danger: true,
+    }))
+  )
+    return false;
+  leavingClub = true;
+  // Reload the document to discard in-flight responses belonging to the previous club.
+  location.href = venueUrl('/court' + (hash ? '#' + hash.replace(/^#/, '') : ''), next);
+  return true;
+}
 document.addEventListener('DOMContentLoaded', () => {
   const select = document.querySelector('#clubSelect');
   if (select) {
@@ -50,24 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const id of ['baselineNote', 'aliasNote'])
       if (document.getElementById(id)) document.getElementById(id).hidden = activeClub === '88';
     select.onchange = async () => {
-      const next = select.value;
-      if (next === activeClub) return;
-      const historyDirty = document.querySelector('#historyEditor')?.dataset.dirty === '1';
-      if (
-        ((typeof cloudDirty !== 'undefined' && cloudDirty) || historyDirty) &&
-        !(await window.SenaConfirm({
-          title: 'เปลี่ยนก๊วน?',
-          message: 'มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากก๊วนนี้เพื่อเปลี่ยนก๊วนหรือไม่?',
-          confirmText: 'เปลี่ยนก๊วน',
-          danger: true,
-        }))
-      ) {
-        select.value = activeClub;
-        return;
-      }
-      leavingClub = true;
-      // Reload the document to discard in-flight responses belonging to the previous club.
-      location.href = venueUrl('/court', next);
+      if (!(await switchClub(select.value))) select.value = activeClub;
     };
   }
   function labels() {
