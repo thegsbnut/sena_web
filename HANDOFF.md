@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-03 (main หลัง merge `feat/badge-cache-and-confirm-dialog`): `npm test` 444/444 · build / format:check ผ่าน
+- 2026-12-03 (main หลัง merge `feat/larger-flex-badges`): `npm test` 445/445 · build / format:check ผ่าน

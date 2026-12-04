@@ -26,6 +26,9 @@ const GREY = '#8A8F98',
 // Keeps one bubble well under LINE's 30 KB bubble / 50 KB carousel limits.
 const MAX_CONFIRMED = 30,
   MAX_WAITLIST = 10;
+// Badge width/height in roster and bill cards (PNG is 86×86 px; 32px keeps the
+// circular emblem and Lv.3 stars readable in a 2-column mega bubble).
+export const BADGE_SIZE = '32px';
 
 const clean = value =>
   String(value ?? '')
@@ -72,26 +75,35 @@ function people(data, session, status, highlight) {
 }
 
 function cell(person, n, origin, color) {
-  const spans = [
-    person.award && { type: 'span', text: person.award + ' ' },
-    {
-      type: 'span',
-      text: person.label,
-      ...(person.mark ? { weight: 'bold', color } : {}),
-    },
-    person.mark && { type: 'span', text: ' ' + person.mark },
-  ].filter(Boolean);
-  return {
-    type: 'box',
-    layout: 'baseline',
-    spacing: 'xs',
-    flex: 1,
-    contents: [
+  const nameProps = { size: 'sm', wrap: true, flex: 1 };
+  const name = clean(person.label) || ' ';
+  const labelNode =
+    person.award || person.mark
+      ? {
+          type: 'text',
+          text: name,
+          contents: [
+            person.award && { type: 'span', text: person.award + ' ' },
+            {
+              type: 'span',
+              text: name,
+              ...(person.mark ? { weight: 'bold', color } : {}),
+            },
+            person.mark && { type: 'span', text: ' ' + person.mark },
+          ].filter(Boolean),
+          ...nameProps,
+        }
+      : text(person.label, nameProps);
+  return hbox(
+    [
       text(String(n), { size: 'xxs', color: GREY, flex: 0 }),
-      { type: 'icon', url: badgeImage(origin, person.badge), size: '20px' },
-      { type: 'text', text: person.label, contents: spans, size: 'sm', wrap: true, flex: 1 },
+      // image (not icon) in a horizontal box centers vertically beside the name;
+      // aspectRatio ('1:1') and aspectMode ('fit') are LINE's defaults.
+      { type: 'image', url: badgeImage(origin, person.badge), size: BADGE_SIZE, flex: 0 },
+      labelNode,
     ],
-  };
+    { spacing: 'xs', alignItems: 'center', flex: 1 },
+  );
 }
 
 // Two names per row, numbered in booking order (1 2 / 3 4 / …).
@@ -107,7 +119,7 @@ function grid(list, origin, color, max) {
             ? cell(shown[i + 1], i + 2, origin, color)
             : vbox([{ type: 'filler' }], { flex: 1 }),
         ],
-        { spacing: 'md' },
+        { spacing: 'sm', alignItems: 'flex-start' },
       ),
     );
   if (list.length > max)
