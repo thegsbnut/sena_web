@@ -9,7 +9,7 @@ import { billingLineMessages } from './billing.js';
 import { groupMentionTarget } from './line-mentions.js';
 import { createNotice, noticeDay } from './line-notices.js';
 import { holidayOn } from './booking-holidays.js';
-import { badgeImage, rosterBubble } from './line-roster-card.js';
+import { BADGE_SIZE, badgeImage, flexMessage, rosterBubble } from './line-roster-card.js';
 import { owedMessage, paidBubble } from './line-bill-card.js';
 import {
   cupResultBubble,
@@ -1509,8 +1509,58 @@ test('roster cards show badges, only the latest Cup 🥇 and 💩, guests and wh
     'https://x.test/badges/novice.png',
     'https://x.test/badges/pink-3-0.png',
   ]);
+  const rows = bubble.body.contents.slice(3, 6);
+  assert.equal(rows.length, 3);
+  for (const r of rows) {
+    assert.equal(r.layout, 'horizontal');
+    assert.equal(r.alignItems, 'flex-start');
+    assert.equal(r.contents.length, 2);
+  }
+  const cells = rows.flatMap(r => r.contents).slice(0, 5);
+  assert.equal(BADGE_SIZE, '32px');
+  for (const c of cells) {
+    assert.equal(c.layout, 'horizontal');
+    assert.equal(c.alignItems, 'center');
+    assert.equal(c.contents[1].type, 'image');
+    assert.equal(c.contents[1].size, '32px');
+    assert.equal(c.contents[1].flex, 0);
+  }
   assert.equal(bubble.footer.contents[0].action.uri, 'https://x.test/court#booking');
   assert.deepEqual(flexProblems(bubble), []);
+});
+
+test('full 30+10 roster card and 2-club carousel stay well inside LINE size limits', () => {
+  const roster = Array.from({ length: 40 }, (_, i) => ({
+    id: 'p' + i,
+    name: 'ผู้เล่นทดสอบคนที่' + (i + 1),
+    award: i === 0 ? '🥇' : i === 39 ? '💩' : '',
+    badge: { line: 'nemesis', plays: 180 },
+  }));
+  const session = {
+    date: '2026-11-21',
+    start: '18:00',
+    end: '21:00',
+    capacity: 30,
+    confirmedCount: 30,
+    waitlistCount: 10,
+    courtNumbers: '1-4',
+    registrations: roster.map((p, i) => ({
+      playerId: p.id,
+      status: i < 30 ? 'confirmed' : 'waitlist',
+      position: i + 1,
+    })),
+  };
+  const bubble = rosterBubble({ roster }, 'sena', session, {
+    origin: 'https://sena-web.example.workers.dev',
+    bookUrl: 'https://liff.line.me/1234567890-abcdefgh',
+    updated: '19:30',
+  });
+  const bubbleBytes = new TextEncoder().encode(JSON.stringify(bubble)).length;
+  const carousel = flexMessage([bubble, bubble], 'รายชื่อเสนา · รายชื่อ 88');
+  const carouselBytes = new TextEncoder().encode(JSON.stringify(carousel.contents)).length;
+  assert(bubbleBytes < 30000, `bubble too large: ${bubbleBytes}`);
+  assert(carouselBytes < 50000, `carousel too large: ${carouselBytes}`);
+  assert.deepEqual(flexProblems(carousel.contents), []);
 });
 
 test('a roster card LINE rejects is resent once as plain text; an expired token is not', async t => {
@@ -1671,6 +1721,18 @@ test('bill summary cards show each person with badge, latest 🥇/💩, amount a
     'https://x.test/badges/red-3-2.png',
     'https://x.test/badges/green-1.png',
   ]);
+  const paidRows = bubble.body.contents[3].contents.slice(1, 5);
+  assert.deepEqual(
+    paidRows.slice(0, 2).map(r => r.contents[0]),
+    [
+      { type: 'image', url: 'https://x.test/badges/red-3-2.png', size: '32px', flex: 0 },
+      { type: 'image', url: 'https://x.test/badges/green-1.png', size: '32px', flex: 0 },
+    ],
+  );
+  for (const r of paidRows.slice(2)) {
+    assert.equal(r.contents[0].width, '32px');
+    assert.equal(r.contents[0].height, '32px');
+  }
   // A huge bill stays inside LINE's 30 KB bubble limit.
   const many = {
     ...info,
@@ -1961,6 +2023,15 @@ test('outstanding-bill cards list each person owing, tag failures and cash waiti
   assert.deepEqual(JSON.stringify(badged).match(/https:\/\/x\.test\/badges\/[\w-]+\.png/g), [
     badgeImage('https://x.test', { line: 'green', plays: 40 }),
   ]);
+  const owedPanelRows = badged.body.contents[3].contents.slice(1, 3);
+  assert.deepEqual(owedPanelRows[0].contents[0], {
+    type: 'image',
+    url: badgeImage('https://x.test', { line: 'green', plays: 40 }),
+    size: '32px',
+    flex: 0,
+  });
+  assert.equal(owedPanelRows[1].contents[0].width, '32px');
+  assert.equal(owedPanelRows[1].contents[0].height, '32px');
   assert.match(flexText(badged), /🥇 Champ 120 บ\.\nG Guest 120 บ\./);
   // A line that covers several people (host + guest) counts every one of them.
   const hosted = owedMessage(

@@ -2,7 +2,7 @@
 // amount on a gradient price tag, one chick per person (mint = paid, faded = not
 // yet), then the names. Pure functions; mascot images live in public/mascot/.
 // LINE rules kept: icons only inside baseline boxes, no absolute positioning.
-import { badgeImage } from './line-roster-card.js';
+import { BADGE_SIZE, badgeImage } from './line-roster-card.js';
 
 // Bump when a file in public/mascot/ changes: LINE caches images by URL.
 const MASCOT_VERSION = '1';
@@ -176,8 +176,8 @@ function chicks(paid, total, t, origin) {
 }
 const avatar = (name, i) =>
   vbox([text(initial(name), { size: 'xs', weight: 'bold', color: INK, align: 'center' })], {
-    width: '28px',
-    height: '28px',
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
     cornerRadius: 'xxl',
     backgroundColor: AVATARS[i % AVATARS.length],
     justifyContent: 'center',
@@ -186,10 +186,7 @@ const avatar = (name, i) =>
 // Players show their job badge; guests and people not in the roster get a round initial.
 const lead = (p, origin, index) =>
   p.badge
-    ? box('baseline', [{ type: 'icon', url: badgeImage(origin, p.badge), size: '22px' }], {
-        width: '28px',
-        flex: 0,
-      })
+    ? { type: 'image', url: badgeImage(origin, p.badge), size: BADGE_SIZE, flex: 0 }
     : avatar(p.name, index);
 const nameText = (spans, plain) => ({
   type: 'text',
