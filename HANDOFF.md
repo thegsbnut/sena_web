@@ -4,7 +4,7 @@
 **ไฟล์นี้เก็บเฉพาะสถานะงานที่ยังไม่จบ (สั้นที่สุด ≤ ~20 บรรทัด — hook โหลดทุก session; ขั้นตอนลองยาวๆ ใส่ `docs/PENDING-TESTS.md`):** งานที่เสร็จแล้วให้ลบออก (ประวัติอยู่ใน git log) · ข้อควรรู้ถาวรอยู่ `CLAUDE.md` · งานค้างระยะยาวอยู่ `docs/BACKLOG.md` · วิธีดู production/ทดสอบ อยู่ `docs/DEV-NOTES.md`
 
 ## บน staging รอทดสอบ (branch · สิ่งที่เปลี่ยน · ขั้นตอนลองบนมือถือ/ห้องเทส)
-- `fix/liff-bills-tabbar-overlap` · แก้แท็บ `#bills` ทับปุ่มเมนูล่างเมื่อเปิดจากเมนู "เก็บเงิน" (หรือลิงก์บิล) ใน LINE LIFF บน iPhone (ให้ CSS บวก `env(safe-area-inset-bottom)` สด, ลด `z-index` ของ `#bills` ต่ำกว่า `.next-tabbar`, และอัปเดต `--nav-h`/`--head-h` เมื่อ layout เปลี่ยน) · ลอง: กด "เก็บเงิน" (Sena หรือ 88) จากเมนู Badbot ใน LINE บน iPhone → ปุ่มแทบล่างทั้ง 5 แท็บพร้อมไอคอนและเส้นขอบสีเขียวมะนาวขึ้นครบไม่โดนทับ, กด "← กลับหน้าบิล" ยังไม่โดนทับ, สลับไปแท็บ "จองคิว" แล้วกดกลับมาแท็บ "บิล" พอดีไม่มีช่องว่างและไม่โดนทับ
+- (ไม่มี)
 
 ## งานที่ขึ้น main แล้วแต่ยังไม่ได้ลองบน LINE/มือถือจริง (ขั้นตอนลอง: `docs/PENDING-TESTS.md`)
 - 2026-12-03 `claude/tender-knuth-fo17do` · จองแล้ว Badbot แจ้งในกลุ่ม + กล่องสถานะ/ปุ่มส่งอีกครั้ง
@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-04 (`fix/liff-bills-tabbar-overlap`): `npm test` 448/448 · build / format:check ผ่าน
+- 2026-12-04 (main หลัง merge `fix/liff-bills-tabbar-overlap`): `npm test` 448/448 · build / format:check ผ่าน
