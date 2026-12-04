@@ -1445,7 +1445,7 @@ test('a resend-slip code tags the payer with the link; it stays quiet once they 
 
 test('roster cards pick the pre-rendered badge picture for each job level', () => {
   const o = 'https://x.test';
-  assert.equal(badgeImage(o, null), o + '/badges/blank.png');
+  assert.equal(badgeImage(o, null), o + '/badges/novice.png');
   assert.equal(badgeImage(o, { line: 'red', plays: 4 }), o + '/badges/novice.png');
   assert.equal(badgeImage(o, { line: 'red', plays: 5 }), o + '/badges/red-1.png');
   assert.equal(badgeImage(o, { line: 'pink', plays: 15 }), o + '/badges/pink-2.png');
@@ -1505,7 +1505,7 @@ test('roster cards show badges, only the latest Cup 🥇 and 💩, guests and wh
   assert.deepEqual(icons, [
     'https://x.test/badges/red-3-2.png',
     'https://x.test/badges/green-1.png',
-    'https://x.test/badges/blank.png',
+    'https://x.test/badges/novice.png',
     'https://x.test/badges/novice.png',
     'https://x.test/badges/pink-3-0.png',
   ]);
