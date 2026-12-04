@@ -1,0 +1,102 @@
+/* App-styled confirmation dialog matching SENA Court's .booking-feedback theme. */
+.sena-confirm-dialog {
+  width: min(92vw, 400px);
+  max-width: 400px;
+  margin: auto;
+  padding: 22px;
+  border: 2px solid #729849;
+  border-radius: 16px;
+  background: #f6f2dd;
+  color: #112a20;
+  box-shadow: 0 16px 48px #001a1166;
+  font:
+    15px/1.6 system-ui,
+    -apple-system,
+    'Tahoma',
+    sans-serif;
+  animation: senaConfirmIn 0.16s ease-out;
+}
+.sena-confirm-dialog::backdrop {
+  background: #001c17b3;
+}
+.sena-confirm-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #112a20;
+}
+.sena-confirm-message {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-line;
+  color: #274439;
+}
+.sena-confirm-message:empty {
+  display: none;
+}
+.sena-confirm-warning {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbe3dc;
+  border: 1px solid #e5b7a8;
+  color: #8a2a1a;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.sena-confirm-warning[hidden] {
+  display: none;
+}
+.sena-confirm-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.sena-confirm-actions button {
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sena-confirm-ok {
+  background: #dbfa30;
+  color: #102219;
+  border: 1.5px solid #445321;
+  font-weight: 800;
+}
+.sena-confirm-ok.is-danger {
+  background: #b63f43;
+  color: #fff;
+  border: 1.5px solid #85232b;
+}
+.sena-confirm-cancel {
+  background: #ecebdf;
+  color: #173f35;
+  border: 1px solid #b9c6ad;
+  font-weight: 700;
+}
+.sena-confirm-actions button:focus-visible {
+  outline: 2px solid #173f35;
+  outline-offset: 2px;
+}
+@keyframes senaConfirmIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sena-confirm-dialog {
+    animation: none;
+  }
+}

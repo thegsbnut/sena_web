@@ -34,6 +34,13 @@
     if (!response.ok) throw Object.assign(Error(result.error), { code: result.code, result });
     return result;
   }
+  const askConfirm = opts =>
+    window.SenaConfirm
+      ? window.SenaConfirm(opts)
+      : Promise.resolve(
+          confirm([opts.title, opts.message, opts.warning].filter(Boolean).join('\n')),
+        );
+
   // Saving a cup asks the server to check the names. A spelling it has never seen is
   // usually a typo of a known player (Bo/Beau): offer the close names to swap in, or
   // confirm it is a new / former player. The swap edits the teams in place, so the
@@ -44,15 +51,30 @@
     } catch (error) {
       if (error.code !== 'UNKNOWN_NAMES') throw error;
       for (const { name, suggestions } of error.result.unknown) {
-        const pick = suggestions.find(suggestion =>
-          confirm(
-            `“${name}” ไม่อยู่ในรายชื่อ — หมายถึง “${suggestion}” หรือไม่?\n\nตกลง = ใช่ เปลี่ยนเป็น ${suggestion}\nยกเลิก = ไม่ใช่`,
-          ),
-        );
+        let pick = null;
+        for (const suggestion of suggestions) {
+          if (
+            await askConfirm({
+              title: `หมายถึง “${suggestion}” หรือไม่?`,
+              message: `“${name}” ไม่อยู่ในรายชื่อ\nกดยืนยันเพื่อเปลี่ยนเป็น ${suggestion}`,
+              confirmText: `ใช้ชื่อ ${suggestion}`,
+              cancelText: 'ไม่ใช่',
+            })
+          ) {
+            pick = suggestion;
+            break;
+          }
+        }
         if (pick)
           for (const team of body.cup.teams)
             team.forEach((value, i) => value === name && (team[i] = pick));
-        else if (!confirm(`บันทึก “${name}” เป็นผู้เล่นใหม่/ผู้เล่นเก่าที่ไม่อยู่ในรายชื่อ?`))
+        else if (
+          !(await askConfirm({
+            title: `บันทึก “${name}” เป็นชื่อใหม่?`,
+            message: 'ไม่พบชื่อนี้ในรายชื่อปัจจุบัน',
+            confirmText: 'บันทึกชื่อนี้',
+          }))
+        )
           throw Error('ยังไม่ได้บันทึก — แก้ชื่อ “' + name + '” ให้ตรงกับรายชื่อก่อน');
       }
       return await postBoard({ ...body, checkNames: true, acceptUnknown: true });
@@ -258,7 +280,7 @@
     document.querySelector('#historyEditor').hidden = true;
     document.querySelector('#historyEditor').dataset.dirty = '0';
   };
-  document.querySelector('#buildHistoryScores').onclick = () => {
+  document.querySelector('#buildHistoryScores').onclick = async () => {
     const teams = SenaHistoryForm.parseTeams(
       document.querySelector('#historyForm').elements.teams.value,
     );
@@ -269,7 +291,16 @@
       new Set(teams.flat().map(n => n.toLowerCase())).size !== teams.flat().length
     )
       return status('กรอก 2–20 ทีม ชื่อไม่ซ้ำ ทีมละ 2 คน คั่นด้วย /');
-    if (draft && !confirm('สร้างช่องคะแนนใหม่และล้างคะแนนที่กำลังแก้?')) return;
+    if (
+      draft &&
+      !(await askConfirm({
+        title: 'สร้างช่องคะแนนใหม่?',
+        message: 'คะแนนที่กำลังแก้ในแบบฟอร์มนี้จะถูกล้าง',
+        confirmText: 'สร้างช่องคะแนนใหม่',
+        danger: true,
+      }))
+    )
+      return;
     draft = { teams, matches: Sena.roundRobin(teams) };
     renderScoreEditor();
     status(

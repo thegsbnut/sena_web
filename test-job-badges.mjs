@@ -768,3 +768,191 @@ test('nemesis badge uses the owner artwork and every reference resolves', async 
       assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
   }
 });
+
+test('badge_cache serves warm readBadgeSource in 1 D1 query without scanning source tables', async () => {
+  const { withSchemaCache } = await import('./schema-cache.js');
+  const { DB_SCHEMA } = await import('./schema.js');
+  const { readBadgeSource } = await import('./job-badges.js');
+  const f = bookingEnv();
+  const ranSqls = [];
+  const counted = {
+    prepare(sql) {
+      ranSqls.push(sql);
+      return f.DB.prepare(sql);
+    },
+  };
+  const db = withSchemaCache(counted, DB_SCHEMA);
+  const env = { ...f.env, DB: db };
+  const open = () =>
+    bookingRoute(new Request('https://example.com/api/booking'), env, false, 'sena').then(r =>
+      r.json(),
+    );
+
+  // First open warms badge_cache.
+  await open();
+  const cacheRow = f.db.prepare("SELECT version, payload FROM badge_cache WHERE club='sena'").get();
+  assert.ok(cacheRow?.payload, 'badge_cache should be populated on first open');
+
+  // Second readBadgeSource hits badge_cache with only 1 D1 query.
+  ranSqls.length = 0;
+  const cachedSource = await readBadgeSource(db, 'sena');
+  assert.deepEqual(ranSqls, ['SELECT version, payload FROM badge_cache WHERE club=?']);
+  assert.ok(cachedSource.legacy instanceof Map);
+});
+
+test('badge_cache triggers invalidate cache per club on writes to any source table', async () => {
+  const { readBadgeSource } = await import('./job-badges.js');
+  const f = bookingEnv();
+  f.db.exec(
+    'CREATE TABLE club_state_88(id INTEGER PRIMARY KEY,revision INTEGER,payload TEXT,updated_at TEXT)',
+  );
+  f.db
+    .prepare('INSERT INTO club_state_88 VALUES(1,1,?,?)')
+    .run(JSON.stringify({ players: roster, cup: null }), 'x');
+
+  // Warm both clubs.
+  await readBadgeSource(f.DB, 'sena');
+  await readBadgeSource(f.DB, '88');
+  const row = club =>
+    f.db.prepare('SELECT version, payload FROM badge_cache WHERE club=?').get(club);
+  assert.ok(row('sena').payload);
+  assert.ok(row('88').payload);
+
+  // 1) attendance insert invalidates only sena.
+  f.db.prepare("INSERT INTO attendance VALUES ('sena', '2026-12-01', 'p0')").run();
+  assert.equal(row('sena').payload, null);
+  assert.ok(row('88').payload);
+  assert.equal((await readBadgeSource(f.DB, 'sena')).plays.find(p => p.player_id === 'p0').n, 1);
+  assert.ok(row('sena').payload);
+
+  // 2) player_jobs insert & update invalidate sena.
+  f.db.prepare("INSERT INTO player_jobs VALUES ('sena', 'p0', 'pink', 't1')").run();
+  assert.equal(row('sena').payload, null);
+  await readBadgeSource(f.DB, 'sena');
+  f.db.prepare("UPDATE player_jobs SET line='blue' WHERE club='sena' AND player_id='p0'").run();
+  assert.equal(row('sena').payload, null);
+  assert.equal((await readBadgeSource(f.DB, 'sena')).jobs[0].line, 'blue');
+
+  // 3) player_job_grants insert & delete invalidate sena.
+  f.db.prepare("INSERT INTO player_job_grants VALUES ('sena', 'p0', 'snow', 't1', '')").run();
+  assert.equal(row('sena').payload, null);
+  await readBadgeSource(f.DB, 'sena');
+  f.db.prepare("DELETE FROM player_job_grants WHERE club='sena' AND player_id='p0'").run();
+  assert.equal(row('sena').payload, null);
+  await readBadgeSource(f.DB, 'sena');
+
+  // 4) cup_history insert/update/delete invalidate sena; cup_history_88 invalidates only 88.
+  f.db
+    .prepare('INSERT INTO cup_history VALUES (?,1,1,?)')
+    .run(
+      'c1',
+      JSON.stringify({ date: '2026-12-01', teams: [['Player 0', 'Player 1']], matches: [] }),
+    );
+  assert.equal(row('sena').payload, null);
+  assert.ok(row('88').payload);
+  assert.equal((await readBadgeSource(f.DB, 'sena')).plays.find(p => p.player_id === 'p0').n, 3);
+  f.db.prepare("DELETE FROM cup_history WHERE id='c1'").run();
+  assert.equal(row('sena').payload, null);
+  await readBadgeSource(f.DB, 'sena');
+
+  // 5) cup_name_ids insert invalidates sena.
+  f.db.prepare("INSERT INTO cup_name_ids VALUES ('sena', 'legacy_p0', 'p0')").run();
+  assert.equal(row('sena').payload, null);
+  await readBadgeSource(f.DB, 'sena');
+  assert.equal((await readBadgeSource(f.DB, 'sena')).legacy.get('legacy_p0'), 'p0');
+
+  // 6) cup_history_88 write invalidates only 88.
+  f.db
+    .prepare('INSERT INTO cup_history_88 VALUES (?,1,1,?)')
+    .run(
+      'c88',
+      JSON.stringify({ date: '2026-12-01', teams: [['Player 0', 'Player 1']], matches: [] }),
+    );
+  assert.equal(row('88').payload, null);
+  assert.ok(row('sena').payload);
+});
+
+test('badge_cache does not write stale payload when source mutates mid-recompute', async () => {
+  const { readBadgeSource } = await import('./job-badges.js');
+  const f = bookingEnv();
+  await readBadgeSource(f.DB, 'sena');
+
+  // Invalidate cache so next read recomputes.
+  f.db.prepare("INSERT INTO attendance VALUES ('sena', '2026-12-01', 'p0')").run();
+  const versionBefore = f.db
+    .prepare("SELECT version FROM badge_cache WHERE club='sena'")
+    .get().version;
+
+  let injected = false;
+  const racyDb = {
+    prepare(sql) {
+      const stmt = f.DB.prepare(sql);
+      if (!sql.startsWith('SELECT player_id, session_date FROM attendance')) return stmt;
+      return {
+        bind(...v) {
+          stmt.bind(...v);
+          return this;
+        },
+        all() {
+          const res = stmt.all();
+          if (!injected) {
+            injected = true;
+            // Concurrent write lands after attendance was read but before cache write.
+            f.db.prepare("INSERT INTO attendance VALUES ('sena', '2026-12-02', 'p0')").run();
+          }
+          return res;
+        },
+      };
+    },
+  };
+
+  const staleResult = await readBadgeSource(racyDb, 'sena');
+  assert.equal(staleResult.plays.find(p => p.player_id === 'p0').n, 1);
+
+  // Stale computation must NOT have populated badge_cache because trigger bumped version.
+  const rowAfter = f.db.prepare("SELECT version, payload FROM badge_cache WHERE club='sena'").get();
+  assert.equal(rowAfter.version, versionBefore + 1);
+  assert.equal(rowAfter.payload, null);
+
+  // Next read recomputes fresh data (both nights) and caches it.
+  const fresh = await readBadgeSource(f.DB, 'sena');
+  assert.equal(fresh.plays.find(p => p.player_id === 'p0').n, 2);
+  assert.ok(f.db.prepare("SELECT payload FROM badge_cache WHERE club='sena'").get().payload);
+});
+
+test('recordAttendance returns exact new row count even when badge_cache triggers fire', async () => {
+  const { readBadgeSource } = await import('./job-badges.js');
+  const f = bookingEnv();
+  // Activate badge_cache triggers first.
+  await readBadgeSource(f.DB, 'sena');
+  const d1Like = {
+    prepare(sql) {
+      const stmt = f.db.prepare(sql);
+      let args = [];
+      return {
+        bind(...v) {
+          args = v;
+          return this;
+        },
+        first() {
+          return stmt.get(...args);
+        },
+        all() {
+          return { results: stmt.all(...args) };
+        },
+        run() {
+          const before = f.db.prepare('SELECT total_changes() AS n').get().n;
+          stmt.run(...args);
+          return {
+            meta: { changes: f.db.prepare('SELECT total_changes() AS n').get().n - before },
+          };
+        },
+      };
+    },
+  };
+  const doc = {
+    sessions: [{ date: '2026-12-01', capacity: 3, registrations: [reg('p0'), reg('p1')] }],
+  };
+  assert.equal(await recordAttendance(d1Like, 'sena', doc, roster, '2026-12-02'), 2);
+  assert.equal(await recordAttendance(d1Like, 'sena', doc, roster, '2026-12-02'), 0);
+});

@@ -63,9 +63,11 @@ test('the full schema is valid SQLite, in a working order, and safe to run twice
     'table:club_state_88',
     'table:cup_history_88',
     'table:bills',
+    'table:badge_cache',
     'table:member_sessions',
     'trigger:backup_club_state_88',
     'trigger:backup_cup_history',
+    'trigger:badge_cache_attendance_ins',
     'index:member_player_unique',
   ])
     assert.ok(names.includes(expected), expected);

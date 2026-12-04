@@ -1392,7 +1392,7 @@ test('booking UI supports quick-withdraw on day cards, clean locked LINE review 
   assert.match(css, /\.booking-person\.is-me\s*\{/);
   assert.match(css, /\.booking-player-locked\s*\{/);
   assert.match(courtHtml, /\/booking\.css\?v=20261203-lazyskeleton/);
-  assert.match(courtHtml, /\/booking\.js\?v=20261203-lazyskeleton/);
+  assert.match(courtHtml, /\/booking\.js\?v=20261203-confirm/);
   assert.match(
     css,
     /\.booking-special-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/,
@@ -1736,6 +1736,6 @@ test('booking UI shows initial loading skeletons, clears on error, and lazy-load
   );
   assert.match(css, /\.booking-skeleton\s*\{/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.booking-sk\s*\{/);
-  assert.match(courtHtml, /leaderboard\.js\?v=20261203-lazyskeleton/);
-  assert.match(courtHtml, /team-cup\.js\?v=20261203-lazyskeleton/);
+  assert.match(courtHtml, /leaderboard\.js\?v=20261203-confirm/);
+  assert.match(courtHtml, /team-cup\.js\?v=20261203-confirm/);
 });

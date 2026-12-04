@@ -598,7 +598,7 @@
     `<dialog id="jobPicker" class="booking-feedback job-picker" aria-labelledby="jobPickerTitle"><h2 id="jobPickerTitle">เลือกสายของคุณ</h2><p class="hint">ขั้น job นับจากจำนวนครั้งที่มาตี เปลี่ยนสายได้ตลอดโดยไม่ต้องเริ่มใหม่</p><div class="job-picker-grid" id="jobPickerGrid"></div><div class="job-grant-list" id="jobGrantList" hidden></div><p id="jobPickerStatus" class="booking-status" role="status" aria-live="polite"></p><form method="dialog"><button class="secondary">ปิด</button></form></dialog>${SenaJobs.defsHtml()}`,
   );
   const jobPicker = document.getElementById('jobPicker');
-  jobPicker.addEventListener('click', e => {
+  jobPicker.addEventListener('click', async e => {
     const grant = e.target.closest('[data-job-grant]');
     if (grant && !busy && data?.canEdit) {
       const line = grant.dataset.jobGrant,
@@ -607,11 +607,13 @@
         th = SenaJobs.JOBS[line].th;
       if (!granted) {
         const wearing = target?.badge?.chosen && target.badge.line === line;
-        const ok = confirm(
-          `ถอด${th}จาก ${target?.name ?? ''}?\n` +
-            (wearing ? 'ป้ายจะกลับเป็นสายเริ่มต้น และขึ้น ! ให้เลือกสายใหม่\n' : '') +
-            'จำนวนครั้งที่มาตีและขั้น job ไม่หาย มอบคืนทีหลังได้',
-        );
+        const ok = await window.SenaConfirm({
+          title: `ถอดสาย “${th}” จาก ${target?.name ?? ''}?`,
+          message: 'จำนวนครั้งที่มาตีและขั้น job จะไม่หาย สามารถมอบคืนให้ทีหลังได้',
+          warning: wearing ? 'ป้ายจะกลับเป็นสายเริ่มต้น และขึ้น ! ให้เลือกสายใหม่' : '',
+          confirmText: 'ยืนยันถอดสาย',
+          danger: true,
+        });
         if (!ok) return;
       }
       mutate({ action: 'jobGrant', playerId: jobTarget, line, granted });
@@ -1546,7 +1548,7 @@
       },
     });
   });
-  root.addEventListener('click', e => {
+  root.addEventListener('click', async e => {
     const button = e.target.closest('button');
     if (!button || busy) return;
     if (button.hasAttribute('data-job-pick')) openJobPicker(button.dataset.jobPick);
@@ -1652,24 +1654,38 @@
       const s = data.sessions.find(s => s.id === focusId);
       if (!s) return;
       const people = s.registrations.length;
-      const ask = s.cancelled
-        ? `เปิดรอบ ${displayDate(s.date)} อีกครั้ง?` +
-          (people ? `\nคนที่ลงชื่อไว้ ${people} คน จะถูกแท็กแจ้งในกลุ่ม LINE` : '')
-        : `ยกเลิกรอบ ${displayDate(s.date)}?` +
-          (s.isCup ? `\n⚠ วันนี้เป็นวันแข่ง ${cupName} ยกเลิกแล้วจะไม่มีการแข่งวันนี้` : '') +
-          (people
-            ? `\nมีคนลงชื่อ ${people} คน ระบบจะแท็กแจ้งในกลุ่ม LINE (รายชื่อเก็บไว้ เผื่อเปิดรอบอีกครั้ง)`
-            : '');
-      if (confirm(ask)) mutate({ action: 'roundCancel', sessionId: s.id, cancelled: !s.cancelled });
+      const ok = await window.SenaConfirm(
+        s.cancelled
+          ? {
+              title: `เปิดรอบ ${displayDate(s.date)} อีกครั้ง?`,
+              message: people ? `คนที่ลงชื่อไว้ ${people} คน จะถูกแท็กแจ้งในกลุ่ม LINE` : '',
+              confirmText: 'เปิดรอบอีกครั้ง',
+            }
+          : {
+              title: `ยกเลิกรอบ ${displayDate(s.date)}?`,
+              message: people
+                ? `มีคนลงชื่อ ${people} คน ระบบจะแท็กแจ้งในกลุ่ม LINE (รายชื่อเก็บไว้ เผื่อเปิดรอบอีกครั้ง)`
+                : 'ยังไม่มีคนลงชื่อในรอบนี้',
+              warning: s.isCup
+                ? `⚠ วันนี้เป็นวันแข่ง ${cupName} ยกเลิกแล้วจะไม่มีการแข่งวันนี้`
+                : '',
+              confirmText: 'ยืนยันยกเลิกรอบ',
+              danger: true,
+            },
+      );
+      if (ok) mutate({ action: 'roundCancel', sessionId: s.id, cancelled: !s.cancelled });
       return;
     }
     if (button.id === 'bookingClose') {
       const s = data.sessions.find(s => s.id === focusId);
       if (
         s &&
-        confirm(
-          `${s.closed ? 'เปิด' : 'ปิด'}รับจองรอบ ${displayDate(s.date)}? รายชื่อเดิมยังเก็บไว้`,
-        )
+        (await window.SenaConfirm({
+          title: `${s.closed ? 'เปิด' : 'ปิด'}รับจองรอบ ${displayDate(s.date)}?`,
+          message: 'รายชื่อเดิมยังเก็บไว้ตามเดิม',
+          confirmText: s.closed ? 'เปิดรับจอง' : 'ปิดรับจอง',
+          danger: !s.closed,
+        }))
       )
         mutate({ action: 'close', sessionId: s.id, closed: !s.closed });
     }
@@ -1702,14 +1718,25 @@
     }
     if (button.id === 'bookingReroll') {
       const s = data.sessions.find(s => s.id === focusId);
-      if (s?.schedule && confirm('จัดคู่ใหม่และแทนตารางเดิมของรอบนี้?'))
+      if (
+        s?.schedule &&
+        (await window.SenaConfirm({
+          title: 'จัดคู่ใหม่รอบนี้?',
+          message: 'ระบบจะสุ่มจัดคู่ใหม่และแทนที่ตารางเดิมของรอบนี้',
+          confirmText: 'จัดคู่ใหม่',
+        }))
+      )
         mutate({ action: 'reroll', sessionId: s.id, scheduleVersion: s.scheduleVersion });
     }
     if (button.id === 'bookingCopy')
       copy(lineText(), q('#bookingCopyStatus'), 'ตารางสำหรับคัดลอกลง LINE');
     if (
       button.id === 'bookingLinePair' &&
-      confirm('สร้างคำสั่งสำหรับเชื่อมหรือเปลี่ยนกลุ่ม LINE ของสนามนี้?')
+      (await window.SenaConfirm({
+        title: 'สร้างคำสั่งเชื่อมกลุ่ม LINE?',
+        message: 'ใช้สำหรับเชื่อมหรือเปลี่ยนกลุ่ม LINE ของสนามนี้',
+        confirmText: 'สร้างคำสั่ง',
+      }))
     )
       lineAction(button, { action: 'pair' }, q('#bookingLineSetupStatus'));
     if (button.id === 'bookingLineCheck') lineAction(button, null, q('#bookingLineSetupStatus'));

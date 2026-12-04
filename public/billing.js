@@ -1251,7 +1251,13 @@
           } else {
             result = await post(null, draft);
             if (result.existing) {
-              if (!confirm('วันนี้เปิดบิลไปแล้ว ต้องการสร้างบิลเพิ่มเติมแยกจากบิลเดิมใช่ไหม?'))
+              if (
+                !(await window.SenaConfirm({
+                  title: 'วันนี้เปิดบิลไปแล้ว',
+                  message: 'ต้องการสร้างบิลเพิ่มเติมแยกจากบิลเดิมใช่ไหม?',
+                  confirmText: 'สร้างบิลเพิ่มเติม',
+                }))
+              )
                 return message('');
               additionalKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), n =>
                 n.toString(16).padStart(2, '0'),
@@ -1272,7 +1278,7 @@
       });
     }
   });
-  root.addEventListener('click', e => {
+  root.addEventListener('click', async e => {
     const target = e.target.closest('[data-action]');
     if (!target || busy) return;
     const action = target.dataset.action;
@@ -1397,11 +1403,11 @@
       return run(async () => {
         const { payer } = await mineDetail(item);
         if (
-          !confirm(
-            'แจ้งว่าจะจ่ายด้วยเงินสด ' +
-              money(payer.amount) +
-              ' บาท? ยอดจะยังไม่ถูกบันทึกว่าจ่าย จนกว่าผู้จัดจะยืนยันว่าได้รับเงินแล้ว',
-          )
+          !(await window.SenaConfirm({
+            title: `แจ้งจ่ายเงินสด ${money(payer.amount)} บาท?`,
+            message: 'ยอดจะยังไม่ถูกบันทึกว่าจ่าย จนกว่าผู้จัดจะยืนยันว่าได้รับเงินแล้ว',
+            confirmText: 'ยืนยันแจ้งจ่ายเงินสด',
+          }))
         )
           return;
         await mineCall(
@@ -1421,8 +1427,14 @@
     if (action.startsWith('rv-')) {
       const name = target.dataset.name,
         amount = money(Number(target.dataset.amount));
-      const approveRow = () => {
-        if (!confirm('ตรวจยอดและบัญชีรับเงินแล้ว ยืนยันว่า ' + name + ' จ่าย ' + amount + ' บาท?'))
+      const approveRow = async () => {
+        if (
+          !(await window.SenaConfirm({
+            title: `ยืนยันว่า ${name} จ่าย ${amount} บาท?`,
+            message: 'ตรวจยอดและบัญชีรับเงินเรียบร้อยแล้ว',
+            confirmText: 'ยืนยันจ่ายแล้ว',
+          }))
+        )
           return;
         return run(async () => {
           await adminCall(target, 'review', {
@@ -1475,11 +1487,20 @@
       if (action === 'rv-reject') return rejectRow();
       const received = action === 'rv-cash';
       if (
-        !confirm(
+        !(await window.SenaConfirm(
           received
-            ? 'ยืนยันว่าได้รับเงินสดจาก ' + name + ' ' + amount + ' บาทแล้ว?'
-            : 'ยกเลิกรายการรับเงินสดของ ' + name + '?',
-        )
+            ? {
+                title: `ยืนยันรับเงินสดจาก ${name}?`,
+                message: `ได้รับเงินสด ${amount} บาทเรียบร้อยแล้ว`,
+                confirmText: 'ยืนยันรับเงินสด',
+              }
+            : {
+                title: `ยกเลิกรายการรับเงินสดของ ${name}?`,
+                message: 'สถานะจะกลับเป็นยังไม่จ่าย',
+                confirmText: 'ยกเลิกรายการเงินสด',
+                danger: true,
+              },
+        ))
       )
         return;
       return run(async () => {
@@ -1568,7 +1589,12 @@
     if (action === 'cancel' || action === 'restore') {
       if (
         action === 'cancel' &&
-        !confirm('ยกเลิกบิลนี้และซ่อนจากรายการค้าง? คุณเปิดบิลอีกครั้งได้')
+        !(await window.SenaConfirm({
+          title: 'ยกเลิกบิลนี้?',
+          message: 'บิลจะถูกซ่อนจากรายการค้าง และคุณสามารถเปิดบิลอีกครั้งได้ภายหลัง',
+          confirmText: 'ยกเลิกบิล',
+          danger: true,
+        }))
       )
         return;
       return run(async () => {
@@ -1648,11 +1674,11 @@
     if ((action === 'cash-request' || action === 'cash-cancel') && payer) {
       if (
         action === 'cash-request' &&
-        !confirm(
-          'แจ้งว่าจะจ่ายด้วยเงินสด ' +
-            money(payer.amount) +
-            ' บาท? ยอดจะยังไม่ถูกบันทึกว่าจ่าย จนกว่าผู้จัดจะยืนยันว่าได้รับเงินแล้ว',
-        )
+        !(await window.SenaConfirm({
+          title: `แจ้งจ่ายเงินสด ${money(payer.amount)} บาท?`,
+          message: 'ยอดจะยังไม่ถูกบันทึกว่าจ่าย จนกว่าผู้จัดจะยืนยันว่าได้รับเงินแล้ว',
+          confirmText: 'ยืนยันแจ้งจ่ายเงินสด',
+        }))
       )
         return;
       return run(async () => {
@@ -1663,11 +1689,20 @@
     if ((action === 'cash' || action === 'undo-cash') && payer) {
       const received = action === 'cash';
       if (
-        !confirm(
+        !(await window.SenaConfirm(
           received
-            ? 'ยืนยันว่าได้รับเงินสดจาก ' + payer.name + ' ' + money(payer.amount) + ' บาทแล้ว?'
-            : 'ยกเลิกรายการรับเงินสดของ ' + payer.name + '?',
-        )
+            ? {
+                title: `ยืนยันรับเงินสดจาก ${payer.name}?`,
+                message: `ได้รับเงินสด ${money(payer.amount)} บาทเรียบร้อยแล้ว`,
+                confirmText: 'ยืนยันรับเงินสด',
+              }
+            : {
+                title: `ยกเลิกรายการรับเงินสดของ ${payer.name}?`,
+                message: 'สถานะจะกลับเป็นยังไม่จ่าย',
+                confirmText: 'ยกเลิกรายการเงินสด',
+                danger: true,
+              },
+        ))
       )
         return;
       return run(async () => {
@@ -1701,7 +1736,7 @@
         await post('slip-check', { payer: payer.id });
         await load();
       });
-    const reviewBill = (reviewAction, who) => {
+    const reviewBill = async (reviewAction, who) => {
       const note =
         reviewAction === 'reject'
           ? prompt('เหตุผลที่ให้ส่งสลิปใหม่', window.SlipCheckText?.rejectNote(who.aiCheck) || '')
@@ -1709,13 +1744,11 @@
       if (
         note === null ||
         (reviewAction === 'approve' &&
-          !confirm(
-            'ตรวจยอดและบัญชีรับเงินแล้ว ยืนยันว่า ' +
-              who.name +
-              ' จ่าย ' +
-              money(who.amount) +
-              ' บาท?',
-          ))
+          !(await window.SenaConfirm({
+            title: `ยืนยันว่า ${who.name} จ่าย ${money(who.amount)} บาท?`,
+            message: 'ตรวจยอดและบัญชีรับเงินเรียบร้อยแล้ว',
+            confirmText: 'ยืนยันจ่ายแล้ว',
+          })))
       )
         return;
       run(async () => {
