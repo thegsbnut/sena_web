@@ -38,10 +38,10 @@ const text = (value, props = {}) => ({ type: 'text', text: clean(value) || ' ', 
 const vbox = (contents, props = {}) => ({ type: 'box', layout: 'vertical', contents, ...props });
 const hbox = (contents, props = {}) => ({ type: 'box', layout: 'horizontal', contents, ...props });
 
-// The pre-rendered PNG of a job badge (scripts/render-badges.cjs). Guests get a
-// transparent square so names stay aligned.
+// The pre-rendered PNG of a job badge (scripts/render-badges.cjs). Guests and
+// unbadged players show the novice badge, matching the booking page.
 export function badgeImage(origin, badge) {
-  if (!badge) return origin + '/badges/blank.png';
+  if (!badge) return origin + '/badges/novice.png';
   const { LINES, jobLevel } = globalThis.SenaJobRules;
   const { lvl, stars } = jobLevel(badge.plays);
   if (!lvl || !LINES.includes(badge.line)) return origin + '/badges/novice.png';
