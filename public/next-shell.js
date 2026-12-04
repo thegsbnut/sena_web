@@ -14,21 +14,45 @@
   };
   const svg = d => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + d + '</svg>';
 
-  // Bills live in an iframe inside the page, so switching tabs never reloads the page.
-  function billsFrame() {
-    const frame = document.querySelector('#billsFrame');
-    if (!frame) return;
-    document.documentElement.style.setProperty(
-      '--nav-h',
-      document.querySelector('.next-tabbar').offsetHeight + 'px',
-    );
-    // Keep the court header (brand + profile chip) visible above the frame, like the other tabs.
-    window.scrollTo({ top: 0 });
+  // Measure the bottom tab bar excluding env(safe-area-inset-bottom) so CSS can add the live
+  // safe-area inset directly: when iOS LIFF WebView resolves safe-area-inset-bottom after load,
+  // #bills adjusts in the same CSS layout pass and never covers the tab bar.
+  function measureNavBaseHeight(nav) {
+    const rectH = nav.getBoundingClientRect?.().height;
+    const totalH = rectH > 0 ? rectH : nav.offsetHeight || 0;
+    if (!(totalH > 0)) return 0;
+    if (typeof getComputedStyle === 'function') {
+      const cs = getComputedStyle(nav);
+      const padBottom = parseFloat(cs.paddingBottom);
+      const basePadBottom = parseFloat(cs.getPropertyValue('--nav-pad-b'));
+      if (Number.isFinite(padBottom) && Number.isFinite(basePadBottom))
+        return Math.max(0, Math.floor(totalH - padBottom + basePadBottom + 0.01));
+    }
+    return Math.floor(totalH + 0.01);
+  }
+
+  function syncBillsBounds(includeHeader = false) {
+    const nav = document.querySelector('.next-tabbar');
+    if (nav) {
+      const navH = measureNavBaseHeight(nav);
+      if (navH > 0) document.documentElement.style.setProperty('--nav-h', navH + 'px');
+    }
+    if (!includeHeader && !document.documentElement.classList.contains('bills-open')) return;
     const header = document.querySelector('body > header, main > header, header');
     document.documentElement.style.setProperty(
       '--head-h',
       Math.max(0, Math.round(header?.getBoundingClientRect().bottom ?? 0)) + 'px',
     );
+  }
+
+  // Bills live in an iframe inside the page, so switching tabs never reloads the page.
+  function billsFrame() {
+    const frame = document.querySelector('#billsFrame');
+    if (!frame) return;
+    // Keep the court header (brand + profile chip) visible above the frame, like the other tabs.
+    window.scrollTo({ top: 0 });
+    syncBillsBounds(true);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => syncBillsBounds());
     const club = typeof activeClub !== 'undefined' ? activeClub : '';
     if (!frame.getAttribute('src')) {
       // ?bills=collect (from Badbot "เก็บเงิน") opens the collect page once, then is dropped
@@ -47,6 +71,32 @@
       const search = query.toString();
       frame.src = '/billing.html' + (search ? '?' + search : '');
     } else frame.contentWindow?.postMessage('bills-refresh', location.origin);
+  }
+
+  let watchingBounds = false;
+  function watchBillsBounds() {
+    if (watchingBounds) return;
+    watchingBounds = true;
+    const sync = () => syncBillsBounds();
+    for (const ev of ['resize', 'orientationchange', 'pageshow', 'load', 'sena-auth-change'])
+      window.addEventListener(ev, sync);
+    window.visualViewport?.addEventListener?.('resize', sync);
+    document.fonts?.ready?.then?.(sync);
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(sync);
+      for (const el of [
+        document.querySelector('.next-tabbar'),
+        document.querySelector('body > header, main > header, header'),
+        document.querySelector('#senaAuthBar'),
+      ]) {
+        if (!el) continue;
+        try {
+          observer.observe(el, { box: 'border-box' });
+        } catch {
+          observer.observe(el);
+        }
+      }
+    }
   }
 
   // Red "!" on the bills tab while the player has an unpaid (or re-send) bill. Quiet on any error.
@@ -99,8 +149,9 @@
       });
     });
     const active = document.querySelector('.next-tabbar .tab.active');
-    setTab(active ? active.dataset.tab : 'booking');
     if (active?.dataset.tab === 'bills') billsFrame();
+    setTab(active ? active.dataset.tab : 'booking');
+    watchBillsBounds();
   }
 
   // While the bills frame covers the screen, lock the page behind it. Otherwise iOS / LINE's
