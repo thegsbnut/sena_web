@@ -559,7 +559,16 @@ function exclusiveEnv() {
 }
 
 test('exclusive lines are never defaults nor choosable', () => {
-  assert.deepEqual(R.EXCLUSIVE_LINES, ['snow', 'demon', 'gacha', 'nemesis', 'care', 'bug', 'pete']);
+  assert.deepEqual(R.EXCLUSIVE_LINES, [
+    'snow',
+    'demon',
+    'gacha',
+    'nemesis',
+    'care',
+    'bug',
+    'pete',
+    'gojo',
+  ]);
   for (const line of R.EXCLUSIVE_LINES) {
     assert.ok(R.LINES.includes(line));
     assert.ok(!R.CHOOSABLE.includes(line));
@@ -740,6 +749,7 @@ test('exclusive badge art renders every level with all gradients defined', async
       ['Caretaker', 'Court Medic', 'Life Guardian'],
       ['Glitch', 'Exploit', 'Game Breaker'],
       ['Shato Shato Fruit', 'Shuppatsu!', 'One Pete'],
+      ['Domain Expansion', 'Six Eyes', 'Hollow Purple'],
     ],
   );
   for (const line of R.EXCLUSIVE_LINES)
@@ -766,6 +776,27 @@ test('nemesis badge uses the owner artwork and every reference resolves', async 
   ]) {
     const html = J.badgeHtml({ line: 'nemesis', plays, chosen: true }, 35);
     assert.ok(html.includes(`href="/badges/nemesis-art-${lvl}.webp"`));
+    assert.ok(!html.includes('undefined'));
+    for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
+      assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
+  }
+});
+
+test('gojo badge uses the anime artwork and every reference resolves', async () => {
+  await import('./public/job-badges.js');
+  const J = globalThis.SenaJobs;
+  assert.ok(globalThis.SenaJobRules.isExclusive('gojo'));
+  assert.deepEqual(
+    J.JOBS.gojo.jobs.map(j => j[0]),
+    ['Domain Expansion', 'Six Eyes', 'Hollow Purple'],
+  );
+  for (const [plays, lvl] of [
+    [5, 1],
+    [15, 2],
+    [30, 3],
+  ]) {
+    const html = J.badgeHtml({ line: 'gojo', plays, chosen: true }, 35);
+    assert.ok(html.includes(`href="/badges/gojo-art-${lvl}.webp"`));
     assert.ok(!html.includes('undefined'));
     for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g))
       assert.ok(J.defsHtml().includes(`id="${id}"`), 'missing gradient/filter ' + id);
