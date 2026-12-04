@@ -78,9 +78,15 @@
   const picker = document.querySelector('#venuePicker');
   const clubSelect = picker.querySelector('select');
   clubSelect.value = club;
-  clubSelect.addEventListener('change', () =>
-    location.assign('/billing.html?club=' + encodeURIComponent(clubSelect.value)),
-  );
+  clubSelect.addEventListener('change', () => {
+    const next = clubSelect.value === '88' ? '88' : 'sena';
+    if (next === club) return;
+    if (embedded) {
+      parent.postMessage({ type: 'bills-club', club: next }, location.origin);
+      return;
+    }
+    location.assign('/billing.html?club=' + encodeURIComponent(next));
+  });
   for (const link of document.querySelectorAll('.next-tabbar [data-go]'))
     link.href = '/court' + clubQuery + '#' + link.dataset.go;
   document.querySelector('.next-tabbar .tab.active').href = '/billing.html' + clubQuery;
@@ -998,14 +1004,12 @@
     }
   });
   window.addEventListener('message', event => {
-    if (
-      event.origin === location.origin &&
-      event.data === 'bills-refresh' &&
-      !id &&
-      !editing &&
-      !customOpen
-    )
-      run(load);
+    if (event.origin !== location.origin) return;
+    if (event.data?.type === 'bills-club-cancel') {
+      clubSelect.value = club;
+      return;
+    }
+    if (event.data === 'bills-refresh' && !id && !editing && !customOpen) run(load);
   });
   // A bill that is not tied to a badminton session (dinner, snacks…): the form lives
   // in billing-custom.js; here only the server calls and leaving the page.

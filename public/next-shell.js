@@ -124,9 +124,18 @@
       markDue(0);
     }
   }
-  window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.data?.type === 'bills-due')
-      markDue(Number(event.data.count) || 0);
+  window.addEventListener('message', async event => {
+    if (event.origin !== location.origin) return;
+    if (event.data?.type === 'bills-due') markDue(Number(event.data.count) || 0);
+    if (event.data?.type === 'bills-club') {
+      const next = event.data.club === '88' ? '88' : 'sena';
+      if (typeof switchClub === 'function') {
+        if (!(await switchClub(next, 'bills')))
+          event.source?.postMessage({ type: 'bills-club-cancel' }, location.origin);
+      } else {
+        location.href = (next === '88' ? '/court?club=88' : '/court') + '#bills';
+      }
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkDue();

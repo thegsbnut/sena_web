@@ -16,6 +16,7 @@ function loadShell({
   navPadBase = '8px',
   headerBottom = 65,
   withAuthBar = true,
+  switchClub = null,
 } = {}) {
   const url = new URL(href);
   const location = {
@@ -178,6 +179,7 @@ function loadShell({
     window: windowObj,
     document,
     location,
+    ...(switchClub ? { switchClub } : {}),
     history: {
       state: null,
       replaceState(_state, _title, nextUrl) {
@@ -231,8 +233,8 @@ function loadShell({
     billsTab,
     replaceHistory,
     resizeObservers,
-    fireWindowEvent(type) {
-      for (const fn of winListeners.get(type) || []) fn();
+    async fireWindowEvent(type, eventArg) {
+      for (const fn of winListeners.get(type) || []) await fn(eventArg);
     },
     fireResizeObservers() {
       for (const obs of resizeObservers) obs.cb();
@@ -268,8 +270,10 @@ test('next-nav.css keeps .next-tabbar above #bills and lets CSS add live safe-ar
   const courtHtml = read('./public/court.html');
   const billingHtml = read('./public/billing.html');
   assert.match(courtHtml, /\/next-nav\.css\?v=16/);
-  assert.match(courtHtml, /\/next-shell\.js\?v=12/);
+  assert.match(courtHtml, /\/next-shell\.js\?v=13/);
+  assert.match(courtHtml, /\/venue\.js\?v=20261204-clubsync/);
   assert.match(billingHtml, /\/next-nav\.css\?v=16/);
+  assert.match(billingHtml, /\/billing\.js\?v=20261204-clubsync/);
 });
 
 test('direct LIFF collect entry keeps base --nav-h stable when safe-area settles and updates --head-h', () => {
@@ -338,4 +342,90 @@ test('opening from #booking then tapping bills scrolls before locking body and s
   const scrollIdx = env.events.findIndex(e => e.type === 'scrollTo' && e.top === 0);
   const lockIdx = env.events.findIndex(e => e.type === 'class:add' && e.name === 'bills-open');
   assert.ok(scrollIdx !== -1 && lockIdx !== -1 && scrollIdx < lockIdx);
+});
+
+test('switching club inside embedded bills syncs parent court header and honors unsaved-edit confirmation', async () => {
+  const switchCalls = [];
+  let switchResult = true;
+  const env = loadShell({
+    href: 'https://sena.example/court#bills',
+    activeTab: 'bills',
+    switchClub: async (next, hash) => {
+      switchCalls.push({ next, hash });
+      return switchResult;
+    },
+  });
+
+  const cancelled = [];
+  const source = { postMessage: (msg, target) => cancelled.push({ msg: { ...msg }, target }) };
+  await env.fireWindowEvent('message', {
+    origin: 'https://evil.example',
+    data: { type: 'bills-club', club: '88' },
+    source,
+  });
+  assert.equal(switchCalls.length, 0);
+
+  await env.fireWindowEvent('message', {
+    origin: 'https://sena.example',
+    data: { type: 'bills-club', club: '88' },
+    source,
+  });
+  assert.deepEqual(switchCalls, [{ next: '88', hash: 'bills' }]);
+  assert.equal(cancelled.length, 0);
+
+  switchResult = false;
+  await env.fireWindowEvent('message', {
+    origin: 'https://sena.example',
+    data: { type: 'bills-club', club: '88' },
+    source,
+  });
+  assert.deepEqual(cancelled, [
+    { msg: { type: 'bills-club-cancel' }, target: 'https://sena.example' },
+  ]);
+
+  const venueSource = read('./public/venue.js');
+  const runVenue = async (href, { dirty = false, confirmResult = true } = {}) => {
+    const location = { href, origin: 'https://sena.example' };
+    const confirms = [];
+    const sandbox = {
+      location,
+      URL,
+      fetch: async () => ({ ok: true, json: async () => ({ canEdit: false }) }),
+      Date,
+      Error,
+      document: { addEventListener() {}, querySelector: () => null },
+      SenaConfirm: async opts => {
+        confirms.push(opts);
+        return confirmResult;
+      },
+      ...(dirty ? { cloudDirty: true } : {}),
+    };
+    sandbox.window = sandbox;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(venueSource, ctx);
+    return { ctx, location, confirms };
+  };
+
+  const to88 = await runVenue('https://sena.example/court#bills');
+  assert.equal(await to88.ctx.switchClub('88', 'bills'), true);
+  assert.equal(vm.runInContext('leavingClub', to88.ctx), true);
+  assert.equal(to88.location.href, '/court?club=88#bills');
+
+  const toSena = await runVenue('https://sena.example/court?club=88#bills');
+  assert.equal(await toSena.ctx.switchClub('sena', 'bills'), true);
+  assert.equal(toSena.location.href, '/court#bills');
+
+  const aborted = await runVenue('https://sena.example/court#bills', {
+    dirty: true,
+    confirmResult: false,
+  });
+  assert.equal(await aborted.ctx.switchClub('88', 'bills'), false);
+  assert.equal(aborted.confirms.length, 1);
+  assert.equal(vm.runInContext('leavingClub', aborted.ctx), false);
+  assert.equal(aborted.location.href, 'https://sena.example/court#bills');
+
+  const billingJs = read('./public/billing.js');
+  assert.match(billingJs, /parent\.postMessage\(\{\s*type:\s*'bills-club',\s*club:\s*next\s*\}/);
+  assert.match(billingJs, /event\.data\?\.type === 'bills-club-cancel'/);
+  assert.match(billingJs, /clubSelect\.value = club;/);
 });
