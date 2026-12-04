@@ -508,7 +508,7 @@ $('#playerForm').onsubmit = e => {
   renderLocks();
 };
 let editId;
-$('#rosterRows').onclick = e => {
+$('#rosterRows').onclick = async e => {
   const jobButton = e.target.closest('[data-job-pick]');
   if (jobButton) return window.SenaBookingJobs?.pick(jobButton.dataset.jobPick);
   if (e.target.dataset.edit) {
@@ -527,7 +527,15 @@ $('#rosterRows').onclick = e => {
   }
   if (e.target.dataset.delete) {
     let id = e.target.dataset.delete;
-    if (!confirm('ลบ ' + person(id).name + ' ออกจากรายชื่อในเว็บ?')) return;
+    if (
+      !(await window.SenaConfirm({
+        title: `ลบ ${person(id).name} ออกจากรายชื่อ?`,
+        message: 'ผู้เล่นจะถูกลบออกจากรายชื่อในเว็บ',
+        confirmText: 'ลบผู้เล่น',
+        danger: true,
+      }))
+    )
+      return;
     state.players = state.players.filter(p => p.id !== id);
     state.selected = state.selected.filter(x => x !== id);
     state.locks = state.locks.filter(l => !l.ids.includes(id));
@@ -544,15 +552,21 @@ $('#editAdmin').onchange = async e => {
     name = person(editId)?.name || '';
   if (!account) return;
   const grant = toggle.checked;
-  if (
-    !confirm(
-      grant
-        ? 'ให้ ' +
-            name +
-            ' เป็นผู้ดูแลระบบ? เมื่อเข้าผ่าน LINE จะแก้รายชื่อ บิล และการตั้งค่าได้ทุกอย่าง มีผลทันที'
-        : 'เอาสิทธิ์ผู้ดูแลระบบของ ' + name + ' ออก? มีผลทันที',
-    )
-  ) {
+  const ok = await window.SenaConfirm(
+    grant
+      ? {
+          title: `ให้ ${name} เป็นผู้ดูแลระบบ?`,
+          message: 'เมื่อเข้าผ่าน LINE จะแก้รายชื่อ บิล และการตั้งค่าได้ทุกอย่าง มีผลทันที',
+          confirmText: 'ตั้งเป็นผู้ดูแล',
+        }
+      : {
+          title: `เอาสิทธิ์ผู้ดูแลระบบของ ${name} ออก?`,
+          message: 'การเปลี่ยนสิทธิ์มีผลทันที',
+          confirmText: 'เอาสิทธิ์ออก',
+          danger: true,
+        },
+  );
+  if (!ok) {
     toggle.checked = !grant;
     return;
   }
@@ -628,7 +642,15 @@ $('#import').onchange = async e => {
       new Set(s.players.map(p => p.id)).size !== s.players.length
     )
       throw Error('ข้อมูลผู้เล่นไม่ถูกต้อง');
-    if (!confirm('แทนที่รายชื่อปัจจุบันด้วยข้อมูลนำเข้า? ตารางปัจจุบันจะถูกล้าง')) return;
+    if (
+      !(await window.SenaConfirm({
+        title: 'แทนที่รายชื่อปัจจุบัน?',
+        message: 'จะนำเข้ารายชื่อใหม่ และล้างตารางปัจจุบัน',
+        confirmText: 'แทนที่รายชื่อ',
+        danger: true,
+      }))
+    )
+      return;
     state = { players: s.players, selected: [], rounds: 10, locks: [], result: null, cup: null };
     save();
     renderPlayers();
@@ -643,7 +665,7 @@ $('#import').onchange = async e => {
     e.target.value = '';
   }
 };
-$('#createCup').onclick = () => {
+$('#createCup').onclick = async () => {
   let teams = $('#teams')
     .value.split('\n')
     .map(s => s.trim())
@@ -653,7 +675,16 @@ $('#createCup').onclick = () => {
     return alert('ใส่ 2–20 ทีม ทีมละ 2 คน แยกด้วย /');
   if (new Set(teams.flat().map(s => s.toLowerCase())).size !== teams.flat().length)
     return alert('ผู้เล่นแต่ละคนต้องอยู่เพียงทีมเดียว');
-  if (state.cup && !confirm('สร้างการแข่งขันใหม่และล้างคะแนนเดิม?')) return;
+  if (
+    state.cup &&
+    !(await window.SenaConfirm({
+      title: 'สร้างการแข่งขันใหม่?',
+      message: 'คะแนน Sena Cup เดิมจะถูกล้าง',
+      confirmText: 'สร้างตารางใหม่',
+      danger: true,
+    }))
+  )
+    return;
   state.cup = { id: crypto.randomUUID(), teams, matches: Sena.roundRobin(teams) };
   save();
   renderCup();
@@ -728,9 +759,15 @@ $('#addCupPair').onclick = () => {
   renderCupPicker();
 };
 $('#teams').addEventListener('input', renderCupPicker);
-$('#resetCup').onclick = () => {
+$('#resetCup').onclick = async () => {
   if (
-    !confirm('ล้างทีม ผู้เล่นที่เลือก และคะแนน Sena Cup เพื่อเริ่มใหม่? รายชื่อประจำก๊วนจะยังอยู่')
+    !(await window.SenaConfirm({
+      title: 'รีเซ็ต Sena Cup?',
+      message:
+        'จะล้างทีม ผู้เล่นที่เลือก และคะแนน Sena Cup เพื่อเริ่มใหม่ (รายชื่อประจำก๊วนจะยังอยู่)',
+      confirmText: 'รีเซ็ต Sena Cup',
+      danger: true,
+    }))
   )
     return;
   state.cup = null;

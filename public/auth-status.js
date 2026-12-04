@@ -76,7 +76,16 @@
     const unsaved =
       (typeof cloudDirty !== 'undefined' && cloudDirty) ||
       document.querySelector('#historyEditor')?.dataset.dirty === '1';
-    if (unsaved && !confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากระบบหรือไม่?')) return;
+    if (
+      unsaved &&
+      !(await window.SenaConfirm({
+        title: 'ออกจากระบบ?',
+        message: 'มีข้อมูลที่ยังไม่บันทึก ต้องการออกจากระบบหรือไม่?',
+        confirmText: 'ออกจากระบบ',
+        danger: true,
+      }))
+    )
+      return;
     loggingOut = true;
     logout.disabled = true;
     label.textContent = 'กำลังออกจากระบบ…';

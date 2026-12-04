@@ -852,7 +852,7 @@ test('billing shows initial skeleton immediately, sets home class early to avoid
   const js = readFileSync(new URL('./public/billing.js', import.meta.url), 'utf8');
 
   assert.match(html, /\/billing\.css\?v=20261203-lazyskeleton/);
-  assert.match(html, /\/billing\.js\?v=20261203-lazyskeleton/);
+  assert.match(html, /\/billing\.js\?v=20261203-confirm/);
   assert.match(html, /<div id="billing">\s*<div class="bill-skeleton" aria-hidden="true">/);
   assert.match(css, /\.bill-skeleton\s*\{/);
   assert.match(css, /body\.nxc\.home \.bill-sk-primary\s*\{/);

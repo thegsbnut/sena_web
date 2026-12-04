@@ -115,13 +115,15 @@
           ? 'รายชื่อ ตาราง และ Cup ปัจจุบัน'
           : 'ประวัติรายการนี้และคำนวณ Leaderboard ใหม่';
       if (
-        !confirm(
-          'กู้คืน ' +
-            label +
-            ' เป็นข้อมูล ณ ' +
+        !(await window.SenaConfirm({
+          title: `กู้คืน${label}?`,
+          message:
+            'ข้อมูล ณ ' +
             new Date(backup.created_at).toLocaleString('th-TH') +
-            '?\nการแก้ไขในหน้าที่ค้างอยู่จะถูกยกเลิก ระบบจะสำรองข้อมูลปัจจุบันก่อนกู้คืน',
-        )
+            '\nการแก้ไขในหน้าที่ค้างอยู่จะถูกยกเลิก ระบบจะสำรองข้อมูลปัจจุบันก่อนกู้คืน',
+          confirmText: 'ยืนยันกู้คืน',
+          danger: true,
+        }))
       )
         return;
       let revision;

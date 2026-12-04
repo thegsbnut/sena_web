@@ -528,12 +528,28 @@
         message = 'ส่งลำดับแล้ว ✓ แก้ได้จนกว่าผู้จัดจะกดเปิดผล';
       }
     } else if (act === 'reveal') {
-      if (!confirm('เปิดผลดราฟเลยไหม? เปิดแล้วล็อกถาวร')) return;
+      if (
+        !(await window.SenaConfirm({
+          title: 'เปิดผลดราฟเลยไหม?',
+          message: 'เปิดแล้วล็อกลำดับคู่ถาวร ไม่สามารถย้อนกลับได้',
+          confirmText: 'เปิดผลดราฟ',
+          danger: true,
+        }))
+      )
+        return;
       editing = null;
       await post({ action: 'reveal' });
       return;
     } else if (act === 'redraft') {
-      if (!confirm('ล้างลำดับที่ส่งมาแล้วของทั้งสองทีม แล้วกลับไปแก้ทีม?')) return;
+      if (
+        !(await window.SenaConfirm({
+          title: 'ล้างลำดับและกลับไปแก้ทีม?',
+          message: 'ลำดับที่ส่งมาแล้วของทั้งสองทีมจะถูกล้าง',
+          confirmText: 'ล้างลำดับและแก้ทีม',
+          danger: true,
+        }))
+      )
+        return;
       editing = null;
       setup = null;
       await post({ action: 'redraft' });
@@ -543,19 +559,32 @@
     else if (act === 'archive') {
       const r = R.result(c.matches);
       if (
-        !confirm(
-          `บันทึกผลเข้า Leaderboard จริงไหม?\n\n${teamLabel(c, r.winner)} แชมป์ (ชนะ ${r.wins[r.winner]}–${r.wins[1 - r.winner]}${r.byFinal ? ' · ตัดสินด้วย Final' : ''})\n🥇/💩 จะขึ้นหน้าชื่อทุกคนทันที\n\n⚠️ บันทึกแล้วลบในเว็บไม่ได้`,
-        )
+        !(await window.SenaConfirm({
+          title: 'บันทึกผลเข้า Leaderboard จริงไหม?',
+          message: `${teamLabel(c, r.winner)} แชมป์ (ชนะ ${r.wins[r.winner]}–${r.wins[1 - r.winner]}${r.byFinal ? ' · ตัดสินด้วย Final' : ''})\n🥇/💩 จะขึ้นหน้าชื่อทุกคนทันที`,
+          warning: '⚠️ บันทึกแล้วลบในเว็บไม่ได้',
+          confirmText: 'บันทึกจบการแข่งขัน',
+        }))
       )
         return;
       return archive();
     } else if (act === 'reset') {
       if (
-        !confirm(
+        !(await window.SenaConfirm(
           c?.test
-            ? 'จบการทดลองและล้าง Team Cup นี้ทิ้ง? (ไม่มีอะไรถูกบันทึก)'
-            : 'ล้าง Team Cup นี้ทั้งหมด? (ผลที่ยังไม่บันทึกจะหายไป)',
-        )
+            ? {
+                title: 'จบการทดลองและล้าง Team Cup นี้ทิ้ง?',
+                message: 'ไม่มีอะไรถูกบันทึกเข้า Leaderboard',
+                confirmText: 'ล้างการทดลอง',
+                danger: true,
+              }
+            : {
+                title: 'ล้าง Team Cup นี้ทั้งหมด?',
+                message: 'ผลที่ยังไม่บันทึกจะหายไป',
+                confirmText: 'ล้าง Team Cup',
+                danger: true,
+              },
+        ))
       )
         return;
       setup = null;
