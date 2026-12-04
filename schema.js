@@ -75,6 +75,8 @@ export const SQL = {
     'CREATE TABLE IF NOT EXISTS player_job_grants (club TEXT NOT NULL, player_id TEXT NOT NULL, line TEXT NOT NULL, granted_at TEXT NOT NULL, granted_by TEXT, PRIMARY KEY (club, player_id, line))',
   cupNameIds:
     'CREATE TABLE IF NOT EXISTS cup_name_ids (club TEXT NOT NULL, name_key TEXT NOT NULL, player_id TEXT NOT NULL, PRIMARY KEY (club, name_key))',
+  badgeCache:
+    'CREATE TABLE IF NOT EXISTS badge_cache (club TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0, payload TEXT, updated_at TEXT NOT NULL)',
   lineGroups:
     'CREATE TABLE IF NOT EXISTS line_groups (club TEXT PRIMARY KEY, group_id TEXT, pair_code TEXT, expires_at INTEGER)',
   lineReplyEvents:
@@ -106,6 +108,25 @@ export const SQL = {
     'CREATE TABLE IF NOT EXISTS lv_suggestions (club TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)',
 };
 
+export function badgeCacheTriggersFor(club) {
+  const cupTable = clubOf(club).cupTable;
+  const invalidate = clubExpr =>
+    `INSERT INTO badge_cache (club,version,payload,updated_at) VALUES (${clubExpr},1,NULL,'') ON CONFLICT(club) DO UPDATE SET version=version+1,payload=NULL;`;
+  const shared = ['attendance', 'player_jobs', 'player_job_grants', 'cup_name_ids'].flatMap(
+    table => [
+      `CREATE TRIGGER IF NOT EXISTS badge_cache_${table}_ins AFTER INSERT ON ${table} BEGIN ${invalidate('NEW.club')} END`,
+      `CREATE TRIGGER IF NOT EXISTS badge_cache_${table}_upd AFTER UPDATE ON ${table} BEGIN ${invalidate('NEW.club')} END`,
+      `CREATE TRIGGER IF NOT EXISTS badge_cache_${table}_del AFTER DELETE ON ${table} BEGIN ${invalidate('OLD.club')} END`,
+    ],
+  );
+  const cups = [
+    `CREATE TRIGGER IF NOT EXISTS badge_cache_${cupTable}_ins AFTER INSERT ON ${cupTable} BEGIN ${invalidate(`'${club}'`)} END`,
+    `CREATE TRIGGER IF NOT EXISTS badge_cache_${cupTable}_upd AFTER UPDATE ON ${cupTable} BEGIN ${invalidate(`'${club}'`)} END`,
+    `CREATE TRIGGER IF NOT EXISTS badge_cache_${cupTable}_del AFTER DELETE ON ${cupTable} BEGIN ${invalidate(`'${club}'`)} END`,
+  ];
+  return [...shared, ...cups];
+}
+
 // ---- slip images (SLIPS_DB) ----
 export const SLIPS_SQL = {
   billSlips: `CREATE TABLE IF NOT EXISTS bill_slips (
@@ -122,5 +143,6 @@ export const DB_SCHEMA = ordered([
   ...CLUB_LIST.flatMap(c => [stateTableSql(c.stateTable), cupTableSql(c.cupTable)]),
   ...Object.values(SQL),
   ...CLUB_LIST.flatMap(c => [backupTriggerSql(c.id, 'state'), backupTriggerSql(c.id, 'history')]),
+  ...new Set(CLUB_LIST.flatMap(c => badgeCacheTriggersFor(c.id))),
 ]);
 export const SLIPS_SCHEMA = ordered(Object.values(SLIPS_SQL));
