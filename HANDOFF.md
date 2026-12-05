@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-04 (main หลัง merge `fix/bills-club-header-sync`): `npm test` 449/449 · build / format:check ผ่าน
+- 2026-12-04 (main หลัง merge `feat/pete-anime-badges`): `npm test` 450/450 · build / format:check ผ่าน
