@@ -526,6 +526,81 @@
     opacity: 1;
   }
 }
+/* Class One Pete (exclusive artwork): ship rock, devil fruit float, dragon lightning. */
+.jb-p1Rock {
+  transform-origin: 20px 24px;
+  animation: jb-p1Rock 2.4s ease-in-out infinite;
+}
+@keyframes jb-p1Rock {
+  0%,
+  100% {
+    transform: rotate(-2.2deg) translateY(0.4px);
+  }
+  50% {
+    transform: rotate(2.2deg) translateY(-0.5px);
+  }
+}
+.jb-p2Float {
+  transform-origin: 20px 20px;
+  animation: jb-p2Float 2.2s ease-in-out infinite;
+}
+@keyframes jb-p2Float {
+  0%,
+  100% {
+    transform: translateY(0.6px) scale(1);
+  }
+  50% {
+    transform: translateY(-0.9px) scale(1.025);
+  }
+}
+.jb-p3Zap {
+  animation: jb-p3Zap 1.9s steps(1) infinite;
+}
+.jb-p3Zap2 {
+  animation: jb-p3Zap2 1.9s steps(1) infinite;
+}
+@keyframes jb-p3Zap {
+  0%,
+  26% {
+    opacity: 0;
+  }
+  28%,
+  36% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0;
+  }
+  66%,
+  72% {
+    opacity: 0.9;
+  }
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes jb-p3Zap2 {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  46%,
+  54% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0;
+  }
+  84%,
+  90% {
+    opacity: 0.85;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .jb-badge *,
   .jb-pip,
@@ -534,6 +609,11 @@
   }
   /* Still frame of Perfect Parry: the shuttle already on its way back. */
   .jb-pIn {
+    opacity: 0;
+  }
+  /* Still frame of One Pete: keep the thunder dragon unobstructed on LINE PNG cards. */
+  .jb-p3Zap,
+  .jb-p3Zap2 {
     opacity: 0;
   }
 }
