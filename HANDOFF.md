@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-04 (main หลัง merge `feat/pete-anime-badges`): `npm test` 450/450 · build / format:check ผ่าน
+- 2026-12-13 (main หลัง merge `fix/bill-notice-delivery-status`): `npm test` 452/452 · build / format ผ่าน

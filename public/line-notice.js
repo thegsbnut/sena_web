@@ -117,14 +117,27 @@
     }
   }
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-  // Resolves to { state }: 'sent', 'failed' (after one retry), 'skipped' (not in the
-  // LINE app, not a group chat, no credentials or permission) or 'handed-off' (iframe).
+  // Resolves to { state }: 'sent', 'failed' (after one retry), or 'skipped' (not in
+  // the LINE app, not a group chat, no credentials or permission). Inside an iframe
+  // (the bills tab), hands off to the parent window and waits for its result.
+  let nextReplyId = 0;
+  const pendingReplies = new Map();
   async function send(notice) {
     if (!inLine || !notice?.text || !notice.liffId) return { state: 'skipped' };
     // The bills tab is an iframe; LIFF only works in the top-level page.
     if (framed) {
-      window.parent.postMessage({ senaNotice: notice }, location.origin);
-      return { state: 'handed-off' };
+      const id = ++nextReplyId;
+      return new Promise(resolve => {
+        const timer = setTimeout(() => {
+          if (!pendingReplies.delete(id)) return;
+          resolve({ state: 'failed' });
+        }, 20000);
+        pendingReplies.set(id, result => {
+          clearTimeout(timer);
+          resolve(result || { state: 'failed' });
+        });
+        window.parent.postMessage({ senaNotice: notice, senaNoticeId: id }, location.origin);
+      });
     }
     for (let retry = 0; ; retry++)
       try {
@@ -135,11 +148,25 @@
         await pause(1500);
       }
   }
-  if (!framed)
-    window.addEventListener('message', event => {
-      if (event.origin !== location.origin) return;
-      if (event.data?.senaNoticePreload) preload();
-      if (event.data?.senaNotice) send(event.data.senaNotice);
-    });
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin) return;
+    if (framed) {
+      const done = event.data?.senaNoticeId && pendingReplies.get(event.data.senaNoticeId);
+      if (done && event.data?.senaNoticeResult) {
+        pendingReplies.delete(event.data.senaNoticeId);
+        done(event.data.senaNoticeResult);
+      }
+      return;
+    }
+    if (event.data?.senaNoticePreload) preload();
+    if (event.data?.senaNotice) {
+      const replyId = event.data.senaNoticeId;
+      const source = event.source;
+      send(event.data.senaNotice).then(result => {
+        if (replyId && source && typeof source.postMessage === 'function')
+          source.postMessage({ senaNoticeId: replyId, senaNoticeResult: result }, location.origin);
+      });
+    }
+  });
   window.SenaLineNotice = { preload, send };
 })();
