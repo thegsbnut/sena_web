@@ -164,6 +164,7 @@
     previewOnRetake = onRetake;
     slipPreview.querySelector('#slipPreviewMeta').textContent = metaText;
     slipPreview.querySelector('img').src = previewUrl;
+    window.SenaLineNotice?.preload();
     slipPreview.showModal();
     return new Promise(resolve => {
       previewResolve = resolve;
@@ -220,9 +221,68 @@
   // Payments and organizer bill changes answer with a LINE group notice (line-notice.js).
   const notifying = action =>
     ['upload', 'cash', 'review', 'cancel', 'restore', 'edit'].includes(action);
+  const PAYMENT_NOTICE_STATUS = {
+    pending: 'กำลังแจ้งในกลุ่ม LINE… รอสักครู่ก่อนปิดหน้านี้',
+    sent: '✓ แจ้งในกลุ่ม LINE แล้ว',
+    failed: 'แจ้งในกลุ่ม LINE ไม่สำเร็จ (บันทึกจ่ายแล้ว)',
+  };
+  const paymentFeedback = document.querySelector('#paymentFeedback');
+  const paymentFeedbackTitle = paymentFeedback?.querySelector('#paymentFeedbackTitle');
+  const paymentFeedbackMessage = paymentFeedback?.querySelector('#paymentFeedbackMessage');
+  const paymentFeedbackNotice = paymentFeedback?.querySelector('#paymentFeedbackNotice');
+  const paymentFeedbackResend = paymentFeedback?.querySelector('#paymentFeedbackResend');
+  let noticeDeliveries = 0,
+    lastNoticeDelivery = null,
+    feedbackNotice = null;
+  function showPaymentNoticeStatus(delivery) {
+    if (!paymentFeedback || !paymentFeedbackNotice || !paymentFeedbackResend) return;
+    const show = state => {
+      if (paymentFeedback.dataset.delivery !== String(delivery.id)) return;
+      paymentFeedbackNotice.hidden = !PAYMENT_NOTICE_STATUS[state];
+      paymentFeedbackNotice.textContent = PAYMENT_NOTICE_STATUS[state] || '';
+      paymentFeedbackNotice.className = 'payment-feedback-notice is-' + state;
+      paymentFeedbackResend.hidden = state !== 'failed';
+      paymentFeedbackResend.disabled = false;
+    };
+    paymentFeedback.dataset.delivery = String(delivery.id);
+    feedbackNotice = delivery.notice;
+    show('pending');
+    delivery.done.then(
+      result => show(result?.state),
+      () => show('failed'),
+    );
+  }
+  function showPaymentFeedback(titleText, detailText, delivery = null) {
+    if (!paymentFeedback || typeof paymentFeedback.showModal !== 'function') {
+      message(titleText);
+      return;
+    }
+    message('');
+    paymentFeedbackTitle.textContent = titleText;
+    paymentFeedbackMessage.textContent = detailText;
+    paymentFeedbackNotice.hidden = true;
+    paymentFeedbackResend.hidden = true;
+    delete paymentFeedback.dataset.delivery;
+    if (delivery) showPaymentNoticeStatus({ ...delivery, id: ++noticeDeliveries });
+    if (!paymentFeedback.open) paymentFeedback.showModal();
+  }
+  paymentFeedbackResend?.addEventListener('click', () => {
+    if (!feedbackNotice || !window.SenaLineNotice) return;
+    paymentFeedbackResend.disabled = true;
+    showPaymentNoticeStatus({
+      id: ++noticeDeliveries,
+      notice: feedbackNotice,
+      done: window.SenaLineNotice.send(feedbackNotice),
+    });
+  });
   function noticeFrom(action, value) {
-    if (notifying(action) && value?.notice)
-      setTimeout(() => window.SenaLineNotice?.send(value.notice));
+    lastNoticeDelivery = null;
+    if (notifying(action) && value?.notice && window.SenaLineNotice) {
+      lastNoticeDelivery = {
+        notice: value.notice,
+        done: window.SenaLineNotice.send(value.notice),
+      };
+    }
     return value;
   }
   async function request(action, options = {}, payer, amount, paymentRevision) {
@@ -1170,11 +1230,8 @@
       if (!file || !item) return;
       try {
         const { detail, payer } = await mineDetail(item);
-        const choice = await previewSlip(
-          file,
-          `${dateLabel(item.date)}${item.title ? ' · ' + item.title : ''} · ${payer.name} · ${money(payer.amount)} บาท`,
-          () => input.click(),
-        );
+        const summary = `${dateLabel(item.date)}${item.title ? ' · ' + item.title : ''} · ${payer.name} · ${money(payer.amount)} บาท`;
+        const choice = await previewSlip(file, summary, () => input.click());
         if (choice !== 'confirm') return;
         return run(async () => {
           const blob = await compress(file);
@@ -1186,8 +1243,9 @@
             payer.amount,
             detail.paymentRevision,
           );
+          const delivery = lastNoticeDelivery;
           await mineChanged();
-          message('แนบสลิปแล้ว · จ่ายแล้ว');
+          showPaymentFeedback('แนบสลิปแล้ว · จ่ายแล้ว', summary, delivery);
         });
       } catch (error) {
         message(error.message, true);
@@ -1202,6 +1260,7 @@
       input.value = '';
       if (!file || !payer) return;
       try {
+        const summary = `${payer.name} · ${money(payer.amount)} บาท`;
         const choice = await previewSlip(
           file,
           `${payer.name} · ยอดที่ต้องจ่าย ${money(payer.amount)} บาท`,
@@ -1217,8 +1276,9 @@
             payer.amount,
             paymentRevision,
           );
+          const delivery = lastNoticeDelivery;
           await load();
-          message('แนบสลิปแล้ว · จ่ายแล้ว');
+          showPaymentFeedback('แนบสลิปแล้ว · จ่ายแล้ว', summary, delivery);
         });
       } catch (error) {
         message(error.message, true);

@@ -104,3 +104,84 @@ test('the booking dialog shows the group message status with a send-again button
   assert.match(js, /แจ้งในกลุ่ม LINE แล้ว/);
   assert.match(js, /ส่งแจ้งในกลุ่มอีกครั้ง/);
 });
+
+test('iframe handoff waits for the parent window delivery result (sent and failed)', async () => {
+  const origin = 'https://x';
+  function makeFramePair(sends) {
+    const parentListeners = [];
+    const childListeners = [];
+    const parentStore = new Map([['LIFF_STORE:' + LIFF_ID + ':accessToken', 'token']]);
+    const sent = [];
+    const liff = {
+      init: async () => {},
+      getContext: () => ({ type: 'group' }),
+      permission: { query: async () => ({ state: 'granted' }) },
+      sendMessages: async messages => {
+        const outcome = sends[sent.length] ?? true;
+        sent.push(messages);
+        if (outcome instanceof Error) throw outcome;
+      },
+    };
+    const childWin = {
+      addEventListener: (type, fn) => type === 'message' && childListeners.push(fn),
+      postMessage: (data, targetOrigin) => {
+        for (const fn of childListeners) fn({ origin: targetOrigin, data });
+      },
+    };
+    const parentWin = {
+      liff,
+      addEventListener: (type, fn) => type === 'message' && parentListeners.push(fn),
+      postMessage: (data, targetOrigin) => {
+        for (const fn of parentListeners) fn({ origin: targetOrigin, data, source: childWin });
+      },
+      sessionStorage: {
+        getItem: key => parentStore.get(key) ?? null,
+        setItem: (key, value) => parentStore.set(key, value),
+      },
+    };
+    parentWin.parent = parentWin;
+    childWin.parent = parentWin;
+    const base = {
+      navigator: { userAgent: 'Mozilla/5.0 Line/26.19.0 LIFF' },
+      location: { pathname: '/court', search: '', href: origin + '/court', origin },
+      history: { state: null, replaceState() {} },
+      document: { createElement: () => ({}), head: { append() {} } },
+      fetch: async () => ({ ok: true }),
+      setTimeout: (fn, ms) => (ms >= 10000 ? 0 : (fn(), 0)),
+      clearTimeout() {},
+      console: { warn() {}, log() {} },
+      Error,
+      Promise,
+      Map,
+      JSON,
+      String,
+      Boolean,
+    };
+    vm.runInNewContext(source, { ...base, window: parentWin, liff });
+    vm.runInNewContext(source, {
+      ...base,
+      window: childWin,
+      location: { pathname: '/billing.html', search: '', href: origin + '/billing.html', origin },
+    });
+    return { childApi: childWin.SenaLineNotice, sent };
+  }
+  const ok = makeFramePair([true]);
+  assert.deepEqual({ ...(await ok.childApi.send(notice)) }, { state: 'sent' });
+  assert.equal(ok.sent.length, 1);
+
+  const err = makeFramePair([new Error('net'), new Error('net')]);
+  assert.deepEqual({ ...(await err.childApi.send(notice)) }, { state: 'failed' });
+  assert.equal(err.sent.length, 2);
+});
+
+test('the billing page preloads LINE SDK on slip preview and shows notice status with resend', () => {
+  const html = readFileSync(new URL('./public/billing.html', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('./public/billing.js', import.meta.url), 'utf8');
+  assert.match(html, /id="paymentFeedback"/);
+  assert.match(html, /id="paymentFeedbackNotice"/);
+  assert.match(html, /id="paymentFeedbackResend"/);
+  assert.match(js, /function previewSlip[\s\S]*?SenaLineNotice\?\.preload\(\)/);
+  assert.match(js, /กำลังแจ้งในกลุ่ม LINE/);
+  assert.match(js, /แจ้งในกลุ่ม LINE แล้ว/);
+  assert.match(js, /showPaymentFeedback\(/);
+});
