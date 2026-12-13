@@ -1093,3 +1093,55 @@ body.nxc.home .bill-sk-secondary .bill-sk {
     background: #214e41;
   }
 }
+
+/* Payment feedback dialog (mirrors booking-feedback): keeps the player informed while the LINE group notice finishes sending. */
+.payment-feedback {
+  width: min(92vw, 420px);
+  max-width: 420px;
+  background: #f6f2dd;
+  color: #112a20;
+  border: 2px solid #729849;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 16px 48px #001a1166;
+}
+.payment-feedback::backdrop {
+  background: #001c17b3;
+}
+.payment-feedback h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+.payment-feedback p {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.payment-feedback-notice {
+  margin: 4px 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  background: #e8ecd6;
+  color: #2b3c28;
+}
+.payment-feedback-notice.is-sent {
+  background: #d7efd9;
+  color: #0e6b31;
+}
+.payment-feedback-notice.is-failed {
+  background: #fbe3dc;
+  color: #9a2b12;
+}
+#paymentFeedbackResend {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.payment-feedback form.actions {
+  display: block;
+  margin-top: 4px;
+}
+.payment-feedback form.actions button {
+  width: 100%;
+}
