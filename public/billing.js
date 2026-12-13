@@ -1550,6 +1550,7 @@
       if (action === 'rv-approve') return approveRow();
       if (action === 'rv-reject') return rejectRow();
       const received = action === 'rv-cash';
+      if (received) window.SenaLineNotice?.preload();
       if (
         !(await window.SenaConfirm(
           received
@@ -1573,8 +1574,15 @@
           received,
           revision: Number(target.dataset.revision),
         });
+        const delivery = lastNoticeDelivery;
         await load();
-        message(received ? 'บันทึกรับเงินสดแล้ว' : 'ยกเลิกรายการรับเงินสดแล้ว');
+        if (received)
+          showPaymentFeedback(
+            'บันทึกรับเงินสดแล้ว · จ่ายแล้ว',
+            `${name} · ${amount} บาท`,
+            delivery,
+          );
+        else message('ยกเลิกรายการรับเงินสดแล้ว');
       });
     }
     if (action === 'open-mine') {
@@ -1752,6 +1760,7 @@
     }
     if ((action === 'cash' || action === 'undo-cash') && payer) {
       const received = action === 'cash';
+      if (received) window.SenaLineNotice?.preload();
       if (
         !(await window.SenaConfirm(
           received
@@ -1771,7 +1780,15 @@
         return;
       return run(async () => {
         await post('cash', { payer: payer.id, received, revision: bill.revision });
+        const delivery = lastNoticeDelivery;
         await load();
+        if (received)
+          showPaymentFeedback(
+            'บันทึกรับเงินสดแล้ว · จ่ายแล้ว',
+            `${payer.name} · ${money(payer.amount)} บาท`,
+            delivery,
+          );
+        else message('ยกเลิกรายการรับเงินสดแล้ว');
       });
     }
     if (action === 'upload' && payer) {
