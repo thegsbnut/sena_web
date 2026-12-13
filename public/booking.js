@@ -27,7 +27,8 @@
     // The last request's group message ({ notice, done }) and the one in the dialog.
     noticeDelivery = null,
     noticeDeliveries = 0,
-    feedbackNotice = null;
+    feedbackNotice = null,
+    feedbackNoticeLabel = '';
   const sponsorAwards = [
     ['champ', '🥇 แชมป์'],
     ['runnerUp', '🥈 รองแชมป์'],
@@ -232,16 +233,20 @@
   function showNoticeStatus(delivery) {
     const line = q('#bookingFeedbackNotice'),
       resend = q('#bookingFeedbackResend');
+    const failedText =
+      'แจ้งในกลุ่ม LINE ไม่สำเร็จ (' + (delivery.doneLabel || 'จองสำเร็จแล้ว') + ')';
     const show = state => {
       if (q('#bookingFeedback').dataset.delivery !== String(delivery.id)) return;
-      line.hidden = !NOTICE_STATUS[state];
-      line.textContent = NOTICE_STATUS[state] || '';
+      const text = state === 'failed' ? failedText : NOTICE_STATUS[state];
+      line.hidden = !text;
+      line.textContent = text || '';
       line.className = 'booking-feedback-notice is-' + state;
       resend.hidden = state !== 'failed';
       resend.disabled = false;
     };
     q('#bookingFeedback').dataset.delivery = String(delivery.id);
     feedbackNotice = delivery.notice;
+    feedbackNoticeLabel = delivery.doneLabel || '';
     show('pending');
     delivery.done.then(
       result => show(result?.state),
@@ -491,6 +496,21 @@
           noticeDelivery && { ...noticeDelivery, id: ++noticeDeliveries },
         );
       }
+      if (body.action === 'cancel') {
+        const session = data.sessions.find(s => s.id === body.sessionId);
+        feedback(
+          'ถอนชื่อสำเร็จ ✓',
+          (data.result?.message || 'ถอนชื่อเรียบร้อยแล้ว') +
+            (session
+              ? '\n' + displayDate(session.date) + ' • ' + session.start + '–' + session.end + ' น.'
+              : ''),
+          noticeDelivery && {
+            ...noticeDelivery,
+            id: ++noticeDeliveries,
+            doneLabel: 'ถอนชื่อสำเร็จแล้ว',
+          },
+        );
+      }
     } catch (e) {
       const message =
         e instanceof TypeError ? 'เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง' : e.message;
@@ -544,6 +564,7 @@
     q('#bookingCancelWarning').hidden = !late;
     q('#bookingCancelConfirm').textContent = late ? 'รับทราบและยืนยันถอนตัว' : 'ยืนยันถอนตัว';
     q('#bookingCancelStatus').textContent = '';
+    window.SenaLineNotice?.preload();
     dialog.showModal();
   }
   function withdrawalSection(session) {
@@ -1562,6 +1583,7 @@
         id: ++noticeDeliveries,
         notice: feedbackNotice,
         done: window.SenaLineNotice.send(feedbackNotice),
+        doneLabel: feedbackNoticeLabel,
       });
     }
     if (button.id === 'bookingSpecialAdd') return openSpecial(null);

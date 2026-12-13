@@ -184,4 +184,12 @@ test('the billing page preloads LINE SDK on slip preview and shows notice status
   assert.match(js, /กำลังแจ้งในกลุ่ม LINE/);
   assert.match(js, /แจ้งในกลุ่ม LINE แล้ว/);
   assert.match(js, /showPaymentFeedback\(/);
+  assert.match(js, /บันทึกรับเงินสดแล้ว · จ่ายแล้ว/);
+});
+
+test('withdrawal preloads LINE SDK and shows the group message status dialog', () => {
+  const js = readFileSync(new URL('./public/booking.js', import.meta.url), 'utf8');
+  assert.match(js, /function showCancellation[\s\S]*?SenaLineNotice\?\.preload\(\)/);
+  assert.match(js, /ถอนชื่อสำเร็จ ✓/);
+  assert.match(js, /doneLabel:\s*'ถอนชื่อสำเร็จแล้ว'/);
 });
