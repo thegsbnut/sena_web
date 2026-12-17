@@ -678,3 +678,87 @@ test('a legacy old_date check offers a re-check; a current one does not', () => 
   assert.equal(stale({ state: 'done', reasons: [legacy], checkedAt: 0 }, 1000), true);
   assert.equal(stale({ state: 'done', reasons: [current], checkedAt: 0 }, 1000), false);
 });
+
+test('bundled multi-bill slip check compares combined total, skips sibling duplicate_ref, and still catches reuse outside the bundle', async t => {
+  const { checkSlipBatch, checkSlip, slipChecksFor } = await import('./slip-check.js');
+  const f = fixture(t);
+  const { describe, rejectNote } = globalThis.SlipCheckText;
+  const now = new Date('2026-12-16T07:30:00Z');
+  const keyA = 'billA/payerA/r1';
+  const keyB = 'billB/payerB/r2';
+  const keyC = 'billC/payerC/r3';
+  const bundle = { id: 'bnd1', total: 46900, count: 2, slipKeys: [keyA, keyB] };
+  const payerA = { id: 'payerA', name: 'Bomb', amount: 15000, submittedAt: now.getTime(), bundle };
+  const payerB = { id: 'payerB', name: 'Bomb', amount: 31900, submittedAt: now.getTime(), bundle };
+  const billA = { id: 'billA', club: 'sena' };
+  const billB = { id: 'billB', club: 'sena' };
+  f.db.exec(
+    'CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, club TEXT, session_date TEXT, revision INTEGER, payload TEXT, closed_at INTEGER, slips_removed INTEGER DEFAULT 0)',
+  );
+  f.db
+    .prepare('INSERT INTO bills (id, club, session_date, revision, payload) VALUES (?,?,?,?,?)')
+    .run('billA', 'sena', '2026-12-15', 0, JSON.stringify({ payers: [payerA] }));
+  f.ai.answer = () => ({
+    response: {
+      is_transfer_slip: true,
+      amount: 469,
+      date_text: '16 ธ.ค. 69',
+      ref: '016350143204BTF03512',
+    },
+  });
+  await checkSlipBatch(f.env, {
+    items: [
+      { bill: billA, payer: payerA, slipKey: keyA },
+      { bill: billB, payer: payerB, slipKey: keyB },
+    ],
+    bytes: jpeg,
+    contentType: 'image/jpeg',
+    now,
+  });
+  assert.equal(f.ai.calls, 1);
+  const map = await slipChecksFor(f.env.DB, [keyA, keyB]);
+  assert.deepEqual(map.get(keyA).reasons, [{ code: 'ok', bundleCount: 2 }]);
+  assert.deepEqual(map.get(keyB).reasons, [{ code: 'ok', bundleCount: 2 }]);
+  assert.equal(
+    describe(map.get(keyA).reasons[0], map.get(keyA)).text,
+    'ตรวจผ่าน — โอนรวม 2 บิล (469 บาท) · 16 ธ.ค. 69',
+  );
+
+  // Re-checking one bill in the bundle still uses bundle.total and excludes sibling keyB.
+  await checkSlip(f.env, {
+    bill: billA,
+    payer: payerA,
+    slipKey: keyA,
+    bytes: jpeg,
+    contentType: 'image/jpeg',
+    now,
+  });
+  assert.equal(f.ai.calls, 2);
+  const rechecked = (await slipChecksFor(f.env.DB, [keyA])).get(keyA);
+  assert.deepEqual(rechecked.reasons, [{ code: 'ok', bundleCount: 2 }]);
+
+  // Reusing the same bank ref on an unrelated third bill still triggers duplicate_ref!
+  await checkSlip(f.env, {
+    bill: { id: 'billC', club: 'sena' },
+    payer: { id: 'payerC', name: 'Other', amount: 46900, submittedAt: now.getTime() },
+    slipKey: keyC,
+    bytes: jpeg,
+    contentType: 'image/jpeg',
+    now,
+  });
+  const dup = (await slipChecksFor(f.env.DB, [keyC])).get(keyC);
+  assert.ok(dup.reasons.some(r => r.code === 'duplicate_ref'));
+
+  // Mismatch wording for bundled slips mentions the combined total.
+  const mismatch = {
+    code: 'amount_mismatch',
+    slipSatang: 40000,
+    billSatang: 46900,
+    bundleCount: 2,
+  };
+  assert.equal(describe(mismatch, {}).text, 'ยอดเงินไม่ตรง — สลิป 400 บาท แต่ยอดรวม 2 บิล 469 บาท');
+  assert.equal(
+    rejectNote({ state: 'done', reasons: [mismatch] }),
+    'ยอดในสลิปไม่ตรงกับยอดรวม 2 บิล (สลิป 400 บาท ยอดรวม 469 บาท)',
+  );
+});

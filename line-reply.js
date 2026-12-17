@@ -1188,17 +1188,26 @@ export async function replyToGroupCommand(event, env) {
         if (!reply) return;
         messages.push(...reply);
       } else if (notice.kind === 'paid') {
-        const info = await paidSummary(env, notice.payload.billId);
-        if (!info) return;
+        const ids = Array.isArray(notice.payload.billIds)
+          ? notice.payload.billIds
+          : notice.payload.billId
+            ? [notice.payload.billId]
+            : [];
+        const infos = (await Promise.all(ids.slice(0, 5).map(id => paidSummary(env, id)))).filter(
+          Boolean,
+        );
+        if (!infos.length) return;
         // Badges and the latest 🥇/💩 come from the booking roster; if it cannot be
         // read the card still goes out, just without them.
-        const roster = (await bookingData(env, info.club))?.roster ?? [];
-        messages.push(
-          flexMessage(
-            [paidBubble(info, roster, new URL(courtUrl(env, info.club)).origin)],
-            paidAlt(info),
-          ),
-        );
+        const roster = (await bookingData(env, infos[0].club))?.roster ?? [];
+        for (const info of infos) {
+          messages.push(
+            flexMessage(
+              [paidBubble(info, roster, new URL(courtUrl(env, info.club)).origin)],
+              paidAlt(info),
+            ),
+          );
+        }
       } else return;
     } else if (action.kind === 'round') {
       const card = await rosterCard(env, action.club, now, { sessionId: action.sessionId });

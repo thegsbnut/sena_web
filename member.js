@@ -350,7 +350,7 @@ async function route(req, env, admin, club) {
     // SQL instead of reading and parsing up to 200 whole bills per request.
     const only = url.searchParams.get('bill');
     const rows = await env.DB.prepare(
-      "SELECT b.id,b.session_date,b.slips_removed,json_extract(b.payload,'$.title') AS title,p.value AS payer FROM bills b, json_each(b.payload,'$.payers') p WHERE b.club=? AND COALESCE(json_extract(b.payload,'$.cancelled'),0)=0 AND json_extract(p.value,'$.payerKey')=?" +
+      "SELECT b.id,b.session_date,b.slips_removed,json_extract(b.payload,'$.title') AS title,json_extract(b.payload,'$.transfer') AS transfer,COALESCE(json_extract(b.payload,'$.paymentRevision'),0) AS payment_revision,p.value AS payer FROM bills b, json_each(b.payload,'$.payers') p WHERE b.club=? AND COALESCE(json_extract(b.payload,'$.cancelled'),0)=0 AND json_extract(p.value,'$.payerKey')=?" +
         (only === null ? '' : ' AND b.id=?') +
         ' ORDER BY b.session_date DESC, p.key LIMIT 200',
     )
@@ -366,10 +366,14 @@ async function route(req, env, admin, club) {
         id: row.id,
         date: row.session_date.slice(0, 10),
         ...(row.title ? { title: row.title } : {}),
+        ...(row.transfer ? { transfer: row.transfer } : {}),
+        paymentRevision: Number(row.payment_revision) || 0,
+        payerId: p.id,
         name: p.name,
         amount: p.amount,
         status: p.status,
         ...(p.method ? { method: p.method } : {}),
+        ...(p.bundle ? { bundle: { count: p.bundle.count, total: p.bundle.total } } : {}),
         hasSlip: Boolean(p.slipKey) && !row.slips_removed && !p.slipGone,
         url: link.href,
       };

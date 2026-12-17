@@ -220,7 +220,7 @@
   }
   // Payments and organizer bill changes answer with a LINE group notice (line-notice.js).
   const notifying = action =>
-    ['upload', 'cash', 'review', 'cancel', 'restore', 'edit'].includes(action);
+    ['upload', 'upload-batch', 'cash', 'review', 'cancel', 'restore', 'edit'].includes(action);
   const PAYMENT_NOTICE_STATUS = {
     pending: 'กำลังแจ้งในกลุ่ม LINE… รอสักครู่ก่อนปิดหน้านี้',
     sent: '✓ แจ้งในกลุ่ม LINE แล้ว',
@@ -327,6 +327,10 @@
       })
       .join('');
   }
+  const bundleTag = p =>
+    p?.bundle?.count > 1
+      ? `<small class="bundle-tag">โอนรวม ${p.bundle.count} บิล · ${money(p.bundle.total)} บ.</small>`
+      : '';
   let statusTimer = null;
   function message(text, error = false, { persist = false } = {}) {
     clearTimeout(statusTimer);
@@ -459,6 +463,7 @@
         p => `
      <div class="row"><div><strong>${escape(p.name)}</strong>${p.shares > 1 ? ` <small>รวม ${p.shares} คน</small>` : ''}
       <div class="${p.status === 'paid' ? 'paid' : 'due'}">${money(p.amount)} บาท · ${p.method === 'owner' ? 'คนออกเงิน ✓' : p.method === 'cash' ? (p.status === 'paid' ? 'จ่ายเงินสดแล้ว' : 'แจ้งจ่ายเงินสด รอผู้จัดยืนยัน') : states[p.status]}</div>
+      ${bundleTag(p)}
       ${organizer ? aiLines(p) : ''}
       ${organizer && p.withdrawals?.length ? p.withdrawals.map(r => `<small class="withdrawal-time">${escape(r.name)} · ถอน ${escape(withdrawalTime(r.withdrawnAt))}</small>`).join('') : ''}${p.note && p.status !== 'paid' ? `<small>${escape(p.note)}</small>` : ''}${p.slipExpired ? '<small class="muted">สลิปถูกลบตามอายุการเก็บแล้ว</small>' : ''}${p.names && p.shares > 1 ? `<small>${escape(p.names.join(', '))}</small>` : ''}</div>
       <div class="actions">
@@ -743,7 +748,7 @@
     const flagged = window.SlipCheckText?.flaggedCount(allSlips) || 0;
     const shownSlips = slips.slice(0, Math.max(15, flagged));
     const slipCard = r =>
-      `<div class="owe-row slip-row"><span><strong>${escape(r.name)}</strong> · ${dateLabel(r.date)} · ${money(r.amount)} บ.${aiLines(r)}</span>
+      `<div class="owe-row slip-row"><span><strong>${escape(r.name)}</strong> · ${dateLabel(r.date)} · ${money(r.amount)} บ.${bundleTag(r)}${aiLines(r)}</span>
        <span class="slip-buttons"><button type="button" data-action="rv-slip" ${attrs(r, r.name)}>ดูสลิป</button><button type="button" data-action="rv-reject" ${attrs(r, r.name)}>ให้ส่งใหม่</button></span></div>`;
     const reviewCard = r =>
       `<div class="review-card"><div class="owe"><div><strong>${escape(r.name)}</strong><small>${dateLabel(r.date)} · ${r.kind === 'cash' ? 'แจ้งจ่ายเงินสด' : 'ส่งสลิปแล้ว'}</small>${aiLines(r)}</div><div class="r">${money(r.amount)} บ.</div></div>
@@ -815,9 +820,18 @@
   // Home page (no ?bill=): "ของฉัน" for any logged-in player, plus the overview for organizers.
   let mine = { state: 'login', bills: [] },
     openBill = focusBill,
-    scrollToBill = Boolean(focusBill);
+    scrollToBill = Boolean(focusBill),
+    batchSelected = null;
   const mineCache = new Map();
+  const batchQrCache = new Map();
+  const clearBatchQrCache = () => {
+    for (const entry of batchQrCache.values())
+      if (entry.photoUrl) URL.revokeObjectURL(entry.photoUrl);
+    batchQrCache.clear();
+  };
   const payTokenOf = item => new URLSearchParams(new URL(item.url).hash.slice(1)).get('pay');
+  const batchItemsParam = list =>
+    list.map(b => `${b.id}:${b.payerId}:${b.amount}:${b.paymentRevision ?? 0}`).join(',');
   async function loadMine() {
     try {
       const response = await fetch('/api/member/bills?club=' + club, { cache: 'no-store' });
@@ -871,6 +885,25 @@
     }
     const result = { detail, payer, photo, photoUrl };
     mineCache.set(item.id, result);
+    return result;
+  }
+  async function mineBatchQr(list) {
+    const key = batchItemsParam(list);
+    if (batchQrCache.has(key)) return batchQrCache.get(key);
+    const url = new URL('/api/billing', location.origin);
+    url.searchParams.set('club', club);
+    url.searchParams.set('action', 'qr-batch');
+    url.searchParams.set('items', key);
+    const qr = await fetch(url, { cache: 'no-store' });
+    if (qr.status === 409) throw Error('ข้อมูลการชำระเปลี่ยนแล้ว กรุณาอัปเดตบิลก่อนจ่าย');
+    if (!qr.ok) {
+      const error = await qr.json().catch(() => ({}));
+      throw Error(error.error || 'สร้าง QR ยอดรวมไม่สำเร็จ');
+    }
+    const photo = await qrPng(await qr.blob());
+    const photoUrl = URL.createObjectURL(photo);
+    const result = { key, photo, photoUrl };
+    batchQrCache.set(key, result);
     return result;
   }
   function zone(kind, title, note, inner) {
@@ -928,6 +961,16 @@
     if (focusBill && openBill === focusBill) return;
     return unpaid[0]?.id;
   };
+  // PromptPay group of 2+ unpaid bills that share the same PromptPay as the active bill.
+  const activeBatchGroup = () => {
+    const unpaid = unpaidMine();
+    const active = mineItem(openMineId());
+    if (!active || !active.payerId || !validPromptPay(active.transfer)) return null;
+    const bills = unpaid.filter(b => b.transfer === active.transfer && b.payerId);
+    return bills.length >= 2 ? { transfer: active.transfer, bills } : null;
+  };
+  const selectedBatchBills = group =>
+    group ? group.bills.filter(b => batchSelected?.has(b.id)) : [];
   // Custom bills I opened, with a link to manage each (the organizer already has them all).
   function createdHtml() {
     if (adminList || !mine.created?.length) return '';
@@ -941,6 +984,8 @@
   }
   function mineChanged() {
     mineCache.clear();
+    clearBatchQrCache();
+    batchSelected = null;
     return load();
   }
   function mineHtml() {
@@ -958,14 +1003,24 @@
     const waiting = mine.bills.filter(b => b.status === 'review');
     const paid = mine.bills.filter(b => b.status === 'paid');
     const total = unpaid.reduce((sum, b) => sum + b.amount, 0);
+    const group = activeBatchGroup();
+    if (group && !batchSelected) batchSelected = new Set(group.bills.map(b => b.id));
+    if (!group) batchSelected = null;
+    const allSamePromptPay = Boolean(group && group.bills.length === unpaid.length);
     const focusMessage =
       focusBill && !mineItem(focusBill)
         ? '<p class="muted">ไม่พบบิลจากลิงก์ในรายการของคุณ บิลอาจถูกยกเลิกหรือไม่ได้เรียกเก็บคุณ</p>'
         : '';
+    const multiHint =
+      unpaid.length > 1
+        ? allSamePromptPay
+          ? '<small>โอนเข้าพร้อมเพย์เดียวกัน · จ่ายรวมในสลิปเดียวได้ (หรือเอาติ๊กออกเพื่อจ่ายทีละบิล)</small>'
+          : '<small>มีบิลที่โอนเข้าคนละบัญชีพร้อมเพย์ · แยกโอนตามแต่ละบัญชี</small>'
+        : '';
     const statusBanner =
       focusMessage +
       (unpaid.length
-        ? `<div class="status status-due"><b>มีค้างจ่าย</b><div class="big">${money(total)} <span>บาท · ${unpaid.length} บิล</span></div>${unpaid.length > 1 ? '<small>จ่ายทีละบิล เริ่มจากบิลเก่าสุดก่อน · สลิปหนึ่งใบต่อหนึ่งบิล</small>' : ''}</div>`
+        ? `<div class="status status-due"><b>มีค้างจ่าย</b><div class="big">${money(total)} <span>บาท · ${unpaid.length} บิล</span></div>${multiHint}</div>`
         : waiting.length
           ? `<div class="status status-ok"><b>ไม่มีค้างจ่าย</b><small>มี ${waiting.length} บิลรอผู้จัดตรวจสลิป</small></div>`
           : '<div class="status status-ok"><b>ไม่มีค้างจ่าย ✓</b></div>');
@@ -981,23 +1036,42 @@
       b.hasSlip
         ? `<button type="button" class="pill2" data-action="mine-view-slip" data-bill="${b.id}">ดูสลิป</button>`
         : '';
-    return wrap(`${statusBanner}
-   ${unpaid
-     .map(b =>
-       b.id === open
-         ? `<div class="mine" data-bill="${b.id}"><div class="t"><strong>${title(b)}</strong><span class="amt due">${money(b.amount)} บ.</span></div>
+    let unpaidHtml = '';
+    if (group) {
+      const selected = selectedBatchBills(group);
+      const selectedTotal = selected.reduce((sum, b) => sum + b.amount, 0);
+      const inGroup = new Set(group.bills.map(b => b.id));
+      const others = unpaid.filter(b => !inGroup.has(b.id));
+      unpaidHtml = `<div class="mine" data-batch="1"><div class="t"><strong>จ่ายรวม (${selected.length}/${group.bills.length} บิล)</strong><span class="amt due">${money(selectedTotal)} บ.</span></div>
+       <div class="batch-list">${group.bills
+         .map(
+           b =>
+             `<label class="batch-row"><input type="checkbox" data-batch-bill="${b.id}" ${batchSelected.has(b.id) ? 'checked' : ''}><span class="batch-name">${title(b)}${b.status === 'rejected' ? ' <small class="error">ส่งสลิปใหม่</small>' : ''}</span><span class="batch-amt">${money(b.amount)} บ.</span></label>`,
+         )
+         .join('')}</div>
+       <div class="mine-body" data-batch-body="1"><small>กำลังโหลด…</small></div></div>${others
+         .map(
+           b =>
+             `<div class="mine collapsed"><div class="t"><div><strong>${title(b)}</strong><br><small>บัญชีพร้อมเพย์อื่น · แยกโอน</small></div><span class="amt due">${money(b.amount)} บ.</span><button type="button" class="pill2" data-action="open-mine" data-bill="${b.id}">เลือกจ่าย</button></div></div>`,
+         )
+         .join('')}`;
+    } else {
+      unpaidHtml = unpaid
+        .map(b =>
+          b.id === open
+            ? `<div class="mine" data-bill="${b.id}"><div class="t"><strong>${title(b)}</strong><span class="amt due">${money(b.amount)} บ.</span></div>
             ${b.status === 'rejected' ? '<small class="error">ผู้จัดให้ส่งสลิปใหม่</small>' : ''}<div class="mine-body" data-body="${b.id}"><small>กำลังโหลด…</small></div></div>`
-         : `<div class="mine collapsed"><div class="t"><div><strong>${title(b)}</strong><br><small>ยังไม่จ่าย</small></div><span class="amt due">${money(b.amount)} บ.</span><button type="button" class="pill2" data-action="open-mine" data-bill="${b.id}">จ่ายด้วย QR</button></div></div>`,
-     )
-     .join('')}
+            : `<div class="mine collapsed"><div class="t"><div><strong>${title(b)}</strong><br><small>ยังไม่จ่าย</small></div><span class="amt due">${money(b.amount)} บ.</span><button type="button" class="pill2" data-action="open-mine" data-bill="${b.id}">จ่ายด้วย QR</button></div></div>`,
+        )
+        .join('');
+    }
+    return wrap(`${statusBanner}
+   ${unpaidHtml}
    ${waiting.map(b => `<div class="mine collapsed" data-bill="${b.id}"><div class="t"><div><strong>${title(b)}</strong><br><small>${b.hasSlip ? 'ส่งสลิปแล้ว' : 'แจ้งจ่ายเงินสดแล้ว'} · รอผู้จัดตรวจ</small></div><span class="amt">${money(b.amount)} บ.</span>${slipButton(b)}</div></div>`).join('')}
-   ${paid.length ? `<details${paid.some(b => b.id === openBill) && openBill === focusBill ? ' open' : ''}><summary>จ่ายแล้ว (${paid.length})</summary>${paid.map(b => `<div class="owe" data-bill="${b.id}"><div><strong>${title(b)}</strong>${b.method === 'owner' ? '<small>คนออกเงิน</small>' : b.method === 'cash' ? '<small>เงินสด</small>' : ''}</div><div class="r">✓ ${money(b.amount)} บ.${slipButton(b)}</div></div>`).join('')}</details>` : ''}`);
+   ${paid.length ? `<details${paid.some(b => b.id === openBill) && openBill === focusBill ? ' open' : ''}><summary>จ่ายแล้ว (${paid.length})</summary>${paid.map(b => `<div class="owe" data-bill="${b.id}"><div><strong>${title(b)}</strong>${b.method === 'owner' ? '<small>คนออกเงิน</small>' : b.method === 'cash' ? '<small>เงินสด</small>' : b.bundle?.count > 1 ? `<small>โอนรวม ${b.bundle.count} บิล</small>` : ''}</div><div class="r">✓ ${money(b.amount)} บ.${slipButton(b)}</div></div>`).join('')}</details>` : ''}`);
   }
 
-  async function fillMine() {
-    const item = mineItem(openMineId());
-    const body = item && root.querySelector(`[data-body="${item.id}"]`);
-    if (!body) return;
+  async function renderSingleMineBody(item, body) {
     try {
       const { detail, payer, photoUrl } = await mineDetail(item);
       const slipButton = `<button type="button" data-action="mine-slip" data-bill="${item.id}">แนบสลิป</button>`;
@@ -1028,6 +1102,37 @@
     } catch (error) {
       body.innerHTML = `<p class="error">${escape(error.message)}</p><a class="button" href="${escape(item.url)}">เปิดหน้าบิล</a>`;
     }
+  }
+
+  async function fillMine() {
+    const group = activeBatchGroup();
+    if (group) {
+      const body = root.querySelector('[data-batch-body="1"]');
+      if (!body) return;
+      const selected = selectedBatchBills(group);
+      if (!selected.length) {
+        body.innerHTML = '<p class="muted">ติ๊กเลือกอย่างน้อย 1 บิลเพื่อแสดง QR และแนบสลิป</p>';
+        return;
+      }
+      if (selected.length === 1) return renderSingleMineBody(selected[0], body);
+      const total = selected.reduce((sum, b) => sum + b.amount, 0);
+      try {
+        const { key, photoUrl } = await mineBatchQr(selected);
+        if (!body.isConnected) return;
+        const copies = `<div class="copy-row"><span>พร้อมเพย์ <b>${escape(group.transfer)}</b></span><button type="button" class="pill2" data-action="mine-copy" data-value="${escape(group.transfer)}">คัดลอกเลข</button></div>
+           <div class="copy-row"><span>ยอดรวม <b>${money(total)}</b> บาท (${selected.length} บิล)</span><button type="button" class="pill2" data-action="mine-copy" data-value="${(total / 100).toFixed(2)}">คัดลอกยอด</button></div>`;
+        body.innerHTML = `<img class="qr" src="${photoUrl}" alt="QR พร้อมเพย์สำหรับยอดรวม ${selected.length} บิล"><p class="qrnote">ตรวจชื่อผู้รับและยอดรวมก่อนยืนยัน</p><p id="mineSaveHint" class="muted" role="status"></p>${copies}
+         <div class="pay-actions"><button type="button" class="primary" data-action="save-batch-qr" data-key="${escape(key)}">บันทึกลงรูปภาพ</button><button type="button" data-action="mine-batch-slip">แนบสลิป (${selected.length} บิล)</button></div><input type="file" id="mineBatchSlip" accept="image/*" hidden>`;
+      } catch (error) {
+        if (!body.isConnected) return;
+        body.innerHTML = `<p class="error">${escape(error.message)}</p><div class="actions"><button type="button" data-action="reload">อัปเดต</button></div>`;
+      }
+      return;
+    }
+    const item = mineItem(openMineId());
+    const body = item && root.querySelector(`[data-body="${item.id}"]`);
+    if (!body) return;
+    return renderSingleMineBody(item, body);
   }
   function showHome() {
     document.body.classList.add('home');
@@ -1167,6 +1272,8 @@
       return;
     }
     mineCache.clear();
+    clearBatchQrCache();
+    batchSelected = null;
     const [list, memberBills] = await Promise.all([request().catch(() => null), loadMine()]);
     adminList = list;
     mine = memberBills;
@@ -1222,6 +1329,56 @@
     preview();
   });
   root.addEventListener('change', async e => {
+    if (e.target.matches('[data-batch-bill]')) {
+      const billId = e.target.dataset.batchBill;
+      if (!batchSelected) batchSelected = new Set();
+      if (e.target.checked) batchSelected.add(billId);
+      else batchSelected.delete(billId);
+      showHome();
+      return;
+    }
+    if (e.target.id === 'mineBatchSlip') {
+      const input = e.target,
+        file = input.files[0];
+      input.value = '';
+      const group = activeBatchGroup();
+      const selected = selectedBatchBills(group);
+      if (!file || selected.length < 2) return;
+      try {
+        const total = selected.reduce((sum, b) => sum + b.amount, 0);
+        const names = selected
+          .map(b => dateLabel(b.date) + (b.title ? ' · ' + b.title : ''))
+          .join(', ');
+        const summary = `โอนรวม ${selected.length} บิล (${names}) · รวม ${money(total)} บาท`;
+        const choice = await previewSlip(file, summary, () => input.click());
+        if (choice !== 'confirm') return;
+        return run(async () => {
+          const blob = await compress(file);
+          const url = new URL('/api/billing', location.origin);
+          url.searchParams.set('club', club);
+          url.searchParams.set('action', 'upload-batch');
+          url.searchParams.set('items', batchItemsParam(selected));
+          window.SenaLineNotice?.preload();
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': blob.type },
+            body: blob,
+            cache: 'no-store',
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw Error(error.error || 'เชื่อมต่อระบบบิลไม่สำเร็จ');
+          }
+          noticeFrom('upload-batch', await response.json());
+          const delivery = lastNoticeDelivery;
+          await mineChanged();
+          showPaymentFeedback(`แนบสลิปแล้ว · จ่ายแล้ว ${selected.length} บิล`, summary, delivery);
+        });
+      } catch (error) {
+        message(error.message, true);
+      }
+      return;
+    }
     if (e.target.id === 'mineSlip') {
       const input = e.target,
         item = mineItem(input.dataset.bill),
@@ -1457,6 +1614,7 @@
       const chosen = action === 'nag' ? groups.filter(g => g.name === target.dataset.name) : groups;
       return copy(window.BillingOverview.reminderText(chosen, clubName(club), money), target);
     }
+    if (action === 'mine-batch-slip') return root.querySelector('#mineBatchSlip')?.click();
     if (action === 'mine-slip') {
       const input = root.querySelector('#mineSlip');
       input.dataset.bill = target.dataset.bill;
@@ -1512,13 +1670,14 @@
         });
       };
       const rejectRow = () => {
-        const aiCheck = adminList.bills
+        const row = adminList.bills
           .find(b => b.id === target.dataset.bill)
-          ?.payers.find(p => p.id === target.dataset.payer)?.aiCheck;
-        const note = prompt(
-          'เหตุผลที่ให้ส่งสลิปใหม่',
-          window.SlipCheckText?.rejectNote(aiCheck) || '',
-        );
+          ?.payers.find(p => p.id === target.dataset.payer);
+        const promptTitle =
+          row?.bundle?.count > 1
+            ? `เหตุผลที่ให้ส่งสลิปใหม่ (สลิปนี้โอนรวม ${row.bundle.count} บิล · จะตีกลับเฉพาะบิลนี้)`
+            : 'เหตุผลที่ให้ส่งสลิปใหม่';
+        const note = prompt(promptTitle, window.SlipCheckText?.rejectNote(row?.aiCheck) || '');
         if (note === null) return;
         return run(async () => {
           await adminCall(target, 'review', {
@@ -1537,8 +1696,12 @@
             .find(b => b.id === target.dataset.bill)
             ?.payers.find(p => p.id === target.dataset.payer);
           const blob = await adminCall(target, 'slip');
+          const bundleNote =
+            row?.bundle?.count > 1
+              ? ` · โอนรวม ${row.bundle.count} บิล (${money(row.bundle.total)} บ.)`
+              : '';
           openReceiptModal(blob, {
-            title: `${name} · ยอดบิล ${amount} บาท`,
+            title: `${name} · ยอดบิล ${amount} บาท${bundleNote}`,
             aiHtml: row ? aiLines({ hasSlip: true, aiCheck: row.aiCheck }) : '',
             onApprove: row?.status === 'review' ? approveRow : undefined,
             onReject:
@@ -1587,6 +1750,7 @@
     }
     if (action === 'open-mine') {
       openBill = target.dataset.bill;
+      batchSelected = null;
       return showHome();
     }
     if (action === 'mine-copy') return copy(target.dataset.value, target);
@@ -1598,13 +1762,22 @@
           { headers: { 'X-Bill-Token': payTokenOf(item) }, cache: 'no-store' },
         );
         if (!response.ok) throw Error('ไม่พบสลิป (อาจถูกลบหลังจ่ายครบแล้ว)');
+        const bundleNote =
+          item.bundle?.count > 1
+            ? ` · โอนรวม ${item.bundle.count} บิล (${money(item.bundle.total)} บ.)`
+            : '';
         openReceiptModal(await response.blob(), {
-          title: `${item.name} · ${money(item.amount)} บาท`,
+          title: `${item.name} · ${money(item.amount)} บาท${bundleNote}`,
         });
       });
     if (action === 'save-qr')
       return shareQrPhoto(
         mineCache.get(target.dataset.bill)?.photo,
+        root.querySelector('#mineSaveHint'),
+      );
+    if (action === 'save-batch-qr')
+      return shareQrPhoto(
+        batchQrCache.get(target.dataset.key)?.photo,
         root.querySelector('#mineSaveHint'),
       );
     if (action === 'reload') return run(load);
@@ -1818,9 +1991,13 @@
         await load();
       });
     const reviewBill = async (reviewAction, who) => {
+      const promptTitle =
+        who.bundle?.count > 1
+          ? `เหตุผลที่ให้ส่งสลิปใหม่ (สลิปนี้โอนรวม ${who.bundle.count} บิล · จะตีกลับเฉพาะบิลนี้)`
+          : 'เหตุผลที่ให้ส่งสลิปใหม่';
       const note =
         reviewAction === 'reject'
-          ? prompt('เหตุผลที่ให้ส่งสลิปใหม่', window.SlipCheckText?.rejectNote(who.aiCheck) || '')
+          ? prompt(promptTitle, window.SlipCheckText?.rejectNote(who.aiCheck) || '')
           : '';
       if (
         note === null ||
@@ -1846,8 +2023,12 @@
       return run(async () => {
         const blob = await request('slip', {}, payer.id);
         const organizer = manage && Number.isInteger(bill.revision);
+        const bundleNote =
+          payer.bundle?.count > 1
+            ? ` · โอนรวม ${payer.bundle.count} บิล (${money(payer.bundle.total)} บ.)`
+            : '';
         openReceiptModal(blob, {
-          title: `${payer.name} · ยอดบิล ${money(payer.amount)} บาท`,
+          title: `${payer.name} · ยอดบิล ${money(payer.amount)} บาท${bundleNote}`,
           aiHtml: organizer ? aiLines(payer) : '',
           onApprove:
             organizer && !bill.cancelled && payer.status === 'review'

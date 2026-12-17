@@ -9,7 +9,7 @@ import {
 } from './line-mentions.js';
 import { memberMode, memberFor, liffUrl, prepareMembers, approvedMembers } from './member.js';
 import qrcode from 'qrcode-generator';
-import { slipAiEnabled, checkSlip, slipChecksFor } from './slip-check.js';
+import { slipAiEnabled, checkSlip, checkSlipBatch, slipChecksFor } from './slip-check.js';
 import { owedMessage } from './line-bill-card.js';
 import './public/custom-split.js';
 import { SLIPS_SQL, SQL } from './schema.js';
@@ -198,6 +198,7 @@ function paymentView(p, privateView, admin, slipsRemoved) {
           note,
           paidAt,
           hasSlip: Boolean(slipKey) && !slipsRemoved && !p.slipGone,
+          ...(p.bundle ? { bundle: { count: p.bundle.count, total: p.bundle.total } } : {}),
           ...(slipKey && (slipsRemoved || p.slipGone) ? { slipExpired: true } : {}),
         }
       : {}),
@@ -730,6 +731,193 @@ async function customRoute(req, env, admin, club, action) {
   });
 }
 
+const MAX_BATCH_BILLS = 20;
+function parseBatchItems(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  const parts = raw.split(',');
+  if (parts.length < 2 || parts.length > MAX_BATCH_BILLS) return null;
+  const items = [];
+  const seen = new Set();
+  for (const part of parts) {
+    const [billId, payerId, amountText, revText, extra] = part.split(':');
+    if (
+      extra !== undefined ||
+      !idPattern.test(billId || '') ||
+      !idPattern.test(payerId || '') ||
+      !/^\d+$/.test(amountText || '') ||
+      !/^\d+$/.test(revText || '') ||
+      seen.has(billId)
+    )
+      return null;
+    seen.add(billId);
+    items.push({
+      billId,
+      payerId,
+      amount: Number(amountText),
+      paymentRevision: Number(revText),
+    });
+  }
+  return items;
+}
+
+// Combined PromptPay QR and single-slip upload across 2+ bills sharing the same PromptPay number.
+async function batchRoute(req, env, club, action, ctx) {
+  const db = env.DB;
+  const url = new URL(req.url);
+  const member = await memberFor(req, env, club);
+  if (member?.link?.status !== 'approved') return fail('กรุณาเข้าสู่ระบบ LINE ที่ผูกชื่อแล้ว', 401);
+  const myKey = 'member:' + member.link.player_id;
+  if (action === 'qr-batch' && req.method !== 'GET') return fail('Method not allowed', 405);
+  if (action === 'upload-batch' && req.method !== 'POST') return fail('Method not allowed', 405);
+  const specs = parseBatchItems(url.searchParams.get('items'));
+  if (!specs) return fail('รายการบิลที่เลือกไม่ถูกต้อง');
+  const entries = [];
+  let transfer = null;
+  for (const spec of specs) {
+    const bill = await readBill(db, spec.billId);
+    if (!bill || bill.club !== club) return fail('ไม่พบบิลที่เลือก', 404);
+    if (bill.cancelled) return fail('มีบิลที่ถูกยกเลิกแล้ว กรุณาโหลดใหม่', 409);
+    const payload = JSON.parse(bill.payload);
+    const target = payload.payers.find(p => p.id === spec.payerId);
+    if (!target || target.payerKey !== myKey)
+      return fail('รวมจ่ายได้เฉพาะบิลของตัวเอง กรุณาโหลดใหม่', 403);
+    if (!['unpaid', 'rejected'].includes(target.status))
+      return fail('มีบิลที่ชำระไปแล้ว กรุณาโหลดใหม่', 409);
+    if (target.amount !== spec.amount || (bill.paymentRevision ?? 0) !== spec.paymentRevision)
+      return fail('ข้อมูลการชำระเปลี่ยนแล้ว กรุณาอัปเดตบิลและตรวจสลิปก่อนส่งอีกครั้ง', 409);
+    if (!promptPayPattern.test(bill.transfer || ''))
+      return fail('มีบิลที่ไม่มีเลขพร้อมเพย์ จึงไม่สามารถรวมจ่ายได้');
+    if (transfer === null) transfer = bill.transfer;
+    else if (bill.transfer !== transfer)
+      return fail('รวมจ่ายได้เฉพาะบิลที่ใช้เลขพร้อมเพย์เดียวกัน');
+    entries.push({
+      bill,
+      payload,
+      originalPayload: bill.payload,
+      originalClosedAt: bill.closed_at,
+      target,
+      oldKey: target.slipKey || null,
+    });
+  }
+  const totalAmount = entries.reduce((sum, e) => sum + e.target.amount, 0);
+  if (action === 'qr-batch') {
+    const qrPayload = promptPayPayload(transfer, totalAmount);
+    if (!qrPayload) return fail('สร้าง QR ไม่ได้ กรุณาตรวจเลขพร้อมเพย์กับผู้จัด');
+    const qr = qrcode(0, 'M');
+    qr.addData(qrPayload);
+    qr.make();
+    return new Response(qr.createSvgTag(8, 32), {
+      headers: {
+        'Content-Type': 'image/svg+xml',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+  const slips = env.SLIPS_DB;
+  if (!slips) return fail('ระบบรับสลิปยังไม่พร้อม', 503);
+  const bytes = await readLimited(req, maxSlipBytes);
+  const type = bytes && imageType(bytes);
+  if (!type) return fail('ใช้รูป JPG, PNG หรือ WebP ขนาดไม่เกิน 1 MB');
+  await prepareSlips(slips);
+  const bundleId = randomId();
+  const now = Date.now();
+  const insertedKeys = [];
+  const limit = slipLimitBytes(env);
+  for (const entry of entries) {
+    const key = entry.bill.id + '/' + entry.target.id + '/' + randomId();
+    const stored = await slips
+      .prepare(
+        `INSERT INTO bill_slips (key, bill_id, content_type, bytes, body)
+   SELECT ?, ?, ?, ?, ? WHERE (SELECT COALESCE(SUM(bytes), 0) FROM bill_slips) + ? <= ?`,
+      )
+      .bind(key, entry.bill.id, type, bytes.length, bytes.buffer, bytes.length, limit)
+      .run();
+    if (!stored.meta.changes) {
+      if (insertedKeys.length)
+        await slips
+          .prepare('DELETE FROM bill_slips WHERE key IN (' + marksFor(insertedKeys) + ')')
+          .bind(...insertedKeys)
+          .run()
+          .catch(error => logError('billing:batch-rollback-slips', error));
+      return fail('พื้นที่เก็บสลิปเต็ม กรุณาแจ้งผู้จัด', 507);
+    }
+    entry.key = key;
+    insertedKeys.push(key);
+  }
+  const slipKeys = entries.map(e => e.key);
+  for (const entry of entries) {
+    delete entry.target.slipGone;
+    Object.assign(entry.target, {
+      status: 'paid',
+      method: 'transfer',
+      slipKey: entry.key,
+      bundle: { id: bundleId, total: totalAmount, count: entries.length, slipKeys },
+      note: '',
+      submittedAt: now,
+      paidAt: now,
+    });
+  }
+  const updated = [];
+  let conflict = false;
+  for (const entry of entries) {
+    if (await updateBill(db, entry.bill, entry.payload)) updated.push(entry);
+    else {
+      conflict = true;
+      break;
+    }
+  }
+  if (conflict) {
+    for (const entry of updated) {
+      await db
+        .prepare(
+          'UPDATE bills SET revision=revision+1,payload=?,closed_at=? WHERE id=? AND revision=?',
+        )
+        .bind(entry.originalPayload, entry.originalClosedAt, entry.bill.id, entry.bill.revision + 1)
+        .run()
+        .catch(error => logError('billing:batch-rollback-bill', error));
+    }
+    await slips
+      .prepare('DELETE FROM bill_slips WHERE key IN (' + marksFor(insertedKeys) + ')')
+      .bind(...insertedKeys)
+      .run()
+      .catch(error => logError('billing:batch-rollback-slips', error));
+    return fail('บิลมีการเปลี่ยนแปลง กรุณาโหลดใหม่แล้วลองอีกครั้ง', 409);
+  }
+  if (slipAiEnabled(env)) {
+    background(
+      ctx,
+      checkSlipBatch(env, {
+        items: entries.map(e => ({ bill: e.bill, payer: e.target, slipKey: e.key })),
+        bytes,
+        contentType: type,
+      }),
+    );
+    for (const entry of entries) {
+      if (entry.oldKey)
+        await db
+          .prepare('DELETE FROM slip_checks WHERE slip_key=?')
+          .bind(entry.oldKey)
+          .run()
+          .catch(error => logError('billing:delete-old-slip-check', error));
+    }
+  }
+  for (const entry of entries) {
+    if (entry.oldKey)
+      await slips
+        .prepare('DELETE FROM bill_slips WHERE key=?')
+        .bind(entry.oldKey)
+        .run()
+        .catch(error => logError('billing:delete-old-slip', error));
+  }
+  return json({
+    ok: true,
+    count: entries.length,
+    total: totalAmount,
+    notice: await batchPaymentNotice(env, club, entries, totalAmount),
+  });
+}
+
 export async function billingRoute(req, env, admin, club, ctx) {
   if (!env.DB) return fail('ระบบบิลยังไม่พร้อม', 503);
   const url = new URL(req.url),
@@ -741,6 +929,8 @@ export async function billingRoute(req, env, admin, club, ctx) {
   await prepare(db);
   if (!id && ['people', 'custom', 'mypromptpay'].includes(action))
     return await customRoute(req, env, admin, club, action);
+  if (!id && ['qr-batch', 'upload-batch'].includes(action))
+    return await batchRoute(req, env, club, action, ctx);
   if (!id) {
     if (!admin) return fail('กรุณาเข้าสู่ระบบผู้จัด', 401);
     const member = memberMode(env) ? await memberFor(req, env, club) : null;
@@ -814,6 +1004,7 @@ export async function billingRoute(req, env, admin, club, ctx) {
               amount: p.amount,
               status: p.status,
               ...(p.method ? { method: p.method } : {}),
+              ...(p.bundle ? { bundle: { count: p.bundle.count, total: p.bundle.total } } : {}),
               hasSlip: Boolean(p.slipKey) && !p.slipGone,
             })),
           };
@@ -1014,6 +1205,7 @@ export async function billingRoute(req, env, admin, club, ctx) {
     const oldKey = target.slipKey,
       now = Date.now();
     delete target.slipGone;
+    delete target.bundle;
     Object.assign(target, {
       status: 'paid',
       method: 'transfer',
@@ -1254,6 +1446,21 @@ async function paymentNotice(env, bill, payload, target) {
   return paidCount(payload) === payload.payers.length
     ? await codedNotice(env, text, bill.club, 'paid', { billId: bill.id })
     : plainNotice(env, text);
+}
+async function batchPaymentNotice(env, club, entries, totalAmount) {
+  const labels = entries.map(e => billLabel(e.bill)).join(' · ');
+  const text = `💸 ${entries[0].target.name} จ่ายรวม ${entries.length} บิล ${money(totalAmount)} บ. สำเร็จ (${labels})`;
+  const completed = entries
+    .filter(e => paidCount(e.payload) === e.payload.payers.length)
+    .map(e => e.bill.id);
+  if (!completed.length) return plainNotice(env, text);
+  return await codedNotice(
+    env,
+    text,
+    club,
+    'paid',
+    completed.length === 1 ? { billId: completed[0] } : { billIds: completed },
+  );
 }
 // Posted by the organizer's LIFF page when a bill opens; Badbot answers the code
 // with who still owes on that court (the same reply as "badbot bill <club>").

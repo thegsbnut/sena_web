@@ -1145,3 +1145,51 @@ body.nxc.home .bill-sk-secondary .bill-sk {
 .payment-feedback form.actions button {
   width: 100%;
 }
+
+/* Multi-bill combined payment checklist & organizer bundle tag */
+body.nxc.home .batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0.75rem;
+}
+body.nxc.home .batch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  background: #f6f7ee;
+  cursor: pointer;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+body.nxc.home .batch-row input[type='checkbox'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: #173f35;
+}
+body.nxc.home .batch-row .batch-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+body.nxc.home .batch-row .batch-amt {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #173f35;
+}
+.bundle-tag {
+  display: inline-block;
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #e6f2ed;
+  color: #173f35;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
