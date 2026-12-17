@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-13 (main หลัง merge `fix/withdraw-cash-notice-status`): `npm test` 453/453 · build / format ผ่าน
+- 2026-12-17 (main หลัง merge `feat/multi-bill-pay`): `npm test` 455/455 · build / format ผ่าน

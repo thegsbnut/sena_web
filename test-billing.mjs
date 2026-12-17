@@ -851,8 +851,8 @@ test('billing shows initial skeleton immediately, sets home class early to avoid
   const css = readFileSync(new URL('./public/billing.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('./public/billing.js', import.meta.url), 'utf8');
 
-  assert.match(html, /\/billing\.css\?v=20261213-notice-status/);
-  assert.match(html, /\/billing\.js\?v=20261213-cash-notice/);
+  assert.match(html, /\/billing\.css\?v=20261217-multi-bill/);
+  assert.match(html, /\/billing\.js\?v=20261217-multi-bill/);
   assert.match(html, /<div id="billing">\s*<div class="bill-skeleton" aria-hidden="true">/);
   assert.match(css, /\.bill-skeleton\s*\{/);
   assert.match(css, /body\.nxc\.home \.bill-sk-primary\s*\{/);
@@ -864,4 +864,161 @@ test('billing shows initial skeleton immediately, sets home class early to avoid
     /async function load\(\) \{\s*picker\.hidden = Boolean\(id\);\s*if \(id\) \{\s*document\.body\.classList\.remove\('home'\);/,
   );
   assert.match(js, /root\.querySelector\('\.bill-skeleton'\)\)\s*root\.innerHTML = ''/);
+});
+
+test('multi-bill pay: same-PromptPay QR and single-slip upload close all chosen bills, isolate pruning, and reject only one bill', async t => {
+  const f = fixture(t),
+    cookie = await f.login();
+  f.env.LINE_MEMBER_AUTH_ENABLED = 'true';
+  f.env.LINE_LIFF_ID = '2012537788-test';
+  // Seed an approved LINE member ("Bomb", player_id = 'p-bomb') and session cookie.
+  const { prepareMembers } = await import('./member.js');
+  await prepareMembers(f.env.DB);
+  const rawToken = 'a'.repeat(64);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
+  const tokenHash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  f.db
+    .prepare('INSERT INTO member_profiles (user_id, line_name) VALUES (?, ?)')
+    .run('Ubomb1', 'Bomb');
+  f.db
+    .prepare(
+      'INSERT INTO member_links (user_id, club, player_id, name, kind, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
+    .run('Ubomb1', 'sena', 'p-bomb', 'Bomb', 'member', 'approved', new Date().toISOString());
+  f.db
+    .prepare('INSERT INTO member_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+    .run(tokenHash, 'Ubomb1', Date.now() + 86400000);
+  const memberCookie = `__Host-sena-member=${rawToken}`;
+
+  // Create 2 bills with the same PromptPay (0809441255) and 1 bill with a different PromptPay (0818078414).
+  const openBill = async (date, amount, transfer) => {
+    const res = await f.request('/api/billing', {
+      method: 'POST',
+      cookie,
+      payload: {
+        date,
+        court: amount,
+        shuttle: 0,
+        transfer,
+        attendees: [{ name: 'Bomb', payer: 'Bomb', payerKey: 'member:p-bomb' }],
+      },
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()).id;
+  };
+  const bill1 = await openBill('2026-12-15', 15000, '0809441255');
+  const bill2 = await openBill('2026-12-16', 31900, '0809441255');
+  const billOther = await openBill('2026-12-17', 20000, '0818078414');
+
+  // /api/member/bills returns transfer, paymentRevision, and payerId for grouping.
+  const mineRes = await f.request('/api/member/bills?club=sena', { cookie: memberCookie });
+  assert.equal(mineRes.status, 200);
+  const mine = await mineRes.json();
+  const m1 = mine.bills.find(b => b.id === bill1);
+  const m2 = mine.bills.find(b => b.id === bill2);
+  const m3 = mine.bills.find(b => b.id === billOther);
+  assert.equal(m1.transfer, '0809441255');
+  assert.equal(m2.transfer, '0809441255');
+  assert.equal(m3.transfer, '0818078414');
+  assert.ok(m1.payerId && m2.payerId && m3.payerId);
+
+  // Mixing different PromptPay numbers must be rejected (400).
+  const mixedItems = `${m1.id}:${m1.payerId}:${m1.amount}:${m1.paymentRevision},${m3.id}:${m3.payerId}:${m3.amount}:${m3.paymentRevision}`;
+  const mixedQr = await f.request(`/api/billing?club=sena&action=qr-batch&items=${mixedItems}`, {
+    cookie: memberCookie,
+  });
+  assert.equal(mixedQr.status, 400);
+
+  // Unauthenticated request must be rejected (401).
+  const sameItems = `${m1.id}:${m1.payerId}:${m1.amount}:${m1.paymentRevision},${m2.id}:${m2.payerId}:${m2.amount}:${m2.paymentRevision}`;
+  assert.equal(
+    (await f.request(`/api/billing?club=sena&action=qr-batch&items=${sameItems}`)).status,
+    401,
+  );
+
+  // Valid same-PromptPay batch QR returns SVG.
+  const qrRes = await f.request(`/api/billing?club=sena&action=qr-batch&items=${sameItems}`, {
+    cookie: memberCookie,
+  });
+  assert.equal(qrRes.status, 200);
+  assert.equal(qrRes.headers.get('Content-Type'), 'image/svg+xml');
+  assert.match(await qrRes.text(), /^<svg/);
+
+  // Stale amount returns 409.
+  const wrongAmt = `${m1.id}:${m1.payerId}:99900:${m1.paymentRevision},${m2.id}:${m2.payerId}:${m2.amount}:${m2.paymentRevision}`;
+  assert.equal(
+    (
+      await f.request(`/api/billing?club=sena&action=upload-batch&items=${wrongAmt}`, {
+        method: 'POST',
+        cookie: memberCookie,
+        body: slip,
+      })
+    ).status,
+    409,
+  );
+
+  // Upload one slip to pay both bills at once!
+  const upRes = await f.request(`/api/billing?club=sena&action=upload-batch&items=${sameItems}`, {
+    method: 'POST',
+    cookie: memberCookie,
+    body: slip,
+  });
+  assert.equal(upRes.status, 200);
+  const upData = await upRes.json();
+  assert.equal(upData.count, 2);
+  assert.equal(upData.total, 46900);
+  assert.match(upData.notice.text, /Bomb จ่ายรวม 2 บิล 469 บ\./);
+  // Both bills had only Bomb, so both completed and notice carries billIds: [bill1, bill2].
+  const codeMatch = upData.notice.text.match(/#([a-z0-9]{5})$/);
+  assert.ok(codeMatch);
+  const claimed = await claimNotice(f.env.DB, codeMatch[1]);
+  assert.equal(claimed.kind, 'paid');
+  assert.deepEqual(claimed.payload.billIds, [bill1, bill2]);
+
+  // Both bills are paid, have separate slip rows in SLIPS_DB, and carry bundle metadata.
+  assert.equal(slipCount(f), 2);
+  const v1 = await (await f.request(`/api/billing?bill=${bill1}`, { cookie })).json();
+  const v2 = await (await f.request(`/api/billing?bill=${bill2}`, { cookie })).json();
+  assert.equal(v1.payers[0].status, 'paid');
+  assert.equal(v2.payers[0].status, 'paid');
+  assert.deepEqual(v1.payers[0].bundle, { count: 2, total: 46900 });
+  assert.deepEqual(v2.payers[0].bundle, { count: 2, total: 46900 });
+
+  // Pruning bill1 after 31 days must NOT delete bill2's slip!
+  f.db.prepare('UPDATE bills SET closed_at=? WHERE id=?').run(Date.now() - 31 * 86400000, bill1);
+  const pruned = await prunePaidSlips(f.env);
+  assert.equal(pruned.slips, 1);
+  assert.equal(slipCount(f), 1);
+  assert.equal(
+    (await f.request(`/api/billing?bill=${bill2}&action=slip&payer=${m2.payerId}`, { cookie }))
+      .status,
+    200,
+  );
+
+  // Rejecting bill2 only rejects bill2; bill1 stays paid.
+  const rej = await f.request(`/api/billing?bill=${bill2}&action=review`, {
+    method: 'POST',
+    cookie,
+    payload: {
+      payer: m2.payerId,
+      receiptId: v2.payers[0].receiptId,
+      status: 'rejected',
+      note: 'ยอดไม่ครบ',
+    },
+  });
+  assert.equal(rej.status, 200);
+  const v1After = await (await f.request(`/api/billing?bill=${bill1}`, { cookie })).json();
+  const v2After = await (await f.request(`/api/billing?bill=${bill2}`, { cookie })).json();
+  assert.equal(v1After.payers[0].status, 'paid');
+  assert.equal(v2After.payers[0].status, 'rejected');
+
+  // Re-uploading a single slip for bill2 clears its old bundle metadata.
+  const reUp = await f.request(
+    `/api/billing?bill=${bill2}&action=upload&payer=${m2.payerId}&amount=${m2.amount}&paymentRevision=${v2After.paymentRevision}`,
+    { method: 'POST', cookie: memberCookie, token: v2After.payers[0].token, body: slip },
+  );
+  assert.equal(reUp.status, 200);
+  const v2Final = await (await f.request(`/api/billing?bill=${bill2}`, { cookie })).json();
+  assert.equal(v2Final.payers[0].status, 'paid');
+  assert.equal(v2Final.payers[0].bundle, undefined);
 });

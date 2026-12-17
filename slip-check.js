@@ -115,7 +115,10 @@ const DAY_MS = 86400000;
 // 'YYYY-MM-DD' of a timestamp in Bangkok time (UTC+7, no daylight saving).
 export const bangkokDate = ms => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
 
-export function judgeSlip(reading, { amountSatang, uploadDate, duplicate, now = new Date() }) {
+export function judgeSlip(
+  reading,
+  { amountSatang, uploadDate, duplicate, now = new Date(), bundleCount = 1 },
+) {
   if (!reading.isSlip)
     return [{ code: 'unreadable', why: reading.unparsed ? 'unparsed' : 'not_slip' }];
   if (reading.amountSatang == null) return [{ code: 'unreadable', why: 'amount' }];
@@ -125,6 +128,7 @@ export function judgeSlip(reading, { amountSatang, uploadDate, duplicate, now = 
       code: 'amount_mismatch',
       slipSatang: reading.amountSatang,
       billSatang: amountSatang,
+      ...(bundleCount > 1 ? { bundleCount } : {}),
     });
   const slipDate = parseSlipDate(reading.dateText, now);
   if (!slipDate) reasons.push({ code: 'date_unreadable' });
@@ -136,7 +140,7 @@ export function judgeSlip(reading, { amountSatang, uploadDate, duplicate, now = 
       billDate: duplicate.billDate,
       payerName: duplicate.payerName,
     });
-  return reasons.length ? reasons : [{ code: 'ok' }];
+  return reasons.length ? reasons : [{ code: 'ok', ...(bundleCount > 1 ? { bundleCount } : {}) }];
 }
 
 export const DEFAULT_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
@@ -205,12 +209,14 @@ async function ensureTable(db) {
   await db.prepare(SQL.slipChecksRefIndex).run();
 }
 
-async function findDuplicate(db, { norm, billId, payerId, slipKey }) {
+async function findDuplicate(db, { norm, billId, payerId, slipKey, excludeSlipKeys = [] }) {
+  const exclude = [...new Set([slipKey, ...excludeSlipKeys].filter(Boolean))];
+  const marks = exclude.map(() => '?').join(',');
   const hit = await db
     .prepare(
-      'SELECT bill_id, payer_id FROM slip_checks WHERE ref_norm=? AND slip_key<>? AND NOT (bill_id=? AND payer_id=?) LIMIT 1',
+      `SELECT bill_id, payer_id FROM slip_checks WHERE ref_norm=? AND slip_key NOT IN (${marks}) AND NOT (bill_id=? AND payer_id=?) LIMIT 1`,
     )
-    .bind(norm, slipKey, billId, payerId)
+    .bind(norm, ...exclude, billId, payerId)
     .first();
   if (!hit) return null;
   const bill = await db
@@ -221,6 +227,28 @@ async function findDuplicate(db, { norm, billId, payerId, slipKey }) {
   return { billDate: bill ? bill.session_date.slice(0, 10) : '', payerName: name || 'ผู้เล่นอื่น' };
 }
 
+function saveCheckRow(db, { slipKey, club, billId, payerId, state, f = {}, now }) {
+  return db
+    .prepare(
+      'INSERT OR REPLACE INTO slip_checks (slip_key,club,bill_id,payer_id,state,labels,read_amount,read_date,read_ref,ref_norm,model,checked_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    )
+    .bind(
+      slipKey,
+      club,
+      billId,
+      payerId,
+      state,
+      f.labels ? JSON.stringify(f.labels) : null,
+      f.amount ?? null,
+      f.date ?? null,
+      f.ref ?? null,
+      f.norm ?? null,
+      f.model ?? null,
+      now.getTime(),
+    )
+    .run();
+}
+
 // Never throws: a failed check must not affect the upload that triggered it.
 export async function checkSlip(
   env,
@@ -228,38 +256,36 @@ export async function checkSlip(
 ) {
   const db = env.DB;
   const save = (state, f = {}) =>
-    db
-      .prepare(
-        'INSERT OR REPLACE INTO slip_checks (slip_key,club,bill_id,payer_id,state,labels,read_amount,read_date,read_ref,ref_norm,model,checked_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      )
-      .bind(
-        slipKey,
-        bill.club,
-        bill.id,
-        payer.id,
-        state,
-        f.labels ? JSON.stringify(f.labels) : null,
-        f.amount ?? null,
-        f.date ?? null,
-        f.ref ?? null,
-        f.norm ?? null,
-        f.model ?? null,
-        now.getTime(),
-      )
-      .run();
+    saveCheckRow(db, {
+      slipKey,
+      club: bill.club,
+      billId: bill.id,
+      payerId: payer.id,
+      state,
+      f,
+      now,
+    });
+  const bundle = payer.bundle?.total > 0 && payer.bundle?.count > 1 ? payer.bundle : null;
   try {
     await ensureTable(db);
     await save('pending');
     const reading = await readSlip(env, bytes, contentType);
     const norm = normalizeRef(reading.ref);
     const duplicate = isUsableRef(norm)
-      ? await findDuplicate(db, { norm, billId: bill.id, payerId: payer.id, slipKey })
+      ? await findDuplicate(db, {
+          norm,
+          billId: bill.id,
+          payerId: payer.id,
+          slipKey,
+          excludeSlipKeys: bundle?.slipKeys || [],
+        })
       : null;
     const reasons = judgeSlip(reading, {
-      amountSatang: payer.amount, // bills store satang
+      amountSatang: bundle ? bundle.total : payer.amount, // bills store satang
       uploadDate: bangkokDate(payer.submittedAt ?? now.getTime()),
       duplicate,
       now,
+      bundleCount: bundle ? bundle.count : 1,
     });
     await save('done', {
       labels: reasons,
@@ -272,6 +298,62 @@ export async function checkSlip(
   } catch (error) {
     logError('slip-check', error);
     await save('error').catch(inner => logError('slip-check:save-error', inner));
+  }
+}
+
+// Read one bundled transfer slip once and store the verdict for every bill in the bundle.
+export async function checkSlipBatch(env, { items, bytes, contentType, now = new Date() }) {
+  if (!items?.length) return;
+  const db = env.DB;
+  const saveAll = (state, f = {}) =>
+    Promise.all(
+      items.map(({ bill, payer, slipKey }) =>
+        saveCheckRow(db, {
+          slipKey,
+          club: bill.club,
+          billId: bill.id,
+          payerId: payer.id,
+          state,
+          f,
+          now,
+        }),
+      ),
+    );
+  try {
+    await ensureTable(db);
+    await saveAll('pending');
+    const reading = await readSlip(env, bytes, contentType);
+    const norm = normalizeRef(reading.ref);
+    const excludeSlipKeys = items.map(x => x.slipKey);
+    const first = items[0];
+    const duplicate = isUsableRef(norm)
+      ? await findDuplicate(db, {
+          norm,
+          billId: first.bill.id,
+          payerId: first.payer.id,
+          slipKey: first.slipKey,
+          excludeSlipKeys,
+        })
+      : null;
+    const totalAmount = items.reduce((sum, x) => sum + x.payer.amount, 0);
+    const reasons = judgeSlip(reading, {
+      amountSatang: totalAmount,
+      uploadDate: bangkokDate(first.payer.submittedAt ?? now.getTime()),
+      duplicate,
+      now,
+      bundleCount: items.length,
+    });
+    await saveAll('done', {
+      labels: reasons,
+      amount: reading.amountSatang,
+      date: parseSlipDate(reading.dateText, now),
+      ref: reading.ref,
+      norm,
+      model: env.SLIP_AI_MODEL || DEFAULT_MODEL,
+    });
+  } catch (error) {
+    logError('slip-check:batch', error);
+    await saveAll('error').catch(inner => logError('slip-check:save-error', inner));
   }
 }
 
