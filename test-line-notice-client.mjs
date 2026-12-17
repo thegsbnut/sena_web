@@ -193,3 +193,20 @@ test('withdrawal preloads LINE SDK and shows the group message status dialog', (
   assert.match(js, /ถอนชื่อสำเร็จ ✓/);
   assert.match(js, /doneLabel:\s*'ถอนชื่อสำเร็จแล้ว'/);
 });
+
+test('PC / external browser shows top notice banner and manual LINE share/copy box when notice is skipped', () => {
+  const js = readFileSync(new URL('./public/booking.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('./public/booking.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('./public/court.html', import.meta.url), 'utf8');
+  assert.match(html, /\/booking\.css\?v=20261217-pc-share/);
+  assert.match(html, /\/booking\.js\?v=20261217-pc-share/);
+  assert.match(js, /id="bookingPcNotice"/);
+  assert.match(js, /id="bookingFeedbackManual"/);
+  assert.match(js, /id="bookingFeedbackShare"/);
+  assert.match(js, /id="bookingFeedbackCopy"/);
+  assert.match(js, /state === 'skipped' && delivery\.notice\?\.text/);
+  assert.match(js, /https:\/\/line\.me\/R\/share\?text=/);
+  assert.match(css, /\.booking-pc-banner\s*\{/);
+  assert.match(css, /\.booking-feedback-manual\s*\{/);
+  assert.match(css, /\.booking-share-line\s*\{/);
+});
