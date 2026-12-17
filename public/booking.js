@@ -232,11 +232,31 @@
   };
   function showNoticeStatus(delivery) {
     const line = q('#bookingFeedbackNotice'),
-      resend = q('#bookingFeedbackResend');
+      resend = q('#bookingFeedbackResend'),
+      manual = q('#bookingFeedbackManual'),
+      manualTitle = q('#bookingFeedbackManualTitle'),
+      manualText = q('#bookingFeedbackText'),
+      share = q('#bookingFeedbackShare'),
+      copyBtn = q('#bookingFeedbackCopy'),
+      hint = q('#bookingFeedbackCopyHint');
     const failedText =
       'แจ้งในกลุ่ม LINE ไม่สำเร็จ (' + (delivery.doneLabel || 'จองสำเร็จแล้ว') + ')';
     const show = state => {
       if (q('#bookingFeedback').dataset.delivery !== String(delivery.id)) return;
+      if (state === 'skipped' && delivery.notice?.text) {
+        line.hidden = true;
+        resend.hidden = true;
+        manual.hidden = false;
+        manualTitle.textContent = inLine
+          ? '⚠️ ยังไม่ได้อัปเดตเข้ากลุ่ม LINE'
+          : '⚠️ เปิดจาก PC / นอกแอป LINE — ยังไม่ได้อัปเดตเข้ากลุ่ม LINE';
+        manualText.textContent = delivery.notice.text;
+        share.href = 'https://line.me/R/share?text=' + encodeURIComponent(delivery.notice.text);
+        copyBtn.textContent = '📋 คัดลอกข้อความ';
+        hint.textContent = '';
+        return;
+      }
+      manual.hidden = true;
       const text = state === 'failed' ? failedText : NOTICE_STATUS[state];
       line.hidden = !text;
       line.textContent = text || '';
@@ -259,6 +279,7 @@
     q('#bookingFeedbackMessage').textContent = message;
     q('#bookingFeedbackNotice').hidden = true;
     q('#bookingFeedbackResend').hidden = true;
+    q('#bookingFeedbackManual').hidden = true;
     delete dialog.dataset.delivery;
     if (delivery) showNoticeStatus(delivery);
     if (typeof dialog.showModal === 'function') {
@@ -582,7 +603,7 @@
   const bookingSkeletonCard = `<div class="booking-date booking-skeleton" aria-hidden="true"><div class="booking-sk-top"><span class="booking-sk booking-sk-title"></span><span class="booking-sk booking-sk-pill"></span></div><span class="booking-sk booking-sk-sub"></span><div class="booking-sk-bottom"><span class="booking-sk booking-sk-btn"></span><span class="booking-sk booking-sk-btn"></span></div></div>`;
   const bookingSkeletonHtml = bookingSkeletonCard.repeat(3);
   const bookingDetailSkeletonHtml = `<div class="booking-detail-skeleton" aria-hidden="true"><span class="booking-sk booking-sk-title"></span><span class="booking-sk booking-sk-sub"></span><span class="booking-sk booking-sk-line"></span><span class="booking-sk booking-sk-line"></span></div>`;
-  root.innerHTML = `<div id="bookingLogin" class="booking-login" hidden><div><b id="bookingLoginTitle"></b><small id="bookingLoginText"></small></div><a id="bookingMemberLogin" class="booking-login-cta" href="${html(venueUrl('/liff.html'))}"></a></div>
+  root.innerHTML = `<div id="bookingLogin" class="booking-login" hidden><div><b id="bookingLoginTitle"></b><small id="bookingLoginText"></small></div><a id="bookingMemberLogin" class="booking-login-cta" href="${html(venueUrl('/liff.html'))}"></a></div><div id="bookingPcNotice" class="booking-pc-banner" role="note"${inLine ? ' hidden' : ''}><span aria-hidden="true">💻</span><div><strong>คุณกำลังเปิดจาก PC / นอกแอป LINE:</strong> หลังกดจองหรือถอน ระบบจะบันทึกในเว็บให้ทันที แต่<u>จะไม่อัปเดตเข้ากลุ่ม LINE อัตโนมัติ</u> — กรุณากดปุ่มแชร์หรือคัดลอกข้อความส่งเข้ากลุ่มหลังทำรายการ</div></div>
  <div class="booking-layout"><div><section class="panel booking-dates"><div class="sectionhead"><h2>เลือกวันตีแบด</h2><p id="bookingStatus" class="booking-status" role="status" aria-live="polite"></p><button type="button" class="booking-refresh" id="bookingRefresh" aria-label="อัปเดตคิว" title="อัปเดตคิว">↻</button></div><div class="booking-meta"><p class="hint" id="bookingPattern"></p><a id="bookingVenueMap" class="booking-map-link" target="_blank" rel="noopener noreferrer" hidden>📍 แผนที่สนาม ↗</a></div><div id="bookingFromLine" class="booking-from-line" role="status" hidden><span id="bookingFromLineText"></span><button type="button" id="bookingFromLineClose" aria-label="ปิดแถบนี้">✕</button></div><div id="bookingDates" aria-busy="true">${bookingSkeletonHtml}</div><button type="button" class="secondary booking-more" id="bookingMore" aria-controls="bookingDates" aria-expanded="false" hidden>ดูวันเพิ่มเติม</button><button type="button" class="booking-special-add" id="bookingSpecialAdd" aria-haspopup="dialog" hidden><b aria-hidden="true">+</b>เพิ่มวันตีพิเศษ</button></section>
  <dialog id="bookingSpecialDialog" class="booking-feedback booking-submit booking-special-dialog" aria-labelledby="bookingSpecialTitle"><form id="bookingSpecialForm"><h2 id="bookingSpecialTitle">⭐ เพิ่มวันตีพิเศษ</h2><p class="hint">ลงชื่อคุณเป็นคนแรกให้ · ขาประจำไม่ถูกลงชื่อให้อัตโนมัติ · ไม่นับเป็นวันแข่ง Cup · 1 วัน = 1 รอบ</p><div class="booking-special-grid"><label>วันที่<input id="specialDate" type="date" required></label><label>ชื่อรายการ<input id="specialTitle" type="text" maxlength="40" required placeholder="เช่น ตีวันเสาร์"></label><label>เริ่ม<input id="specialStart" type="time" required></label><label>สิ้นสุด<input id="specialEnd" type="time" required></label><label class="wide">ชื่อสนาม<input id="specialVenue" type="text" maxlength="60" placeholder="เช่น Smash Arena"></label><label>เลขคอร์ต<input id="specialCourts" type="text" maxlength="80" placeholder="เช่น 3, 4"></label><label>ตัวจริง (4–24 คน)<input id="specialCapacity" type="number" min="4" max="24" required></label><label>จำนวนเกม (1–30)<input id="specialRounds" type="number" min="1" max="30" required></label><label>ลิงก์แผนที่<input id="specialMap" type="url" inputmode="url" maxlength="2048" placeholder="ไม่บังคับ"></label></div><fieldset id="specialPlayersBox" class="booking-special-players"><legend>ลงชื่อให้เลย <small>(ไม่บังคับ)</small></legend><div class="booking-special-pick-head"><input id="specialPlayerSearch" type="search" placeholder="🔍 ค้นหาชื่อ" aria-label="ค้นหาผู้เล่น" autocomplete="off"><span id="specialPickCount" role="status"></span></div><div id="specialPlayers" class="booking-special-pick"></div><p class="hint">เรียงลำดับตามที่กด · เกินจำนวนตัวจริงจะเป็นคิวสำรอง</p></fieldset><p id="bookingSpecialStatus" role="status"></p><div class="actions"><button type="submit" class="primary" id="specialSubmit">สร้างวันตีพิเศษ</button><button type="button" class="secondary" id="specialBack">กลับ</button></div><p id="specialDeleteRow" hidden><button type="button" class="textbtn booking-special-delete" id="specialDelete">ยกเลิกวันตีพิเศษนี้</button> <span id="specialDeleteConfirm" hidden><span id="specialDeleteText"></span> <button type="button" class="secondary" id="specialDeleteYes">ยืนยันยกเลิก</button></span></p></form></dialog>
  <dialog id="bookingCancelDialog" class="booking-feedback" aria-labelledby="bookingCancelTitle" aria-describedby="bookingCancelName bookingCancelDeadline bookingCancelWarning"><h2 id="bookingCancelTitle">ยืนยันถอนตัว</h2><p id="bookingCancelName"></p><p id="bookingCancelDeadline" class="hint"></p><p id="bookingCancelWarning" class="booking-cancel-warning" hidden>⚠ เลยเวลาถอนปลอดภัยแล้ว หากผู้เล่นไม่ครบจนไม่สามารถตีได้ อาจมีค่าใช้จ่าย โดยผู้จัดจะพิจารณาอีกครั้ง</p><p id="bookingCancelStatus" role="status"></p><div class="actions"><button type="button" class="primary" id="bookingCancelConfirm">ยืนยันถอนตัว</button><button type="button" class="secondary" id="bookingCancelBack">กลับ</button></div></dialog>
@@ -610,7 +631,7 @@
  <form method="dialog"><button id="bookingDetailsClose" type="submit" aria-label="ปิด" autofocus><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
  </header>
  <p id="bookingDetailsStatus" role="status"></p><div id="bookingDetailsContent"></div></dialog>
- <div class="booking-action" id="bookingAction" hidden><b id="bookingSelection" aria-live="polite"></b><button type="button" class="primary" id="bookingContinue">ดำเนินการจอง</button></div><p class="booking-footnote">วันหยุดอ้างอิงปฏิทินวันหยุดหลักปี 2569–2570 รวมวันหยุดราชการและธนาคารบางประเภท ผู้จัดเพิ่มวันหยุดพิเศษ / วันปิดสนามได้ • <a href="https://www.bot.or.th/th/financial-institutions-holiday.html" target="_blank" rel="noopener">อ้างอิง ธปท.</a> / <a href="https://www.sec.or.th/EN/Pages/News_Detail.aspx?SECID=13329" target="_blank" rel="noopener">ก.ล.ต.</a></p><dialog id="bookingFeedback" class="booking-feedback" aria-labelledby="bookingFeedbackTitle"><h2 id="bookingFeedbackTitle"></h2><p id="bookingFeedbackMessage"></p><p id="bookingFeedbackNotice" class="booking-feedback-notice" role="status" hidden></p><button type="button" class="secondary" id="bookingFeedbackResend" hidden>ส่งแจ้งในกลุ่มอีกครั้ง</button><form method="dialog"><button class="primary booking-primary" autofocus>ตกลง</button></form></dialog>`;
+ <div class="booking-action" id="bookingAction" hidden><b id="bookingSelection" aria-live="polite"></b><button type="button" class="primary" id="bookingContinue">ดำเนินการจอง</button></div><p class="booking-footnote">วันหยุดอ้างอิงปฏิทินวันหยุดหลักปี 2569–2570 รวมวันหยุดราชการและธนาคารบางประเภท ผู้จัดเพิ่มวันหยุดพิเศษ / วันปิดสนามได้ • <a href="https://www.bot.or.th/th/financial-institutions-holiday.html" target="_blank" rel="noopener">อ้างอิง ธปท.</a> / <a href="https://www.sec.or.th/EN/Pages/News_Detail.aspx?SECID=13329" target="_blank" rel="noopener">ก.ล.ต.</a></p><dialog id="bookingFeedback" class="booking-feedback" aria-labelledby="bookingFeedbackTitle"><h2 id="bookingFeedbackTitle"></h2><p id="bookingFeedbackMessage"></p><p id="bookingFeedbackNotice" class="booking-feedback-notice" role="status" hidden></p><div id="bookingFeedbackManual" class="booking-feedback-manual" hidden><strong id="bookingFeedbackManualTitle"></strong><p>การทำรายการบน PC ระบบจะไม่แจ้งในกลุ่มให้อัตโนมัติ กรุณากดแชร์หรือคัดลอกข้อความด้านล่างส่งเข้ากลุ่ม เพื่อให้บอทอัปเดตรายชื่อให้เพื่อนเห็น</p><div id="bookingFeedbackText" class="booking-feedback-text"></div><a id="bookingFeedbackShare" class="booking-share-line" target="_blank" rel="noopener">📤 แชร์เข้ากลุ่ม LINE</a><button type="button" class="secondary" id="bookingFeedbackCopy">📋 คัดลอกข้อความ</button><small id="bookingFeedbackCopyHint" class="booking-feedback-hint" role="status"></small></div><button type="button" class="secondary" id="bookingFeedbackResend" hidden>ส่งแจ้งในกลุ่มอีกครั้ง</button><form method="dialog"><button class="primary booking-primary" autofocus>ตกลง</button></form></dialog>`;
   // The picker and the shared SVG gradients live outside #booking: the roster tab
   // (app.js) opens the picker while this section is hidden, and a hidden parent
   // would stop both the dialog and the gradients from rendering.
@@ -1585,6 +1606,26 @@
         done: window.SenaLineNotice.send(feedbackNotice),
         doneLabel: feedbackNoticeLabel,
       });
+    }
+    if (button.id === 'bookingFeedbackCopy' && feedbackNotice?.text) {
+      const hint = q('#bookingFeedbackCopyHint');
+      try {
+        await navigator.clipboard.writeText(feedbackNotice.text);
+      } catch {
+        const box = document.createElement('textarea');
+        box.value = feedbackNotice.text;
+        box.readOnly = true;
+        box.style.position = 'fixed';
+        box.style.opacity = '0';
+        document.body.append(box);
+        box.select();
+        document.execCommand('copy');
+        box.remove();
+      }
+      button.textContent = '✓ คัดลอกแล้ว';
+      if (hint)
+        hint.textContent = 'นำข้อความไปวางในกลุ่ม LINE แล้ว Badbot จะตอบการ์ดรายชื่อล่าสุดให้ทันที';
+      return;
     }
     if (button.id === 'bookingSpecialAdd') return openSpecial(null);
     if (button.dataset.specialEdit) return openSpecial(button.dataset.specialEdit);
