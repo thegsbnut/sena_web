@@ -15,6 +15,7 @@
     hasSlip: p.hasSlip,
     receiptId: p.receiptId,
     aiCheck: p.aiCheck,
+    ...(p.bundle ? { bundle: p.bundle } : {}),
   });
 
   function owing(bills) {

@@ -38,14 +38,19 @@
           icon: '✅',
           level: 'ok',
           text:
-            `ตรวจผ่าน — ยอด ${fmtBaht(check.readAmount)} บาท` +
+            (reason.bundleCount > 1
+              ? `ตรวจผ่าน — โอนรวม ${reason.bundleCount} บิล (${fmtBaht(check.readAmount)} บาท)`
+              : `ตรวจผ่าน — ยอด ${fmtBaht(check.readAmount)} บาท`) +
             (check.readDate ? ` · ${fmtDate(check.readDate)}` : ''),
         };
       case 'amount_mismatch':
         return {
           icon: '⚠️',
           level: 'warn',
-          text: `ยอดเงินไม่ตรง — สลิป ${fmtBaht(reason.slipSatang)} บาท แต่บิล ${fmtBaht(reason.billSatang)} บาท`,
+          text:
+            reason.bundleCount > 1
+              ? `ยอดเงินไม่ตรง — สลิป ${fmtBaht(reason.slipSatang)} บาท แต่ยอดรวม ${reason.bundleCount} บิล ${fmtBaht(reason.billSatang)} บาท`
+              : `ยอดเงินไม่ตรง — สลิป ${fmtBaht(reason.slipSatang)} บาท แต่บิล ${fmtBaht(reason.billSatang)} บาท`,
         };
       case 'old_date':
         return {
@@ -102,7 +107,9 @@
   const playerWording = reason => {
     switch (reason.code) {
       case 'amount_mismatch':
-        return `ยอดในสลิปไม่ตรงกับยอดที่ต้องจ่าย (สลิป ${fmtBaht(reason.slipSatang)} บาท ต้องจ่าย ${fmtBaht(reason.billSatang)} บาท)`;
+        return reason.bundleCount > 1
+          ? `ยอดในสลิปไม่ตรงกับยอดรวม ${reason.bundleCount} บิล (สลิป ${fmtBaht(reason.slipSatang)} บาท ยอดรวม ${fmtBaht(reason.billSatang)} บาท)`
+          : `ยอดในสลิปไม่ตรงกับยอดที่ต้องจ่าย (สลิป ${fmtBaht(reason.slipSatang)} บาท ต้องจ่าย ${fmtBaht(reason.billSatang)} บาท)`;
       case 'old_date':
         return 'วันที่โอนในสลิปเก่าเกินไป กรุณาแนบสลิปที่โอนล่าสุด';
       case 'duplicate_ref':
