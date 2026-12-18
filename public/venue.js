@@ -1,5 +1,5 @@
 const activeClub = new URL(location.href).searchParams.get('club') === '88' ? '88' : 'sena';
-const venueLabel = activeClub === '88' ? '88' : 'Sena';
+const venueLabel = activeClub === '88' ? '88' : 'OneShot';
 const cupName = venueLabel + ' Cup';
 const clubStorage = key => key + ':' + activeClub;
 function venueUrl(path, club = activeClub) {
@@ -33,11 +33,11 @@ function venueSession(fresh = false) {
 function venueText(text) {
   return activeClub === '88'
     ? text
-        .replaceAll('Sena Cup', '88 Cup')
-        .replaceAll('SENA CUP', '88 CUP')
-        .replaceAll('SENA COURT', '88 COURT')
-        .replaceAll('SENA Court', '88 Court')
-        .replaceAll('SENA BADMINTON CLUB', '88 BADMINTON CLUB')
+        .replaceAll('OneShot Cup', '88 Cup')
+        .replaceAll('ONESHOT CUP', '88 CUP')
+        .replaceAll('ONESHOT COURT', '88 COURT')
+        .replaceAll('OneShot Court', '88 Court')
+        .replaceAll('ONESHOT BADMINTON CLUB', '88 BADMINTON CLUB')
     : text;
 }
 let leavingClub = false;

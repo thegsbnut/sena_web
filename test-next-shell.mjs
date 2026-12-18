@@ -271,9 +271,9 @@ test('next-nav.css keeps .next-tabbar above #bills and lets CSS add live safe-ar
   const billingHtml = read('./public/billing.html');
   assert.match(courtHtml, /\/next-nav\.css\?v=16/);
   assert.match(courtHtml, /\/next-shell\.js\?v=13/);
-  assert.match(courtHtml, /\/venue\.js\?v=20261204-clubsync/);
+  assert.match(courtHtml, /\/venue\.js\?v=20261218-oneshot/);
   assert.match(billingHtml, /\/next-nav\.css\?v=16/);
-  assert.match(billingHtml, /\/billing\.js\?v=20261217-multi-bill/);
+  assert.match(billingHtml, /\/billing\.js\?v=20261218-oneshot/);
 });
 
 test('direct LIFF collect entry keeps base --nav-h stable when safe-area settles and updates --head-h', () => {
