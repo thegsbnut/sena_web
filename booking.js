@@ -236,7 +236,8 @@ export function materialize(doc, players, now = new Date()) {
         s.cupOverride != null ||
         s.closed ||
         s.cancelled ||
-        s.courtNumbers),
+        s.courtNumbers ||
+        s.capacityOverride != null),
   );
   if (cfg.enabled) {
     for (let n = 0; n < cfg.weeks * 7; n++) {
@@ -365,7 +366,7 @@ export function refreshSchedules(doc, players, now = new Date()) {
       s.closed,
       doc.settings.enabled,
     ]);
-    if (fingerprint === s.fingerprint) continue;
+    if (fingerprint === s.fingerprint && !(s.hasFilled && s.scheduleStatus === 'waiting')) continue;
     s.fingerprint = fingerprint;
     delete s.scheduleRerolled;
     if (!s.hasFilled) {
@@ -473,7 +474,11 @@ export function publicBooking(
       isCup: sessionIsCup(s, cupWeek),
       special: s.special ? { ...s.special, version: s.specialVersion ?? 0 } : null,
       ...(admin
-        ? { cupOverride: s.cupOverride ?? null, courtNumbersOverride: s.courtNumbers ?? null }
+        ? {
+            cupOverride: s.cupOverride ?? null,
+            courtNumbersOverride: s.courtNumbers ?? null,
+            capacityOverride: s.capacityOverride ?? null,
+          }
         : {}),
       start: s.start,
       end: s.end,
@@ -594,6 +599,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'cupCalendar',
           'reroll',
           'courtNumbers',
+          'capacity',
           'specialSave',
           'specialDelete',
           'roundCancel',
@@ -612,6 +618,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
           'cupCalendar',
           'reroll',
           'courtNumbers',
+          'capacity',
           'job',
           'jobGrant',
           'sponsorSave',
@@ -748,7 +755,7 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                   if (startsAt(s) <= +now || s.special) continue;
                   s.start = cfg.start;
                   s.end = cfg.end;
-                  s.capacity = cfg.capacity;
+                  s.capacity = s.capacityOverride ?? cfg.capacity;
                   s.rounds = cfg.rounds;
                   s.registrations = s.registrations.filter(
                     r => r.source !== 'regular' || cfg.regularIds.includes(r.playerId),
@@ -964,6 +971,27 @@ export async function bookingRoute(req, env, admin, club, member = null) {
                 if (next) s.courtNumbers = next;
                 else delete s.courtNumbers;
                 return { message: 'บันทึกเลขคอร์ตแล้ว' };
+              }
+              if (input.action === 'capacity') {
+                const s = session(input.sessionId);
+                if (
+                  s.capacity !== input.previousCapacity ||
+                  (!s.special &&
+                    input.previousCapacityOverride !== undefined &&
+                    (s.capacityOverride ?? null) !== input.previousCapacityOverride)
+                )
+                  fail('จำนวนคนถูกแก้จากอีกเครื่อง กรุณาโหลดใหม่', 409);
+                if (input.capacity === null || input.capacity === '') {
+                  if (s.special) fail('จำนวนตัวจริง 4–24 คน');
+                  delete s.capacityOverride;
+                  s.capacity = doc.settings.capacity;
+                  return { message: `ใช้จำนวนคนเริ่มต้น (${s.capacity} คน) แล้ว` };
+                }
+                if (!integer(input.capacity, 4, 24)) fail('จำนวนตัวจริง 4–24 คน');
+                s.capacity = input.capacity;
+                if (s.special) s.specialVersion = (s.specialVersion ?? 0) + 1;
+                else s.capacityOverride = input.capacity;
+                return { message: `บันทึกจำนวนคนเป็น ${s.capacity} คนแล้ว` };
               }
               if (input.action === 'cupCalendar') {
                 const { week, changes, cupVersion } = input;

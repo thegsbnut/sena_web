@@ -1201,7 +1201,7 @@
           .filter(r => r.status === 'waitlist')
           .map(row)
           .join('') || '<p class="hint">ยังไม่มีคิวสำรอง</p>'
-      }<p class="hint">เมื่อมีคนถอน ตัวสำรองอันดับแรกจะขึ้นแทนทันที</p></div>${withdrawalSection(s)}${data.canEdit ? `<a class="booking-bill-action" href="${html(venueUrl('/billing.html?manage=1&date=' + encodeURIComponent(s.date)))}">จบและคิดเงิน ↗</a>${s.started ? '' : ` <button type="button" class="secondary" id="bookingEditCourts">แก้เลขคอร์ต</button> <button type="button" class="secondary" id="bookingClose">${s.closed ? 'เปิดรับจองรอบนี้' : 'ปิดรับจองรอบนี้'}</button>${s.special ? '' : ` <button type="button" class="secondary booking-round-cancel" id="bookingRoundCancel">${s.cancelled ? 'เปิดรอบนี้อีกครั้ง' : 'ยกเลิกรอบนี้'}</button>`}`}` : ''}`;
+      }<p class="hint">เมื่อมีคนถอน ตัวสำรองอันดับแรกจะขึ้นแทนทันที</p></div>${withdrawalSection(s)}${data.canEdit ? `<a class="booking-bill-action" href="${html(venueUrl('/billing.html?manage=1&date=' + encodeURIComponent(s.date)))}">จบและคิดเงิน ↗</a>${s.started ? '' : ` <button type="button" class="secondary" id="bookingEditCourts">แก้เลขคอร์ต</button> <button type="button" class="secondary" id="bookingEditCapacity">แก้จำนวนคน</button> <button type="button" class="secondary" id="bookingClose">${s.closed ? 'เปิดรับจองรอบนี้' : 'ปิดรับจองรอบนี้'}</button>${s.special ? '' : ` <button type="button" class="secondary booking-round-cancel" id="bookingRoundCancel">${s.cancelled ? 'เปิดรอบนี้อีกครั้ง' : 'ยกเลิกรอบนี้'}</button>`}`}` : ''}`;
     const messages = {
       waiting: `รออีก ${Math.max(0, s.capacity - s.confirmedCount)} คนให้ครบก๊วน แล้วจัดคู่ทันที`,
       insufficient: 'เหลือน้อยกว่า 8 คน จึงพักตารางไว้ก่อน เพื่อให้ทุกคนได้พักอย่างน้อย 1 เกม',
@@ -1712,6 +1712,46 @@
           courtNumbers,
           previousCourtNumbers: s.courtNumbersOverride,
         });
+    }
+    if (button.id === 'bookingEditCapacity') {
+      const s = data.sessions.find(item => item.id === focusId);
+      if (!s || !data.canEdit) return;
+      const hint = s.special
+        ? '4–24 คน'
+        : `4–24 คน · เว้นว่างเพื่อใช้ค่าเริ่มต้น ${data.settings.capacity} คน`;
+      const raw = prompt(`จำนวนคนตีวันที่ ${displayDate(s.date)} (${hint})`, String(s.capacity));
+      if (raw === null) return;
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        if (s.special) {
+          status('กรอกจำนวนคนตีเป็นตัวเลข 4–24 คน', true);
+          return;
+        }
+        mutate({
+          action: 'capacity',
+          sessionId: s.id,
+          capacity: null,
+          previousCapacity: s.capacity,
+          previousCapacityOverride: s.capacityOverride,
+        });
+        return;
+      }
+      if (!/^\d+$/.test(trimmed)) {
+        status('กรอกจำนวนคนตีเป็นตัวเลข 4–24 คน', true);
+        return;
+      }
+      const capacity = Number(trimmed);
+      if (capacity < 4 || capacity > 24) {
+        status('กรอกจำนวนคนตีเป็นตัวเลข 4–24 คน', true);
+        return;
+      }
+      mutate({
+        action: 'capacity',
+        sessionId: s.id,
+        capacity,
+        previousCapacity: s.capacity,
+        previousCapacityOverride: s.capacityOverride,
+      });
     }
     if (button.id === 'bookingRoundCancel') {
       const s = data.sessions.find(s => s.id === focusId);
