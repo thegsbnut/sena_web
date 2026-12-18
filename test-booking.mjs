@@ -1210,6 +1210,198 @@ test('court numbers inherit the venue default and preserve authorized per-date o
   assert.equal(rows.get(first.id).courtNumbers, '3');
 });
 
+test('per-day capacity overrides default, survives settings save, resets, and updates schedule/waitlist', async t => {
+  const f = fixture();
+  t.after(() => f.db.close());
+  const { cookie, settings, data } = await f.open();
+  const [first, second] = data.sessions;
+  const saveDefault = (capacity, settingsVersion) =>
+    f.call(
+      { action: 'settings', settingsVersion, settings: { ...settings, capacity } },
+      { cookie },
+    );
+  const change = {
+    action: 'capacity',
+    sessionId: first.id,
+    capacity: 16,
+    previousCapacity: settings.capacity,
+    previousCapacityOverride: null,
+  };
+  assert.equal((await f.call(change)).status, 401);
+  assert.equal((await f.call({ ...change, capacity: 3 }, { cookie })).status, 400);
+  assert.equal((await f.call({ ...change, capacity: 25 }, { cookie })).status, 400);
+  assert.equal((await f.call({ ...change, capacity: 12.5 }, { cookie })).status, 400);
+  assert.equal((await f.call(change, { cookie })).status, 200);
+  assert.equal((await f.call(change, { cookie })).status, 409);
+
+  // Saving global settings updates other days but preserves the overridden day.
+  assert.equal((await saveDefault(10, 1)).status, 200);
+  const read = async options =>
+    new Map((await (await f.call(null, options)).json()).sessions.map(s => [s.id, s]));
+  let adminRows = await read({ cookie });
+  let guestRows = await read();
+  assert.equal(adminRows.get(first.id).capacity, 16);
+  assert.equal(adminRows.get(first.id).capacityOverride, 16);
+  assert.equal(guestRows.get(first.id).capacityOverride, undefined);
+  assert.equal(adminRows.get(second.id).capacity, 10);
+  assert.equal(adminRows.get(second.id).capacityOverride, null);
+
+  // Resetting to default restores the global capacity (10).
+  assert.equal(
+    (
+      await f.call(
+        {
+          action: 'capacity',
+          sessionId: first.id,
+          capacity: null,
+          previousCapacity: 16,
+          previousCapacityOverride: 16,
+        },
+        { cookie },
+      )
+    ).status,
+    200,
+  );
+  adminRows = await read({ cookie });
+  assert.equal(adminRows.get(first.id).capacity, 10);
+  assert.equal(adminRows.get(first.id).capacityOverride, null);
+
+  // Lowering capacity to match current registrations fills the round and generates the draw.
+  for (let i = 0; i < 9; i++)
+    assert.equal(
+      (
+        await f.call({
+          action: 'book',
+          playerId: 'p' + i,
+          sessionIds: [first.id],
+          acceptHoliday: true,
+        })
+      ).status,
+      200,
+    );
+  let s = (await read()).get(first.id);
+  assert.equal(s.confirmedCount, 9);
+  assert.equal(s.scheduleStatus, 'waiting');
+  assert.equal(s.schedule, null);
+
+  assert.equal(
+    (
+      await f.call(
+        {
+          action: 'capacity',
+          sessionId: first.id,
+          capacity: 9,
+          previousCapacity: 10,
+          previousCapacityOverride: null,
+        },
+        { cookie },
+      )
+    ).status,
+    200,
+  );
+  s = (await read()).get(first.id);
+  assert.equal(s.capacity, 9);
+  assert.equal(s.confirmedCount, 9);
+  assert.equal(s.waitlistCount, 0);
+  assert.equal(s.scheduleStatus, 'ready');
+  assert.ok(s.schedule);
+
+  // Lowering further moves excess players to waitlist; raising promotes them back.
+  assert.equal(
+    (
+      await f.call(
+        {
+          action: 'capacity',
+          sessionId: first.id,
+          capacity: 8,
+          previousCapacity: 9,
+          previousCapacityOverride: 9,
+        },
+        { cookie },
+      )
+    ).status,
+    200,
+  );
+  s = (await read()).get(first.id);
+  assert.equal(s.confirmedCount, 8);
+  assert.equal(s.waitlistCount, 1);
+
+  assert.equal(
+    (
+      await f.call(
+        {
+          action: 'capacity',
+          sessionId: first.id,
+          capacity: 10,
+          previousCapacity: 8,
+          previousCapacityOverride: 8,
+        },
+        { cookie },
+      )
+    ).status,
+    200,
+  );
+  s = (await read()).get(first.id);
+  assert.equal(s.confirmedCount, 9);
+  assert.equal(s.waitlistCount, 0);
+});
+
+test('per-day capacity also edits special days and rejects blank reset', async t => {
+  const f = fixture();
+  t.after(() => f.db.close());
+  const { cookie, settings } = await f.open();
+  const res = await f.call(
+    { action: 'settings', settingsVersion: 1, settings: { ...settings, weekdays: [2, 4] } },
+    { cookie },
+  );
+  assert.equal(res.status, 200);
+  const used = new Set((await res.json()).sessions.map(s => s.date));
+  let specialDate = '';
+  for (let d = 1; d <= 20; d++) {
+    const candidate = new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    const wd = new Date(candidate + 'T00:00:00Z').getUTCDay();
+    if (!used.has(candidate) && ![2, 4].includes(wd)) {
+      specialDate = candidate;
+      break;
+    }
+  }
+  const created = await f.call(
+    {
+      action: 'specialSave',
+      date: specialDate,
+      title: 'ตีวันหยุด',
+      venue: '',
+      mapUrl: '',
+      start: '14:00',
+      end: '17:00',
+      capacity: 8,
+      rounds: 8,
+      courtNumbers: '5',
+    },
+    { cookie },
+  );
+  assert.equal(created.status, 200);
+  const before = (await created.json()).sessions.find(s => s.id === specialDate);
+  assert.equal(before.capacity, 8);
+  assert.equal(
+    (
+      await f.call(
+        { action: 'capacity', sessionId: specialDate, capacity: null, previousCapacity: 8 },
+        { cookie },
+      )
+    ).status,
+    400,
+  );
+  const updated = await f.call(
+    { action: 'capacity', sessionId: specialDate, capacity: 12, previousCapacity: 8 },
+    { cookie },
+  );
+  assert.equal(updated.status, 200);
+  const after = (await updated.json()).sessions.find(s => s.id === specialDate);
+  assert.equal(after.capacity, 12);
+  assert.equal(after.special.version, before.special.version + 1);
+});
+
 test('guests occupy booking seats, join the draw, and retain the inviting member', async t => {
   const f = fixture();
   t.after(() => f.db.close());
