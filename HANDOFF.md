@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-17 (main หลัง merge `feat/pc-line-share-notice`): `npm test` 456/456 · build / format ผ่าน
+- 2026-12-18 (main หลัง merge `feat/per-day-capacity`): `npm test` 458/458 · build / format ผ่าน
