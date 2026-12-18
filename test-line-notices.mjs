@@ -32,7 +32,7 @@ function d1(t) {
 
 test('notice day and club labels', () => {
   assert.equal(noticeDay('2026-11-14'), 'ส. 14 พ.ย.');
-  assert.equal(noticeClub('sena'), 'SENA');
+  assert.equal(noticeClub('sena'), 'ONESHOT');
   assert.equal(noticeClub('88'), '88');
 });
 

@@ -811,7 +811,7 @@ test('venue maps default for existing clubs, are editable only by organizers and
     { cookie, data } = await f.open(['p0']);
   const sena = data.venueMapUrl;
   const court88 = (await (await f.call(null, { club: '88' })).json()).venueMapUrl;
-  assert.equal(sena, 'https://maps.app.goo.gl/Krmzhw3QxseJ4thW6');
+  assert.equal(sena, 'https://maps.app.goo.gl/VKBAF3V41HC4auVF9');
   assert.equal(court88, 'https://maps.app.goo.gl/9AwoUgdYb4gjNw2w8');
   const body = {
     action: 'venueMap',
@@ -1276,7 +1276,7 @@ test('booking and withdrawing return a group notice with a one-time code for the
     return [m[1], m[2]];
   };
   let [text, code] = split(body.notice.text);
-  assert.equal(text, `🏸 Player 7 จอง SENA ${day(first)} · ตัวจริง 8/8`);
+  assert.equal(text, `🏸 Player 7 จอง ONESHOT ${day(first)} · ตัวจริง 8/8`);
   assert.deepEqual((await claimNotice(f.env.DB, code)).payload, {
     playerId: 'p7',
     sessionIds: [first.id],
@@ -1292,7 +1292,7 @@ test('booking and withdrawing return a group notice with a one-time code for the
   [text, code] = split(body.notice.text);
   assert.equal(
     text,
-    `🏸 Player 8 จอง SENA · +แขก Outside\n• ${day(first)} · สำรองคิว 1\n• ${day(second)} · ตัวจริง 8/8`,
+    `🏸 Player 8 จอง ONESHOT · +แขก Outside\n• ${day(first)} · สำรองคิว 1\n• ${day(second)} · ตัวจริง 8/8`,
   );
   assert.deepEqual((await claimNotice(f.env.DB, code)).payload.sessionIds, [first.id, second.id]);
   r = await f.call({ action: 'book', playerId: 'p7', sessionIds: [first.id], acceptHoliday: true });
@@ -1307,7 +1307,7 @@ test('booking and withdrawing return a group notice with a one-time code for the
     acceptLateCancellation: true,
   });
   body = await r.json();
-  const match = /^➖ Player 0 ถอน SENA (.+) #([a-z0-9]{5})$/.exec(body.notice.text);
+  const match = /^➖ Player 0 ถอน ONESHOT (.+) #([a-z0-9]{5})$/.exec(body.notice.text);
   assert.ok(match, body.notice.text);
   assert.equal(match[1], day(first));
   const claimed = await claimNotice(f.env.DB, match[2]);
@@ -1327,7 +1327,7 @@ test('booking and withdrawing return a group notice with a one-time code for the
     acceptLateCancellation: true,
   });
   [text, code] = split((await r.json()).notice.text);
-  assert.equal(text, `➖ Player 8 ถอน SENA ${day(second)} · พร้อมแขก/เพื่อน 1 คน`);
+  assert.equal(text, `➖ Player 8 ถอน ONESHOT ${day(second)} · พร้อมแขก/เพื่อน 1 คน`);
   assert.deepEqual((await claimNotice(f.env.DB, code)).payload.promotedIds, []);
 });
 
@@ -1649,7 +1649,7 @@ test('weekly round: organizer cancels and reopens it, and everyone on the list i
   assert.equal(s.cancelled, true);
   assert.equal(s.skipped, true);
   assert.equal(body.result.message, 'ยกเลิกรอบนี้แล้ว · แจ้งคนที่ลงชื่อ 1 คน');
-  let m = /^❌ ยกเลิกรอบ SENA (.+) 18:00–21:00 น\. #([a-z0-9]{5})$/.exec(body.notice.text);
+  let m = /^❌ ยกเลิกรอบ ONESHOT (.+) 18:00–21:00 น\. #([a-z0-9]{5})$/.exec(body.notice.text);
   assert.ok(m, body.notice.text);
   let notice = await claimNotice(f.env.DB, m[2]);
   assert.equal(notice.kind, 'roundCancel');
@@ -1686,7 +1686,7 @@ test('weekly round: organizer cancels and reopens it, and everyone on the list i
     s.registrations.map(r => r.playerId),
     ['p3'],
   );
-  m = /^✅ เปิดรอบ SENA .+ อีกครั้ง #([a-z0-9]{5})$/.exec(body.notice.text);
+  m = /^✅ เปิดรอบ ONESHOT .+ อีกครั้ง #([a-z0-9]{5})$/.exec(body.notice.text);
   assert.ok(m, body.notice.text);
   assert.equal((await claimNotice(f.env.DB, m[1])).kind, 'roundReopen');
   // A special day is cancelled from its own form, not this button.

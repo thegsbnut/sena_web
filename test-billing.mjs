@@ -246,7 +246,7 @@ test('billing rounds each payer total up to baht, groups guests, and follows old
   assert.equal(publicBill.payers[0].shares, 2);
   assert.equal(publicBill.transfer, draft.transfer);
   assert(publicBill.payers.every(p => !p.token && !p.hasSlip));
-  assert.match(await billingLineText(f.env, 'all', origin), /Sena[\s\S]*Nut[\s\S]*Player 88/);
+  assert.match(await billingLineText(f.env, 'all', origin), /OneShot[\s\S]*Nut[\s\S]*Player 88/);
   assert.doesNotMatch(await billingLineText(f.env, 'sena', origin), /Player 88/);
   assert.doesNotMatch(await billingLineText(f.env, '88', origin), /Nut|Bua/);
 });
@@ -573,7 +573,7 @@ test('payments return a group notice; the payment that completes the bill carrie
   );
   assert.equal(
     (await r.json()).notice.text,
-    `💸 Nut จ่ายบิล SENA ${day} ${baht(nut)} บ. สำเร็จ · จ่ายแล้ว 2/3`,
+    `💸 Nut จ่ายบิล ONESHOT ${day} ${baht(nut)} บ. สำเร็จ · จ่ายแล้ว 2/3`,
   );
   r = await f.request(path + '&action=cash', {
     method: 'POST',
@@ -582,7 +582,7 @@ test('payments return a group notice; the payment that completes the bill carrie
   });
   const text = (await r.json()).notice.text;
   const match = new RegExp(
-    `^💵 Bua จ่ายบิล SENA ${day} ${baht(bua)} บ\\. สำเร็จ \\(เงินสด\\) · จ่ายแล้ว 3/3 #([a-z0-9]{5})$`,
+    `^💵 Bua จ่ายบิล ONESHOT ${day} ${baht(bua)} บ\\. สำเร็จ \\(เงินสด\\) · จ่ายแล้ว 3/3 #([a-z0-9]{5})$`,
   ).exec(text);
   assert.ok(match, text);
   assert.deepEqual(await claimNotice(f.env.DB, match[1]), {
@@ -597,7 +597,7 @@ test('payments return a group notice; the payment that completes the bill carrie
   });
   assert.equal(
     (await r.json()).notice.text,
-    `↩️ ยกเลิกรับเงินสดของ Bua · บิล SENA ${day} จ่ายแล้ว 2/3`,
+    `↩️ ยกเลิกรับเงินสดของ Bua · บิล ONESHOT ${day} จ่ายแล้ว 2/3`,
   );
 });
 
@@ -607,7 +607,7 @@ test('opening a bill returns a group notice with a code; reopening the same day 
   let r = await f.request('/api/billing', { method: 'POST', payload: draft, cookie });
   const body = await r.json();
   const match = new RegExp(
-    `^🧾 เปิดบิล SENA ${noticeDay(draft.date)} · 3 คน · รวม ([\\d,]+) บ\\. #([a-z0-9]{5})$`,
+    `^🧾 เปิดบิล ONESHOT ${noticeDay(draft.date)} · 3 คน · รวม ([\\d,]+) บ\\. #([a-z0-9]{5})$`,
   ).exec(body.notice.text);
   assert.ok(match, body.notice.text);
   assert.deepEqual(await claimNotice(f.env.DB, match[2]), {
@@ -632,15 +632,15 @@ test('organizer changes to a bill announce themselves: edit, cancel and restore'
     (await f.request(path + '&action=' + action, { method: 'POST', cookie, payload })).json();
   let body = await act('edit', { ...draft, court: 90000, revision: (await read()).revision });
   const edited = new RegExp(
-    `^✏️ บิล SENA ${day} แก้ยอดแล้ว · 3 คน · รวม ([\\d,]+) บ\\. #([a-z0-9]{5})$`,
+    `^✏️ บิล ONESHOT ${day} แก้ยอดแล้ว · 3 คน · รวม ([\\d,]+) บ\\. #([a-z0-9]{5})$`,
   ).exec(body.notice.text);
   assert.ok(edited, body.notice.text);
   assert.deepEqual((await claimNotice(f.env.DB, edited[2])).kind, 'bill');
   body = await act('cancel', { revision: (await read()).revision });
-  assert.equal(body.notice.text, `🚫 บิล SENA ${day} ถูกยกเลิก ไม่ต้องโอน`);
+  assert.equal(body.notice.text, `🚫 บิล ONESHOT ${day} ถูกยกเลิก ไม่ต้องโอน`);
   body = await act('restore', { revision: (await read()).revision });
   const restored = new RegExp(
-    `^♻️ บิล SENA ${day} เปิดใหม่อีกครั้ง · ค้าง 2 คน #([a-z0-9]{5})$`,
+    `^♻️ บิล ONESHOT ${day} เปิดใหม่อีกครั้ง · ค้าง 2 คน #([a-z0-9]{5})$`,
   ).exec(body.notice.text);
   assert.ok(restored, body.notice.text);
   assert.deepEqual(await claimNotice(f.env.DB, restored[1]), {
@@ -682,7 +682,7 @@ test('organizer changes after payments announce themselves: PromptPay, undo cash
   body = await act('edit', account);
   assert.equal(
     body.notice.text,
-    `✏️ บิล SENA ${day} เปลี่ยนบัญชีรับเงิน · ใครยังไม่โอนให้เปิดบิลเพื่อดู QR ใหม่`,
+    `✏️ บิล ONESHOT ${day} เปลี่ยนบัญชีรับเงิน · ใครยังไม่โอนให้เปิดบิลเพื่อดู QR ใหม่`,
   );
   assert.equal(
     (await act('edit', { ...account, revision: (await read()).revision })).notice,
@@ -690,7 +690,7 @@ test('organizer changes after payments announce themselves: PromptPay, undo cash
     'same account, nothing changed',
   );
   body = await act('cash', { payer: bua.id, received: false, revision: (await read()).revision });
-  assert.equal(body.notice.text, `↩️ ยกเลิกรับเงินสดของ Bua · บิล SENA ${day} จ่ายแล้ว 2/3`);
+  assert.equal(body.notice.text, `↩️ ยกเลิกรับเงินสดของ Bua · บิล ONESHOT ${day} จ่ายแล้ว 2/3`);
   const view = await read();
   body = await act('review', {
     payer: nut.id,
@@ -699,7 +699,7 @@ test('organizer changes after payments announce themselves: PromptPay, undo cash
     receiptId: view.payers[0].receiptId,
   });
   const rejected = new RegExp(
-    `^⚠️ สลิปของ Nut ใช้ไม่ได้ · ให้ส่งใหม่ · บิล SENA ${day} #([a-z0-9]{5})$`,
+    `^⚠️ สลิปของ Nut ใช้ไม่ได้ · ให้ส่งใหม่ · บิล ONESHOT ${day} #([a-z0-9]{5})$`,
   ).exec(body.notice.text);
   assert.ok(rejected, body.notice.text);
   assert.doesNotMatch(body.notice.text, /Bua|ยอดไม่ตรง/, 'the reason stays in the app');
@@ -852,7 +852,7 @@ test('billing shows initial skeleton immediately, sets home class early to avoid
   const js = readFileSync(new URL('./public/billing.js', import.meta.url), 'utf8');
 
   assert.match(html, /\/billing\.css\?v=20261217-multi-bill/);
-  assert.match(html, /\/billing\.js\?v=20261217-multi-bill/);
+  assert.match(html, /\/billing\.js\?v=20261218-oneshot/);
   assert.match(html, /<div id="billing">\s*<div class="bill-skeleton" aria-hidden="true">/);
   assert.match(css, /\.bill-skeleton\s*\{/);
   assert.match(css, /body\.nxc\.home \.bill-sk-primary\s*\{/);

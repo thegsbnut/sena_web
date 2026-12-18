@@ -4,7 +4,7 @@
 **ไฟล์นี้เก็บเฉพาะสถานะงานที่ยังไม่จบ (สั้นที่สุด ≤ ~20 บรรทัด — hook โหลดทุก session; ขั้นตอนลองยาวๆ ใส่ `docs/PENDING-TESTS.md`):** งานที่เสร็จแล้วให้ลบออก (ประวัติอยู่ใน git log) · ข้อควรรู้ถาวรอยู่ `CLAUDE.md` · งานค้างระยะยาวอยู่ `docs/BACKLOG.md` · วิธีดู production/ทดสอบ อยู่ `docs/DEV-NOTES.md`
 
 ## บน staging รอทดสอบ (branch · สิ่งที่เปลี่ยน · ขั้นตอนลองบนมือถือ/ห้องเทส)
-- (ไม่มี)
+- 2026-12-18 `feat/rename-sena-to-oneshot` · เปลี่ยนชื่อแสดงผลก๊วน Sena → OneShot (คง id `sena` + ข้อมูล/สถิติเดิม + สีเขียว) + แผนที่ OneShot (`VKBAF3V41HC4auVF9`) + คำสั่ง Badbot `oneshot`/`วันช็อต` (คง alias `sena`/`เสนา`) · ลองบน staging: เปิดหน้าจอง/บิล/Cup/คิว/LIFF ดูชื่อเป็น OneShot, สลับเป็น 88 แล้วยังเป็น 88, พิมพ์ `badbot`, `badbot list oneshot`, `badbot list sena`, `badbot help` ในห้องเทส · พร้อม merge คืนก่อนเริ่มวันอังคาร 5/01/2027 (แล้วปรับวันตีเป็นอังคารในตั้งค่าการจอง)
 
 ## งานที่ขึ้น main แล้วแต่ยังไม่ได้ลองบน LINE/มือถือจริง (ขั้นตอนลอง: `docs/PENDING-TESTS.md`)
 - 2026-12-03 `claude/tender-knuth-fo17do` · จองแล้ว Badbot แจ้งในกลุ่ม + กล่องสถานะ/ปุ่มส่งอีกครั้ง
@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-17 (main หลัง merge `feat/pc-line-share-notice`): `npm test` 456/456 · build / format ผ่าน
+- 2026-12-18 (`feat/rename-sena-to-oneshot`): `npm test` 456/456 · build / format ผ่าน

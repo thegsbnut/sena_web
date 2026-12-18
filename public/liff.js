@@ -215,7 +215,7 @@
           submit.disabled = false;
         }
       };
-      message('เลือกชื่อครั้งเดียว ใช้ได้ทั้ง Sena และ 88');
+      message('เลือกชื่อครั้งเดียว ใช้ได้ทั้ง OneShot และ 88');
       q('mapping').showModal();
       return;
     }

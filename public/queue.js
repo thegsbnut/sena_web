@@ -12,8 +12,8 @@
   $('#clubSelect').onchange = () =>
     location.assign('/queue' + ($('#clubSelect').value === '88' ? '?club=88' : ''));
   $('#homeLink').href = '/court' + clubQuery;
-  $('#clubBrand').textContent = club === '88' ? '88' : 'SENA';
-  $('#clubSub').textContent = club === '88' ? '88 BADMINTON CLUB' : 'SENA BADMINTON CLUB';
+  $('#clubBrand').textContent = club === '88' ? '88' : 'ONESHOT';
+  $('#clubSub').textContent = club === '88' ? '88 BADMINTON CLUB' : 'ONESHOT BADMINTON CLUB';
   const esc = s =>
     String(s).replace(
       /[&<>"']/g,

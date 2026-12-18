@@ -189,7 +189,7 @@ test('club config keeps the production table names, order and fallbacks', async 
   assert.deepEqual(
     CLUB_LIST.map(c => [c.label, c.heading, c.cupName, c.defaultCupWeek, c.hasBaseline]),
     [
-      ['Sena', 'เสนา', 'Sena Cup', 2, true],
+      ['OneShot', 'OneShot', 'OneShot Cup', 2, true],
       ['88', '88', '88 Cup', 4, false],
     ],
   );

@@ -463,7 +463,7 @@ test('notify asks the page to post a notice with a sponsor code', async t => {
   const { noticeDay } = await import('./line-notices.js');
   assert.match(
     r.data.notice.text,
-    new RegExp('^🎁 ขอเป็นสปอนเซอร์ SENA CUP ' + noticeDay(day(3)) + ' #[a-z0-9]{5}$'),
+    new RegExp('^🎁 ขอเป็นสปอนเซอร์ ONESHOT CUP ' + noticeDay(day(3)) + ' #[a-z0-9]{5}$'),
   );
   assert.equal(r.data.notice.liffId, 'liff-test');
   const code = r.data.notice.text.slice(-5);
@@ -649,7 +649,7 @@ test('strips go under marked club cards only, never under bill cards', () => {
   );
   assert.match(
     footerText(messages[0].contents),
-    /SENA CUP ส\. 12 ธ\.ค\. · สนับสนุนโดย\nBeau · ลูกแบด RSL 1 หลอด 🥇 แชมป์/,
+    /ONESHOT CUP ส\. 12 ธ\.ค\. · สนับสนุนโดย\nBeau · ลูกแบด RSL 1 หลอด 🥇 แชมป์/,
   );
   assert.equal(JSON.stringify(messages[1].contents), before);
   assert.doesNotMatch(JSON.stringify(messages[0]), /Symbol|sponsor"/);
@@ -694,7 +694,7 @@ test('a Cup result card thanks that Cup day sponsors forever', () => {
     [srow('a', 'sena', '2026-12-12', 'Beau'), srow('t', 'sena', '2027-01-09', 'Tor')],
     '2027-03-01',
   );
-  assert.match(footerText(message.contents), /ขอบคุณสปอนเซอร์ SENA CUP ส\. 12 ธ\.ค\.\nBeau/);
+  assert.match(footerText(message.contents), /ขอบคุณสปอนเซอร์ ONESHOT CUP ส\. 12 ธ\.ค\.\nBeau/);
   assert.doesNotMatch(footerText(message.contents), /Tor/);
 });
 
