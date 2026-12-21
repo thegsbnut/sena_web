@@ -12,6 +12,7 @@ import { leaderboardRoute } from './leaderboard.js';
 import { lvSuggestionsRoute } from './lv-suggest.js';
 import { teamCupRoute } from './team-cup.js';
 import { queueRoute } from './court-queue.js';
+import { adminHealthRoute } from './admin-health.js';
 import './public/engine.js';
 import seed from './seed.json' with { type: 'json' };
 import { logError } from './log.js';
@@ -270,6 +271,8 @@ export default {
       }
       if (path === '/api/lv-suggestions')
         return await lvSuggestionsRoute(req, env, await authorized(req, env), club);
+      if (path === '/api/admin/health')
+        return await adminHealthRoute(req, env, await authorized(req, env));
       if (path === '/api/login' && req.method === 'POST') {
         if (!env.DB)
           return json({ error: 'กรุณาผูกฐานข้อมูล D1 ชื่อ DB กับ Worker ใน Production' }, 503);
