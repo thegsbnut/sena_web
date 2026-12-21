@@ -10,7 +10,7 @@ try {
 const bar = document.createElement('section');
 bar.className = 'panel';
 bar.innerHTML =
-  '<b>☁ ข้อมูลกลางของก๊วน</b><p id="cloudStatus" role="status">กำลังเชื่อมต่อ…</p><div class="actions"><a class="secondary" href="/admin" target="_top">เข้าสู่ระบบผู้จัด</a><button class="secondary" id="cloudRefresh">โหลดข้อมูลกลางใหม่</button><button class="primary" id="cloudSave" hidden>บันทึกขึ้นออนไลน์</button><button class="secondary" id="cloudImport" hidden>นำเข้าข้อมูลเดิมในเครื่อง</button></div><small>เพื่อนจัดคู่ เล่น Sena Cup และเก็บคะแนนในเครื่องได้ทันที • แก้รายชื่อ หรือบันทึกข้อมูลกลาง ต้องล็อกอินผู้จัด</small>';
+  '<b>☁ ข้อมูลกลางของก๊วน</b><p id="cloudStatus" role="status">กำลังเชื่อมต่อ…</p><div class="actions"><a class="secondary" href="/admin" target="_top">เข้าสู่ระบบผู้จัด</a><a class="secondary" id="cloudHealth" href="/admin#adminHealth" target="_top" data-admin-only hidden>🩺 สุขภาพระบบ</a><button class="secondary" id="cloudRefresh">โหลดข้อมูลกลางใหม่</button><button class="primary" id="cloudSave" hidden>บันทึกขึ้นออนไลน์</button><button class="secondary" id="cloudImport" hidden>นำเข้าข้อมูลเดิมในเครื่อง</button></div><small>เพื่อนจัดคู่ เล่น Sena Cup และเก็บคะแนนในเครื่องได้ทันที • แก้รายชื่อ หรือบันทึกข้อมูลกลาง ต้องล็อกอินผู้จัด</small>';
 bar.id = 'club-tools';
 // Players see only a one-line "for organizers" link; the full panel is for organizers,
 // or for a friend who has a private game saved on this device (they may need "reload").
@@ -59,6 +59,7 @@ function cloudLock() {
       delete el.dataset.cloudDisabled;
     }
   });
+  $('#cloudHealth').hidden = !cloudEditable;
   $('#cloudSave').hidden = !cloudEditable;
   $('#cloudImport').hidden = !cloudEditable;
 }
