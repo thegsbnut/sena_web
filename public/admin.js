@@ -3,7 +3,6 @@ const mainEl = document.querySelector('#adminMain');
 const healthSection = document.querySelector('#adminHealth');
 const healthContent = document.querySelector('#healthContent');
 const healthMessage = document.querySelector('#healthMessage');
-const healthRefreshBtn = document.querySelector('#healthRefresh');
 
 const esc = s =>
   String(s ?? '').replace(
@@ -124,7 +123,10 @@ function renderHealth(data) {
   healthContent.innerHTML = `
     <div class="${bannerClass}">
       <span class="health-banner-main">${bannerIcon} ${esc(bannerText)}</span>
-      <span class="health-banner-time">อัปเดต ${esc(fmtTime(data.checkedAt))}</span>
+      <span class="health-banner-right">
+        <span class="health-banner-time">อัปเดต ${esc(fmtTime(data.checkedAt))}</span>
+        <button type="button" class="health-btn" data-health-action="refresh">↻ รีเฟรช</button>
+      </span>
     </div>
 
     <div class="health-grid">
@@ -221,10 +223,15 @@ function renderHealth(data) {
   `;
 }
 
+const setRefreshDisabled = disabled => {
+  const btn = healthContent?.querySelector('[data-health-action="refresh"]');
+  if (btn) btn.disabled = disabled;
+};
+
 async function loadHealth(silent = false) {
   if (!healthSection || healthBusy) return;
   healthBusy = true;
-  if (healthRefreshBtn) healthRefreshBtn.disabled = true;
+  setRefreshDisabled(true);
   if (!silent) showHealthMessage('');
   try {
     const res = await fetch('/api/admin/health', { cache: 'no-store' });
@@ -236,7 +243,7 @@ async function loadHealth(silent = false) {
     showHealthMessage(e.message, true);
   } finally {
     healthBusy = false;
-    if (healthRefreshBtn) healthRefreshBtn.disabled = false;
+    setRefreshDisabled(false);
   }
 }
 
@@ -247,7 +254,7 @@ async function runHealthAction(payload, confirmText) {
     if (!ok) return;
   }
   healthBusy = true;
-  if (healthRefreshBtn) healthRefreshBtn.disabled = true;
+  setRefreshDisabled(true);
   showHealthMessage('กำลังดำเนินการ…');
   try {
     const res = await fetch('/api/admin/health', {
@@ -262,18 +269,19 @@ async function runHealthAction(payload, confirmText) {
     showHealthMessage(e.message, true);
   } finally {
     healthBusy = false;
-    if (healthRefreshBtn) healthRefreshBtn.disabled = false;
+    setRefreshDisabled(false);
   }
   await loadHealth(true);
 }
 
-healthRefreshBtn?.addEventListener('click', () => loadHealth(false));
 healthContent?.addEventListener('click', e => {
   const btn = e.target.closest('[data-health-action]');
   if (!btn || btn.disabled) return;
   const action = btn.dataset.healthAction;
   const slipKey = btn.dataset.slipKey;
-  if (action === 'recheck-slip' && slipKey) {
+  if (action === 'refresh') {
+    loadHealth(false);
+  } else if (action === 'recheck-slip' && slipKey) {
     runHealthAction({ action: 'recheck-slip', slipKey });
   } else if (action === 'dismiss-slip-check' && slipKey) {
     runHealthAction(
