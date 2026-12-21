@@ -14,64 +14,12 @@ main.admin-shell.is-admin {
   align-items: center;
 }
 .health-panel {
-  margin-top: 18px;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 18px;
-  border: 1px solid var(--line, #e0e5da);
-  background: #fff;
-}
-.health-head {
-  background: var(--green, #173f35);
-  color: #fff;
-  padding: 18px 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.health-head .eyebrow {
-  color: var(--lime, #d4ee86);
-  font-size: 11px;
-  letter-spacing: 1.8px;
-  font-weight: 700;
-}
-.health-head h2 {
-  margin: 4px 0 0;
-  font-size: 21px;
-  line-height: 1.25;
-  color: #fff;
-}
-.health-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.health-refresh {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  padding: 7px 14px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.health-refresh:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.24);
-}
-.health-refresh:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  margin-top: 16px;
 }
 .health-body {
-  padding: 18px 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  background: var(--paper, #f6f7f0);
+  gap: 14px;
 }
 .health-banner {
   display: flex;
@@ -96,6 +44,11 @@ main.admin-shell.is-admin {
   align-items: center;
   gap: 8px;
   font-weight: 700;
+}
+.health-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .health-banner-time {
   font-size: 12px;
