@@ -9,10 +9,13 @@
   bar.innerHTML =
     '<div class="sena-auth-inner"><span class="sena-auth-state" role="status" aria-live="polite"><i aria-hidden="true"></i><b id="senaAuthLabel">กำลังตรวจสอบสถานะ…</b></span><div class="sena-auth-actions"><a id="senaAuthLogin" href="' +
     venueUrl('/admin') +
-    '" hidden>เข้าสู่ระบบผู้จัด</a><button id="senaAuthLogout" type="button" hidden>ออกจากระบบ</button><button id="senaAuthRetry" type="button" hidden>ตรวจสอบอีกครั้ง</button></div><p id="senaAuthError" role="alert" hidden></p></div>';
+    '" hidden>เข้าสู่ระบบผู้จัด</a><a id="senaAuthHealth" href="' +
+    venueUrl('/admin') +
+    '#adminHealth" hidden>🩺 สุขภาพระบบ</a><button id="senaAuthLogout" type="button" hidden>ออกจากระบบ</button><button id="senaAuthRetry" type="button" hidden>ตรวจสอบอีกครั้ง</button></div><p id="senaAuthError" role="alert" hidden></p></div>';
   document.body.prepend(bar);
   const label = bar.querySelector('#senaAuthLabel'),
     login = bar.querySelector('#senaAuthLogin'),
+    health = bar.querySelector('#senaAuthHealth'),
     logout = bar.querySelector('#senaAuthLogout'),
     retry = bar.querySelector('#senaAuthRetry'),
     error = bar.querySelector('#senaAuthError');
@@ -36,6 +39,7 @@
       const changed = role !== null && role !== d.canEdit;
       role = d.canEdit;
       const passwordAdmin = role && d.via !== 'line';
+      const onAdminPage = location.pathname === '/admin' || location.pathname === '/admin.html';
       bar.dataset.role = role ? 'admin' : 'guest';
       // LINE logins (e.g. from the Badbot menu) reach club tools from the profile sheet,
       // so the header "จัดการก๊วน" pill is only for password admins (cloud.js reads this).
@@ -48,12 +52,13 @@
           ? 'ผู้ดูแลระบบ (LINE)'
           : 'ผู้ดูแลระบบ'
         : 'ผู้ใช้งานทั่วไป';
+      health.hidden = !passwordAdmin || onAdminPage;
       logout.hidden = !passwordAdmin;
       login.hidden = role;
       retry.hidden = true;
       error.hidden = true;
       document
-        .querySelectorAll('#club-tools a[href*="/admin"]')
+        .querySelectorAll('#club-tools a[href*="/admin"]:not([data-admin-only])')
         .forEach(link => (link.hidden = role));
       window.dispatchEvent(
         new CustomEvent('sena-auth-change', { detail: { canEdit: role, via: d.via || null } }),
