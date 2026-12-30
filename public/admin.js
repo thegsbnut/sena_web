@@ -76,7 +76,7 @@ function renderHealth(data) {
             item.state === 'pending'
               ? '<span class="health-badge is-warn">ค้างรอตรวจ</span>'
               : '<span class="health-badge is-err">ตรวจไม่สำเร็จ</span>';
-          const clubLabel = item.club === '88' ? 'ก๊วน 88' : 'ก๊วน Sena';
+          const clubLabel = item.club === '88' ? 'ก๊วน 88' : 'ก๊วน OneShot';
           const shortBill = String(item.billId || '').slice(0, 8);
           const age = item.ageMinutes != null ? ` · ค้างมา ${fmtAge(item.ageMinutes)}` : '';
           const datePart = item.billDate ? ` · บิล ${esc(item.billDate)}` : '';
@@ -98,7 +98,7 @@ function renderHealth(data) {
   const staleHtml = staleBills.length
     ? staleBills
         .map(b => {
-          const clubLabel = b.club === '88' ? 'ก๊วน 88' : 'ก๊วน Sena';
+          const clubLabel = b.club === '88' ? 'ก๊วน 88' : 'ก๊วน OneShot';
           const billUrl = `/billing.html?club=${encodeURIComponent(b.club)}&bill=${encodeURIComponent(b.id)}`;
           return `<div class="health-row">
             <div class="health-row-info">
