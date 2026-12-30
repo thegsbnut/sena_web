@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-30 (main หลัง merge `feat/rename-sena-to-oneshot`): `npm test` 467/467 · build / format ผ่าน
+- 2026-12-30 (main หลัง merge `fix/login-attempts-schema`): `npm test` 467/467 · build / format ผ่าน
