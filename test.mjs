@@ -25,9 +25,8 @@ test('origin and spoofed Sites headers cannot authorize', async () => {
   assert.equal((await worker.fetch(req, { ADMIN_KEY: 'a'.repeat(40) })).status, 403);
   assert.equal(await authorized(req, { ADMIN_KEY: 'a'.repeat(40) }), false);
 });
-test('login, signed session, tamper, rate limit and logout', async () => {
+test('login, signed session, tamper, rate limit and logout (creates login_attempts lazily)', async () => {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec('CREATE TABLE login_attempts(ip TEXT PRIMARY KEY, window INTEGER, attempts INTEGER)');
   const env = {
     ADMIN_KEY: 'abcdef7',
     DB: {

@@ -299,6 +299,7 @@ export default {
             '',
           ),
           window = Math.floor(Date.now() / 900000);
+        await env.DB.prepare(SQL.loginAttempts).run();
         const attempt = await env.DB.prepare(
           'INSERT INTO login_attempts (ip,window,attempts) VALUES (?,?,1) ON CONFLICT(ip) DO UPDATE SET window=excluded.window, attempts=CASE WHEN login_attempts.window=excluded.window THEN login_attempts.attempts+1 ELSE 1 END RETURNING attempts',
         )

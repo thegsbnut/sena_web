@@ -65,6 +65,7 @@ test('the full schema is valid SQLite, in a working order, and safe to run twice
     'table:bills',
     'table:badge_cache',
     'table:member_sessions',
+    'table:login_attempts',
     'trigger:backup_club_state_88',
     'trigger:backup_cup_history',
     'trigger:badge_cache_attendance_ins',
