@@ -58,26 +58,44 @@ export const normalizeLineText = text =>
 
 const shortcuts = new Map([
   ['book 88', { kind: 'book', club: '88', description: 'ลิงก์จอง 88' }],
-  ['book sena', { kind: 'book', club: 'sena', description: 'ลิงก์จอง Sena' }],
+  ['book oneshot', { kind: 'book', club: 'sena', description: 'ลิงก์จอง OneShot' }],
   ['list', { kind: 'roster', scope: 'all', description: 'รายชื่อทั้งสองสนาม' }],
   ['list 88', { kind: 'roster', scope: '88', description: 'รายชื่อ 88' }],
-  ['list sena', { kind: 'roster', scope: 'sena', description: 'รายชื่อ Sena' }],
-  ['matchup sena', { kind: 'matchup', description: 'คู่ตีรอบปกติ Sena' }],
+  ['list oneshot', { kind: 'roster', scope: 'sena', description: 'รายชื่อ OneShot' }],
+  ['matchup oneshot', { kind: 'matchup', description: 'คู่ตีรอบปกติ OneShot' }],
   ['matchup 88cup', { kind: 'cupMatchup', club: '88', description: 'ตารางแข่ง 88 Cup' }],
-  ['matchup senacup', { kind: 'cupMatchup', club: 'sena', description: 'ตารางแข่ง Sena Cup' }],
-  ['senacup', { kind: 'cupResult', club: 'sena', description: 'ผล Sena Cup ล่าสุด' }],
+  [
+    'matchup oneshotcup',
+    { kind: 'cupMatchup', club: 'sena', description: 'ตารางแข่ง OneShot Cup' },
+  ],
+  ['oneshotcup', { kind: 'cupResult', club: 'sena', description: 'ผล OneShot Cup ล่าสุด' }],
   ['88cup', { kind: 'cupResult', club: '88', description: 'ผล 88 Cup ล่าสุด' }],
   ['leaderboard', { kind: 'leaderboard', scope: 'all', description: '5 อันดับแรกของทั้งสองสนาม' }],
-  ['leaderboard sena', { kind: 'leaderboard', scope: 'sena', description: '5 อันดับแรกของ Sena' }],
+  [
+    'leaderboard oneshot',
+    { kind: 'leaderboard', scope: 'sena', description: '5 อันดับแรกของ OneShot' },
+  ],
   ['leaderboard 88', { kind: 'leaderboard', scope: '88', description: '5 อันดับแรกของ 88' }],
   ['bill', { kind: 'bill', scope: 'all', description: 'คนที่ยังไม่จ่ายทั้งสองสนาม' }],
   ['bill 88', { kind: 'bill', scope: '88', description: 'คนที่ยังไม่จ่ายสนาม 88' }],
-  ['bill sena', { kind: 'bill', scope: 'sena', description: 'คนที่ยังไม่จ่ายสนาม Sena' }],
+  ['bill oneshot', { kind: 'bill', scope: 'sena', description: 'คนที่ยังไม่จ่ายสนาม OneShot' }],
   ['sponsor', { kind: 'sponsor', scope: 'all', description: 'สปอนเซอร์ Cup ทั้งสองสนาม' }],
-  ['sponsor sena', { kind: 'sponsor', scope: 'sena', description: 'สปอนเซอร์ Sena Cup' }],
+  ['sponsor oneshot', { kind: 'sponsor', scope: 'sena', description: 'สปอนเซอร์ OneShot Cup' }],
   ['sponsor 88', { kind: 'sponsor', scope: '88', description: 'สปอนเซอร์ 88 Cup' }],
   ['help', { kind: 'help', description: 'รายการคำสั่ง' }],
 ]);
+// Legacy "sena" commands stay accepted so existing cards and muscle memory still work.
+const shortcutAliases = new Map([
+  ['book sena', shortcuts.get('book oneshot')],
+  ['list sena', shortcuts.get('list oneshot')],
+  ['matchup sena', shortcuts.get('matchup oneshot')],
+  ['matchup senacup', shortcuts.get('matchup oneshotcup')],
+  ['senacup', shortcuts.get('oneshotcup')],
+  ['leaderboard sena', shortcuts.get('leaderboard oneshot')],
+  ['bill sena', shortcuts.get('bill oneshot')],
+  ['sponsor sena', shortcuts.get('sponsor oneshot')],
+]);
+const resolveShortcut = key => shortcuts.get(key) || shortcutAliases.get(key);
 
 export function groupCommand(event) {
   if (event.mode === 'standby') return null;
@@ -89,8 +107,8 @@ export function groupCommand(event) {
     if (tag) return { kind: 'billTag', scope: tag[1], offset: Number(tag[2]) };
     const sponsorTag = /^badbot:sponsortag:([0-9a-f-]{36}):(\d{1,3})$/.exec(data || '');
     if (sponsorTag) return { kind: 'sponsorTag', id: sponsorTag[1], offset: Number(sponsorTag[2]) };
-    const run = /^badbot:run:([a-z0-9 ]{1,20})$/.exec(data || '');
-    if (run && shortcuts.has(run[1])) return shortcuts.get(run[1]);
+    const run = /^badbot:run:([a-z0-9 ]{1,24})$/.exec(data || '');
+    if (run && resolveShortcut(run[1])) return resolveShortcut(run[1]);
     const round = /^badbot:round:(sena|88):([A-Za-z0-9:_-]{1,64})$/.exec(data || '');
     if (round) return { kind: 'round', club: round[1], sessionId: round[2] };
     const match = /^badbot:roster:(all|sena|88)$/.exec(data || '');
@@ -103,18 +121,23 @@ export function groupCommand(event) {
   const match = /^\/?(?:badbot|แบดบอต)(?:\s+(.*))?$/i.exec(normalizeLineText(event.message.text));
   if (!match) return null;
   const action = (match[1] || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (shortcuts.has(action)) return shortcuts.get(action);
+  if (resolveShortcut(action)) return resolveShortcut(action);
   // Pairing codes are consumed by the existing administrator-only pairing flow.
   if (/^[a-f0-9]{32}$/i.test(action)) return null;
   const roster =
-    /^(?:รายชื่อ|ดูรายชื่อ|ดูผู้ตี|ผู้ตี|ดูรายชื่อผู้เล่น)(?:\s+(ทั้งหมด|ทุกสนาม|all|sena|เสนา|88))?$/i.exec(
+    /^(?:รายชื่อ|ดูรายชื่อ|ดูผู้ตี|ผู้ตี|ดูรายชื่อผู้เล่น)(?:\s+(ทั้งหมด|ทุกสนาม|all|oneshot|วันช็อต|sena|เสนา|88))?$/i.exec(
       action,
     );
   if (!roster) return { kind: 'menu' };
   const venue = (roster[1] || 'all').toLowerCase();
   return {
     kind: 'roster',
-    scope: venue === '88' ? '88' : ['sena', 'เสนา'].includes(venue) ? 'sena' : 'all',
+    scope:
+      venue === '88'
+        ? '88'
+        : ['oneshot', 'วันช็อต', 'sena', 'เสนา'].includes(venue)
+          ? 'sena'
+          : 'all',
   };
 }
 
@@ -201,7 +224,12 @@ function menu(urls, collectUrls) {
             color: '#FFFFFF',
             wrap: true,
           },
-          { type: 'text', text: 'ก๊วน Sena และ 88', size: 'xs', color: '#D6F0DE' },
+          {
+            type: 'text',
+            text: 'ก๊วน ' + clubs.map(c => clubOf(c).label).join(' และ '),
+            size: 'xs',
+            color: '#D6F0DE',
+          },
         ],
       },
       body: {
@@ -217,7 +245,7 @@ function menu(urls, collectUrls) {
             'บิล และตาราง',
             row(
               postback('💰 บิลค้างจ่าย', 'badbot:run:bill', '💰 ขอบิลค้างจ่าย'),
-              postback('🆚 ตารางจัดคู่', 'badbot:run:matchup sena', '🆚 ขอตารางจัดคู่'),
+              postback('🆚 ตารางจัดคู่', 'badbot:run:matchup oneshot', '🆚 ขอตารางจัดคู่'),
             ),
             row(
               postback('🏆 อันดับ', 'badbot:run:leaderboard', '🏆 ขออันดับ'),
@@ -326,15 +354,16 @@ async function matchupRound(env) {
     false,
     'sena',
   );
-  if (!response.ok) return { error: 'อ่านตารางคู่ตี Sena ไม่สำเร็จ' };
+  const clubLabel = clubOf('sena').label;
+  if (!response.ok) return { error: 'อ่านตารางคู่ตี ' + clubLabel + ' ไม่สำเร็จ' };
   const data = await response.json();
   const session = data.settings.enabled && data.sessions.find(s => !s.skipped && !s.isCup);
-  if (!session) return { error: 'ยังไม่มีรอบปกติถัดไปของ Sena' };
+  if (!session) return { error: 'ยังไม่มีรอบปกติถัดไปของ ' + clubLabel };
   const date = thaiDay.format(new Date(session.date + 'T12:00:00+07:00'));
   const heading =
     (session.special
       ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ') + ' · '
-      : '🏸 คู่ตี Sena · ') +
+      : '🏸 คู่ตี ' + clubLabel + ' · ') +
     date +
     ` · ${session.start}–${session.end} น.` +
     (session.special?.venue ? ' · ' + session.special.venue : '') +
@@ -471,12 +500,13 @@ async function boardMessage(action, env, urls) {
     if (round.error) return null;
     const { session, name } = round;
     const day = noticeDay(session.date);
+    const clubLabel = clubOf('sena').label;
     const card = gamesBubble({
       club: 'sena',
       title:
         (session.special
           ? '⭐ ' + (session.special.title || 'คู่ตีพิเศษ') + ' · '
-          : '🆚 คู่ตี Sena · ') + day,
+          : '🆚 คู่ตี ' + clubLabel + ' · ') + day,
       subtitle:
         `${session.start}–${session.end} น.` +
         (session.special?.venue ? ' · ' + session.special.venue : '') +
@@ -490,7 +520,7 @@ async function boardMessage(action, env, urls) {
     });
     return flexMessage(
       [card],
-      'คู่ตี Sena ' + day + ' · ' + session.schedule.schedule.length + ' เกม',
+      'คู่ตี ' + clubLabel + ' ' + day + ' · ' + session.schedule.schedule.length + ' เกม',
     );
   }
   if (action.kind === 'cupMatchup') {

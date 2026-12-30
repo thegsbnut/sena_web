@@ -4,15 +4,15 @@
 export const CLUB_LIST = [
   {
     id: 'sena',
-    label: 'Sena',
-    heading: 'เสนา',
-    cupName: 'Sena Cup',
+    label: 'OneShot',
+    heading: 'OneShot',
+    cupName: 'OneShot Cup',
     stateTable: 'club_state',
     cupTable: 'cup_history',
     defaultCupWeek: 2,
     hasBaseline: true,
     // Default Google Maps link of the venue; an organizer can override it in the app.
-    venueMapUrl: 'https://maps.app.goo.gl/Krmzhw3QxseJ4thW6',
+    venueMapUrl: 'https://maps.app.goo.gl/VKBAF3V41HC4auVF9',
     // Spelling variants (lower-case) of a player name that count as one person in Cup stats.
     nameAliases: { nott: 'Nott', not: 'Nott', beau: 'Beau', bo: 'Beau' },
   },

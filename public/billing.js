@@ -16,7 +16,7 @@
   const qrPhotoFallback =
     'กดค้างที่รูป QR แล้วเลือกบันทึกรูปภาพ ถ้าเปิดจาก LINE แล้วไม่มีตัวเลือกนี้ ให้เปิดหน้าบิลใน Safari หรือ Chrome';
   let qrPhoto, qrPhotoUrl;
-  const clubName = value => (value === '88' ? '88' : 'Sena');
+  const clubName = value => (value === '88' ? '88' : 'OneShot');
   const money = cents =>
     (cents / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const escape = value =>

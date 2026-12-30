@@ -1862,7 +1862,7 @@ export async function billingLineMessages(
     return [
       {
         type: 'text',
-        text: 'บิลมีรายชื่อมากเกินส่งครบในคำตอบเดียว กรุณาใช้ badbot bill sena หรือ badbot bill 88 หรือให้ผู้จัดแยกบิล',
+        text: 'บิลมีรายชื่อมากเกินส่งครบในคำตอบเดียว กรุณาใช้ badbot bill oneshot หรือ badbot bill 88 หรือให้ผู้จัดแยกบิล',
       },
     ];
   }

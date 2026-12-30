@@ -638,7 +638,7 @@ test('signed badbot command replies with the compact menu and distinct existing 
   assert.equal(buttons.length, 10);
   assert.deepEqual(buttons[0].action, {
     type: 'uri',
-    label: '🏸 Sena',
+    label: '🏸 OneShot',
     uri: 'https://sena-web.thegsbnut.workers.dev/court#booking',
   });
   assert.deepEqual(buttons[1].action, {
@@ -648,7 +648,7 @@ test('signed badbot command replies with the compact menu and distinct existing 
   });
   assert.deepEqual(buttons[4].action, {
     type: 'uri',
-    label: '💸 Sena',
+    label: '💸 OneShot',
     uri: 'https://sena-web.thegsbnut.workers.dev/billing.html?collect=1',
   });
   assert.deepEqual(buttons[5].action, {
@@ -662,7 +662,7 @@ test('signed badbot command replies with the compact menu and distinct existing 
       'badbot:roster:sena',
       'badbot:roster:88',
       'badbot:run:bill',
-      'badbot:run:matchup sena',
+      'badbot:run:matchup oneshot',
       'badbot:run:leaderboard',
       'badbot:run:help',
     ],
@@ -684,7 +684,7 @@ test('roster postback shows the nearest upcoming round for both courts and refre
   const text = textOf(f.calls[0]);
   assert.match(
     text,
-    /เสนา[\s\S]*2 \/ 8 คน[\s\S]*1 Nut 2 Bua[\s\S]*88[\s\S]*1 \/ 8 คน[\s\S]*1 Pete/,
+    /OneShot[\s\S]*2 \/ 8 คน[\s\S]*1 Nut 2 Bua[\s\S]*88[\s\S]*1 \/ 8 คน[\s\S]*1 Pete/,
   );
   assert.match(text, /เหลือ 6 ที่/);
   assert.match(text, /อัปเดต \d\d:\d\d น\./);
@@ -695,7 +695,10 @@ test('roster postback shows the nearest upcoming round for both courts and refre
     ['flex'],
   );
   assert.equal(f.calls[0].messages[0].contents.type, 'carousel');
-  assert.match(f.calls[0].messages[0].altText, /^รายชื่อ Sena .* 2\/8 เหลือ 6 ที่ · รายชื่อ 88 /);
+  assert.match(
+    f.calls[0].messages[0].altText,
+    /^รายชื่อ OneShot .* 2\/8 เหลือ 6 ที่ · รายชื่อ 88 /,
+  );
   const doc = JSON.parse(
     f.db.prepare("SELECT payload FROM booking_clubs WHERE club='sena'").get().payload,
   );
@@ -765,7 +768,7 @@ test('roster buttons return scoped text only and old menu actions still work', a
     all.messages.map(message => message.type),
     ['flex'],
   );
-  assert.match(textOf(all), /📍 เสนา[\s\S]*📍 88/);
+  assert.match(textOf(all), /📍 OneShot[\s\S]*📍 88/);
   // The all-courts reply carries free Quick Reply chips for each club.
   const chips = all.messages.at(-1).quickReply.items.map(i => i.action.data);
   assert.deepEqual(chips, ['badbot:roster:sena', 'badbot:roster:88']);
@@ -779,7 +782,7 @@ test('roster buttons return scoped text only and old menu actions still work', a
     assert.equal(f.calls.at(-1).messages[0].quickReply, undefined);
     assert.equal(f.calls.at(-1).messages[0].contents.type, 'bubble');
     assert.match(text, scope === '88' ? /1 Pete/ : /1 Nut/);
-    assert.doesNotMatch(text, scope === 'sena' ? /📍 88|Pete/ : /📍 เสนา|Nut/);
+    assert.doesNotMatch(text, scope === 'sena' ? /📍 88|Pete/ : /📍 OneShot|Nut/);
     assert.equal(
       f.db.prepare('SELECT payload FROM booking_clubs WHERE club=?').get(other).payload,
       beforeOther,
@@ -794,7 +797,7 @@ test('roster buttons return scoped text only and old menu actions still work', a
   await f.hook([f.event('', { type: 'postback', postback: { data: 'badbot:menu' } })]);
   assert.equal(f.calls.at(-1).messages.length, 1);
   assert.equal(menuButtons(f.calls.at(-1).messages[0]).length, 10);
-  // The menu header fades green, like Sena's cards.
+  // The menu header fades green, like OneShot's cards.
   const menuHeader = f.calls.at(-1).messages[0].contents.header;
   assert.equal(menuHeader.backgroundColor, '#168B42');
   assert.deepEqual(menuHeader.background, {
@@ -805,12 +808,14 @@ test('roster buttons return scoped text only and old menu actions still work', a
   });
 });
 
-test('typed roster shortcuts select Sena, เสนา, 88 or all courts', async t => {
+test('typed roster shortcuts select OneShot, วันช็อต, legacy Sena/เสนา, 88 or all courts', async t => {
   const f = fixture(t),
     date = future(1);
   f.seed('sena', [session(date)]);
   f.seed('88', [session(date, { names: 1 })], true, ['Pete']);
   for (const [text, scope] of [
+    ['badbot รายชื่อ OneShot', 'sena'],
+    ['แบดบอต ดูผู้ตี วันช็อต', 'sena'],
     ['badbot รายชื่อ SENA', 'sena'],
     ['แบดบอต ดูผู้ตี เสนา', 'sena'],
     ['badbot รายชื่อ 88', '88'],
@@ -818,7 +823,7 @@ test('typed roster shortcuts select Sena, เสนา, 88 or all courts', async
   ]) {
     assert.equal((await f.hook([f.event(text)])).status, 200);
     const result = textOf(f.calls.at(-1));
-    assert.equal(result.includes('📍 เสนา'), scope !== '88');
+    assert.equal(result.includes('📍 OneShot'), scope !== '88');
     assert.equal(result.includes('📍 88'), scope !== 'sena');
   }
 });
@@ -871,7 +876,7 @@ test('waitlists are ordered and both venue headings survive very long rosters wi
   assert(card.altText.length <= 400);
   assert(JSON.stringify(card.contents).length < 50000);
   for (const bubble of card.contents.contents) assert(JSON.stringify(bubble).length < 30000);
-  assert.match(text, /เสนา[\s\S]*ปิดรับจอง[\s\S]*สำรอง · 192 คน[\s\S]*1 Player 8[\s\S]*88/);
+  assert.match(text, /OneShot[\s\S]*ปิดรับจอง[\s\S]*สำรอง · 192 คน[\s\S]*1 Player 8[\s\S]*88/);
   assert.match(text, /… อีก 182 คน ดูได้บนเว็บ/);
 });
 
@@ -985,21 +990,27 @@ test('English shortcuts route bookings, lists, matchups, completed Cup results a
   }
   const cases = [
     ['BOOK 88', /club=88#booking/],
+    ['book oneshot', /\/court#booking/],
     ['book sena', /\/court#booking/],
-    ['list', /📍 เสนา[\s\S]*📍 88/],
+    ['list', /📍 OneShot[\s\S]*📍 88/],
     ['list 88', /📍 88/],
-    ['list sena', /📍 เสนา/],
+    ['list oneshot', /📍 OneShot/],
+    ['list sena', /📍 OneShot/],
+    ['matchup oneshot', /เกม 1 Sena \d/],
     ['matchup sena', /เกม 1 Sena \d/],
     ['matchup 88cup', /เกม 1 88 One \/ 88 Two vs 88 Three \/ 88 Four/],
+    ['matchup oneshotcup', /เกม 1 Sena One \/ Sena Two vs Sena Three \/ Sena Four/],
     ['matchup senacup', /เกม 1 Sena One \/ Sena Two vs Sena Three \/ Sena Four/],
+    ['oneshotcup', /🥇\nSena One \/ Sena Two\nชนะ 1\/1 · แต้ม 21–14/],
     ['senacup', /🥇\nSena One \/ Sena Two\nชนะ 1\/1 · แต้ม 21–14/],
     ['88cup', /🥇\n88 One \/ 88 Two\nชนะ 1\/1 · แต้ม 21–14/],
-    ['leaderboard', /Sena Leaderboard[\s\S]*5\. [\s\S]*88 Leaderboard[\s\S]*88 One/],
-    ['leaderboard sena', /Sena Leaderboard[\s\S]*5\. /],
+    ['leaderboard', /OneShot Leaderboard[\s\S]*5\. [\s\S]*88 Leaderboard[\s\S]*88 One/],
+    ['leaderboard oneshot', /OneShot Leaderboard[\s\S]*5\. /],
+    ['leaderboard sena', /OneShot Leaderboard[\s\S]*5\. /],
     ['leaderboard 88', /88 Leaderboard[\s\S]*88 One/],
     [
       'help',
-      /badbot leaderboard ·[^\n]+\nbadbot leaderboard sena ·[^\n]+\nbadbot leaderboard 88 ·/,
+      /badbot leaderboard ·[^\n]+\nbadbot leaderboard oneshot ·[^\n]+\nbadbot leaderboard 88 ·/,
     ],
   ];
   for (const [command, expected] of cases) {
@@ -1009,7 +1020,8 @@ test('English shortcuts route bookings, lists, matchups, completed Cup results a
     assert(
       reply.messages.every(
         m =>
-          m.type === (/^(list|matchup|senacup|88cup|leaderboard)/.test(command) ? 'flex' : 'text'),
+          m.type ===
+          (/^(list|matchup|oneshotcup|senacup|88cup|leaderboard)/.test(command) ? 'flex' : 'text'),
       ),
       command,
     );
@@ -1025,9 +1037,10 @@ test('English shortcuts route bookings, lists, matchups, completed Cup results a
       );
       assert.equal(command !== 'leaderboard 88', links.includes('/court#leaderboard'), command);
     }
-    if (command === 'leaderboard sena') assert.doesNotMatch(textOf(reply), /88 Leaderboard|88 One/);
+    if (command === 'leaderboard oneshot' || command === 'leaderboard sena')
+      assert.doesNotMatch(textOf(reply), /88 Leaderboard|88 One/);
     if (command === 'leaderboard 88')
-      assert.doesNotMatch(textOf(reply), /Sena Leaderboard|Sena One/);
+      assert.doesNotMatch(textOf(reply), /OneShot Leaderboard|Sena One/);
   }
 });
 
@@ -1054,7 +1067,7 @@ test('a withdrawal code tags the promoted player for real and shows that round',
     kind: 'withdraw',
     payload: { sessionId: date, date, promotedIds: ['p2'] },
   });
-  const text = `➖ Bua ถอน SENA ${noticeDay(date)} #${code}`;
+  const text = `➖ Bua ถอน ONESHOT ${noticeDay(date)} #${code}`;
   assert.equal((await f.hook([f.event(text)])).status, 200);
   assert.equal(f.calls.length, 1);
   const [tag, ...rest] = f.calls[0].messages;
@@ -1062,7 +1075,7 @@ test('a withdrawal code tags the promoted player for real and shows that round',
   assert.deepEqual(tag.substitution.m0, { type: 'mention', mentionee: { type: 'user', userId } });
   assert.match(
     tag.text,
-    new RegExp(`^🎉 \\{m0\\}\\u200b+\\nได้สิทธิ์เล่น SENA ${noticeDay(date)} แล้ว$`),
+    new RegExp(`^🎉 \\{m0\\}\\u200b+\\nได้สิทธิ์เล่น ONESHOT ${noticeDay(date)} แล้ว$`),
   );
   assert.deepEqual(
     rest.map(m => m.type),
@@ -1197,7 +1210,7 @@ test('round change codes tag the list: special time change and reopen add the ca
     end: '21:00',
   });
   assert.equal(cancelled.length, 1);
-  assert.match(cancelled[0].text, /^❌ \{m0\}.*รอบ SENA .+ 19:00–21:00 น\. ถูกยกเลิกแล้ว/s);
+  assert.match(cancelled[0].text, /^❌ \{m0\}.*รอบ ONESHOT .+ 19:00–21:00 น\. ถูกยกเลิกแล้ว/s);
   [tag, card] = await send('roundReopen', {
     ...people,
     sessionId: weekly,
@@ -1243,13 +1256,16 @@ test('a paid-in-full code replies with the bill summary and who paid cash', asyn
     f.calls[0].messages.map(m => m.type),
     ['flex'],
   );
-  assert.equal(f.calls[0].messages[0].altText, '✅ บิล SENA ส. 14 พ.ย. จ่ายครบ 3/3 · รวม 175 บ.');
+  assert.equal(
+    f.calls[0].messages[0].altText,
+    '✅ บิล ONESHOT ส. 14 พ.ย. จ่ายครบ 3/3 · รวม 175 บ.',
+  );
   // Paid order (Bua first), each person's amount and how they paid, then the total.
   assert.equal(
     textOf(f.calls[0]),
     [
       'ได้รับยอดครบถ้วนแล้วค่า ไว้มาเล่นกันใหม่อีกน้า 🥰🎉',
-      '✅ บิล SENA ส. 14 พ.ย. · 📲 โอน 1 · 💵 เงินสด 1',
+      '✅ บิล ONESHOT ส. 14 พ.ย. · 📲 โอน 1 · 💵 เงินสด 1',
       'ได้รับแล้ว',
       '฿175 ครบแล้ว ✓',
       'จ่ายแล้ว 3/3 คน', // Nut paid for a guest too: three people, two bill lines
@@ -1389,7 +1405,7 @@ test('an opened-bill code replies with who still owes on that court, tagging lin
   });
   await f.hook([f.event('🧾 เปิดบิล SENA #' + code)]);
   const [summary, tag] = f.calls[0].messages;
-  assert.match(summary.altText, /^💸 บิลค้าง · Sena/);
+  assert.match(summary.altText, /^💸 บิลค้าง · OneShot/);
   assert.match(summaryOf(summary), /Nut 85 บ\./);
   assert.deepEqual(tag.substitution.m0.mentionee, { type: 'user', userId });
 });
@@ -1495,7 +1511,7 @@ test('roster cards show badges, only the latest Cup 🥇 and 💩, guests and wh
     highlight: new Map([['c', '✨']]),
   });
   const text = flexText(bubble);
-  assert.match(text, /^📍 เสนา · ส\. 21 พ\.ย\.\n19:00–22:00 น\. · คอร์ต 3, 4/);
+  assert.match(text, /^📍 OneShot · ส\. 21 พ\.ย\.\n19:00–22:00 น\. · คอร์ต 3, 4/);
   assert.match(text, /5 \/ 5 คน เต็ม/);
   // Only the latest Cup's winner and last place carry a mark; past champions
   // (Old won twice before) get none, and there is no 👑 history tag.
@@ -1586,7 +1602,7 @@ test('a roster card LINE rejects is resent once as plain text; an expired token 
   assert.equal(bodies.length, 2);
   const [fallback] = bodies[1].messages;
   assert.equal(fallback.type, 'text');
-  assert.match(fallback.text, /📍 เสนา[\s\S]*1 Nut 2 Bua[\s\S]*━━━━━━━━━━[\s\S]*📍 88/);
+  assert.match(fallback.text, /📍 OneShot[\s\S]*1 Nut 2 Bua[\s\S]*━━━━━━━━━━[\s\S]*📍 88/);
   assert.deepEqual(
     fallback.quickReply.items.map(i => i.action.data),
     ['badbot:roster:sena', 'badbot:roster:88'],
@@ -1908,7 +1924,7 @@ test("a new special-day code replies with that day's roster card", async t => {
 
 test('table shortcuts with nothing to show still answer in plain text', async t => {
   const f = fixture(t);
-  for (const command of ['senacup', 'matchup senacup', 'matchup sena']) {
+  for (const command of ['oneshotcup', 'matchup oneshotcup', 'matchup oneshot']) {
     await f.hook([f.event('badbot ' + command)]);
     assert.deepEqual(
       f.calls.at(-1).messages.map(m => m.type),
@@ -1916,8 +1932,8 @@ test('table shortcuts with nothing to show still answer in plain text', async t 
       command,
     );
   }
-  assert.match(textOf(f.calls[0]), /ยังไม่มีผล Sena Cup/);
-  assert.match(textOf(f.calls[1]), /ยังไม่มีตาราง Sena Cup/);
+  assert.match(textOf(f.calls[0]), /ยังไม่มีผล OneShot Cup/);
+  assert.match(textOf(f.calls[1]), /ยังไม่มีตาราง OneShot Cup/);
 });
 
 test('outstanding-bill cards list each person owing, tag failures and cash waiting; oversize falls back', () => {

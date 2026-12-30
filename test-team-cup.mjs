@@ -173,7 +173,7 @@ async function drafted(t) {
   const env = await setupDb(t);
   let r = await call(env, { body: setupBody, admin: true });
   assert.equal(r.status, 200, r.data.error);
-  assert.match(r.data.notice.text, /^⚔️ จัดทีม TEAM CUP SENA แล้ว #[a-z0-9]{5}$/);
+  assert.match(r.data.notice.text, /^⚔️ จัดทีม TEAM CUP ONESHOT แล้ว #[a-z0-9]{5}$/);
   return { env, revision: r.data.revision };
 }
 
@@ -300,7 +300,7 @@ test('draft permissions, the Final pick, reveal and 409 on a stale revision', as
   assert.equal(r.status, 409);
   r = await call(env, { body: { action: 'reveal', revision: rev }, admin: true });
   assert.equal(r.status, 200, r.data.error);
-  assert.match(r.data.notice.text, /^🎬 เปิดผลดราฟ TEAM CUP SENA #[a-z0-9]{5}$/);
+  assert.match(r.data.notice.text, /^🎬 เปิดผลดราฟ TEAM CUP ONESHOT #[a-z0-9]{5}$/);
   const guest = (await call(env, { method: 'GET' })).data.cup;
   assert.equal(guest.matches.length, 10);
   assert.deepEqual(guest.finals, [

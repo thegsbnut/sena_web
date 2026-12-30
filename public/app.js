@@ -311,7 +311,7 @@ function renderCupNext() {
   const key = next ? next.date + next.time : next === null ? 'none' : 'loading';
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  box.innerHTML = `<small>${esc(venueText('SENA CUP'))} ครั้งถัดไป</small><b>${next ? esc(next.label) : next === null ? 'ยังไม่กำหนดวัน' : 'กำลังโหลด…'}</b><p>${next ? esc(next.time) + ' • ' : ''}ยังไม่มีตารางแข่ง ผู้จัดจะสร้างตารางในวันแข่ง แล้วผลจะขึ้นที่นี่</p><div class="cup-next-actions"><button type="button" class="primary" data-cup-board="rank">🏆 ดูอันดับสะสม</button><button type="button" class="secondary" data-cup-board="history">📜 ประวัติ Cup</button></div>`;
+  box.innerHTML = `<small>${esc(venueText('ONESHOT CUP'))} ครั้งถัดไป</small><b>${next ? esc(next.label) : next === null ? 'ยังไม่กำหนดวัน' : 'กำลังโหลด…'}</b><p>${next ? esc(next.time) + ' • ' : ''}ยังไม่มีตารางแข่ง ผู้จัดจะสร้างตารางในวันแข่ง แล้วผลจะขึ้นที่นี่</p><div class="cup-next-actions"><button type="button" class="primary" data-cup-board="rank">🏆 ดูอันดับสะสม</button><button type="button" class="secondary" data-cup-board="history">📜 ประวัติ Cup</button></div>`;
 }
 $('#cupNext').addEventListener('click', e => {
   const board = e.target.closest('[data-cup-board]')?.dataset.cupBoard;
@@ -332,7 +332,7 @@ function renderCup() {
     equal = (a, b) => a && a.w === b.w && a.pf - a.pa === b.pf - b.pa && a.pf === b.pf;
   let rank = 0;
   $('#cupResults').innerHTML =
-    `<div class="actions"><button type="button" id="copyCupSchedule" class="primary">Copy ตารางแข่งลง LINE</button><small id="cupScheduleCopyStatus" role="status"></small></div><details class="panel"><summary>ดูข้อความตารางก่อนแข่งสำหรับ LINE</summary><textarea id="cupScheduleOutput" aria-label="ตาราง Sena Cup ก่อนแข่งสำหรับ LINE" rows="12" readonly>${esc(cupScheduleText())}</textarea></details><h2>ผลการแข่งขัน</h2><p>` +
+    `<div class="actions"><button type="button" id="copyCupSchedule" class="primary">Copy ตารางแข่งลง LINE</button><small id="cupScheduleCopyStatus" role="status"></small></div><details class="panel"><summary>ดูข้อความตารางก่อนแข่งสำหรับ LINE</summary><textarea id="cupScheduleOutput" aria-label="ตาราง OneShot Cup ก่อนแข่งสำหรับ LINE" rows="12" readonly>${esc(cupScheduleText())}</textarea></details><h2>ผลการแข่งขัน</h2><p>` +
     esc(cupRestMessage()) +
     '</p>' +
     c.matches
@@ -348,7 +348,7 @@ function renderCup() {
       })
       .join(
         '',
-      )}</tbody></table><details class="panel"><summary>ข้อความสำหรับ LINE</summary><div class="actions"><button type="button" id="copyCupLine" class="primary">Copy ผล Sena Cup ลง LINE</button><small id="cupCopyStatus" role="status"></small></div><textarea id="cupLineOutput" aria-label="ผล Sena Cup สำหรับ LINE" rows="10" readonly>${esc(cupLineText())}</textarea></details>`;
+      )}</tbody></table><details class="panel"><summary>ข้อความสำหรับ LINE</summary><div class="actions"><button type="button" id="copyCupLine" class="primary">Copy ผล OneShot Cup ลง LINE</button><small id="cupCopyStatus" role="status"></small></div><textarea id="cupLineOutput" aria-label="ผล OneShot Cup สำหรับ LINE" rows="10" readonly>${esc(cupLineText())}</textarea></details>`;
 }
 $('#search').oninput = renderPlayers;
 $('#players').onchange = e => {
@@ -679,7 +679,7 @@ $('#createCup').onclick = async () => {
     state.cup &&
     !(await window.SenaConfirm({
       title: 'สร้างการแข่งขันใหม่?',
-      message: 'คะแนน Sena Cup เดิมจะถูกล้าง',
+      message: 'คะแนน OneShot Cup เดิมจะถูกล้าง',
       confirmText: 'สร้างตารางใหม่',
       danger: true,
     }))
@@ -762,10 +762,10 @@ $('#teams').addEventListener('input', renderCupPicker);
 $('#resetCup').onclick = async () => {
   if (
     !(await window.SenaConfirm({
-      title: 'รีเซ็ต Sena Cup?',
+      title: 'รีเซ็ต OneShot Cup?',
       message:
-        'จะล้างทีม ผู้เล่นที่เลือก และคะแนน Sena Cup เพื่อเริ่มใหม่ (รายชื่อประจำก๊วนจะยังอยู่)',
-      confirmText: 'รีเซ็ต Sena Cup',
+        'จะล้างทีม ผู้เล่นที่เลือก และคะแนน OneShot Cup เพื่อเริ่มใหม่ (รายชื่อประจำก๊วนจะยังอยู่)',
+      confirmText: 'รีเซ็ต OneShot Cup',
       danger: true,
     }))
   )
