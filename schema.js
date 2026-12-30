@@ -87,6 +87,8 @@ export const SQL = {
     'CREATE TABLE IF NOT EXISTS line_notices (code TEXT PRIMARY KEY, club TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER)',
   lineDailyNudges:
     'CREATE TABLE IF NOT EXISTS line_daily_nudges (group_id TEXT NOT NULL, day TEXT NOT NULL, claimed_at INTEGER NOT NULL, PRIMARY KEY (group_id, day))',
+  loginAttempts:
+    'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL)',
   sessionSigning:
     'CREATE TABLE IF NOT EXISTS session_signing (id INTEGER PRIMARY KEY, secret TEXT NOT NULL)',
   // Cup sponsors (sponsors.js): one row per sponsor of a club's Cup day.
