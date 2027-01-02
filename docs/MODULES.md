@@ -18,6 +18,7 @@
 | `backups.js`, `leaderboard.js`, `booking-holidays.js` | backup state, ตารางคะแนน Cup, วันหยุด |
 | `public/engine.js` | อัลกอริทึมจัดคู่ (`globalThis.Sena.generate`) ใช้ทั้งในเบราว์เซอร์และ Worker |
 | `public/custom-split.js`, `public/billing-custom.js` | บิลอื่นๆ (ค่าข้าว ฯลฯ ไม่ผูกกับรอบตีแบด): ตัวคำนวณหาร 3 แบบ (`globalThis.SenaCustomSplit.split` ใช้ทั้งเบราว์เซอร์และ Worker) + ฟอร์มสร้าง/แก้; ฝั่ง Worker อยู่ใน `billing.js` (`action=custom` / `people`, สิทธิ์ `manager` = ผู้จัดหรือคนสร้างบิล) — spec `docs/superpowers/specs/2026-11-16-custom-bills-design.md` |
+| `staging-tools.js` | endpoint เทสเฉพาะ staging (`/api/member/staging-login`, `staging-cleanup`, `/api/line/staging-simulate`) ล็อกด้วย `STAGING_TEST_AUTH_ENABLED` + hostname + `ADMIN_KEY` ของ staging (prod คืน 404 เสมอ) — ดู `docs/STAGING.md` |
 
 ## ข้อควรระวังที่เคยพลาด (ละเอียด)
 - แท็บบิล = iframe `#billsFrame` (`/billing.html`) ใน `court.html`; กดซ้ำส่ง `bills-refresh`; ห้ามลบ `#session` (ซ่อนด้วย `hidden`, `app.js` อ้าง id) — spec `2026-11-13-bills-tab-design.md`

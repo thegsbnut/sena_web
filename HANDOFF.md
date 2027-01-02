@@ -14,4 +14,4 @@
 - (ไม่มี) · งานค้างระยะยาวดู `docs/BACKLOG.md`
 
 ## สถานะเทส
-- 2026-12-30 (main หลัง merge `fix/login-attempts-schema`): `npm test` 467/467 · build / format ผ่าน
+- 2027-01-02 (main หลัง merge `feat/staging-test-tools`): `npm test` 472/472 · build / format ผ่าน

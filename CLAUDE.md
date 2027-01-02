@@ -33,6 +33,7 @@ npm run format       # รันก่อน commit (HTML/*.md ไม่จั�
 5. **ขึ้น prod**: เมื่อเจ้าของสั่งเท่านั้น → merge **branch งาน** (ไม่ใช่ `staging`) เข้า `main` ล่าสุด → checks → push → ย้ายรายการใน HANDOFF ออก
 6. **แก้ด่วน**: ข้าม staging ได้เมื่อเจ้าของสั่ง "แก้ด่วน" (ยังต้องผ่าน checks + เจ้าของสั่ง merge)
 7. **หลัง push `main` ทุกครั้ง**: `git checkout staging && git merge --no-ff origin/main` → checks → push `staging`
+- **เทส E2E ก่อนส่งงาน**: แก้เล็กๆ (ข้อความ/CSS/logic ทั่วไป) ใช้แค่ `npm test` + `npm run build` · ฟีเจอร์ใหม่หรือแก้ UI/สิทธิ์ผู้จัด-ผู้เล่น/flow จอง-บิล-Badbot ให้กดเทสจริงผ่าน `/staging-test` (บัญชีทดสอบ slot 1–9) และ `/api/line/staging-simulate` ให้ตรงจุดที่แก้ก่อนส่ง แล้วล้างบัญชีทดสอบ (`staging-cleanup`) — ดู `docs/STAGING.md`
 - ลองแล้วมีปัญหา → แก้บน branch เดิม แล้ว merge เข้า staging ใหม่ · staging รก → สร้างใหม่จาก `main` + merge branch ที่รอทดสอบ (บอกเจ้าของก่อน, ต้องมี `env.staging`)
 - migration ข้อมูล D1 ต้องลองบน staging ก่อน · หนึ่ง branch ทำทีละ AI
 - `HANDOFF.md` = สถานะงานที่ส่งต่อ: ก่อนหยุดงานให้อัปเดต + commit + push (สั้น: ขั้นตอนลองยาวๆ ใส่ไฟล์ใน `docs/` แล้วลิงก์)
