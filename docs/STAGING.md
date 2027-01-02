@@ -46,6 +46,7 @@ branch งาน → merge เข้า staging → ลองบนมือถ�
 ## เครื่องมือเทสอัตโนมัติบน staging (`staging-tools.js`)
 เปิดเฉพาะ `sena-web-staging` (และ `localhost`) เท่านั้น — ล็อก 4 ชั้น (`env.staging.vars.STAGING_TEST_AUTH_ENABLED="true"` + hostname allowlist + ใช้ `ADMIN_KEY` ของ staging ที่มีอยู่แล้ว ไม่ต้องสร้าง Secret เพิ่ม + `Origin` และ rate limit `login_attempts`; production ตอบ 404 เสมอ)
 
+- **`GET /staging-test`** — หน้าแผงควบคุมเฉพาะ staging สำหรับกดสลับบัญชีทดสอบ 1–9, พิมพ์จำลองคำสั่ง Badbot และกดล้างข้อมูลได้จากเบราว์เซอร์/มือถือตรงๆ (prod ตอบ 404)
 - **`POST /api/member/staging-login`** — ล็อกอินเป็นบัญชีทดสอบจำลอง `slot` 1–9 (`U0000...dead000<slot>`, `test:slot<slot>`) ออก cookie `__Host-sena-member` อายุ 1 ชม. โดยไม่ต้องผ่านหน้าจอ LINE Login (รับ `ADMIN_KEY` ผ่าน `Authorization: Bearer <key>`, body `{ key }`, หรือ cookie `__Host-sena`)
   - ตัวเลือก: `{ slot: 1..9, name, gender: "M"|"F", lv, admin: true|false, unlinked: true|false }`
 - **`POST /api/member/staging-cleanup`** — ล้าง session/link/profile ของบัญชีทดสอบ `slots` (ค่าเริ่มต้น 1–9) และตั้ง `removeFromRoster: true` เพื่อลบชื่อ `test:slot*` ออกจากรายชื่อทั้งสองสนาม
