@@ -13,6 +13,7 @@ import { lvSuggestionsRoute } from './lv-suggest.js';
 import { teamCupRoute } from './team-cup.js';
 import { queueRoute } from './court-queue.js';
 import { adminHealthRoute } from './admin-health.js';
+import { STAGING_PATHS, stagingToolsRoute } from './staging-tools.js';
 import './public/engine.js';
 import seed from './seed.json' with { type: 'json' };
 import { logError } from './log.js';
@@ -238,6 +239,8 @@ export default {
           line = !key && (await memberIsAdmin(req, env));
         return json({ canEdit: key || line, via: key ? 'key' : line ? 'line' : null });
       }
+      if (STAGING_PATHS.has(path))
+        return await stagingToolsRoute(req, env, club, () => keySession(req, env));
       if (path === '/api/line') return await lineAdmin(req, env, await authorized(req, env), club);
       if (path === '/api/billing')
         return await billingRoute(req, env, await authorized(req, env), club, ctx);
