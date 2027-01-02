@@ -67,15 +67,27 @@ test('wrangler.jsonc has env.staging with matching bindings and isolated D1 data
 });
 
 test('wrangler.jsonc vars stay in sync between prod and env.staging', () => {
-  // Vars intentionally present only in staging (prod uses default URL in code).
-  const stagingOnlyVars = new Set(['LINE_BOOKING_URL']);
+  // Vars intentionally present only in staging (prod uses default URL in code and never enables test auth).
+  const stagingOnlyVars = new Set(['LINE_BOOKING_URL', 'STAGING_TEST_AUTH_ENABLED']);
   // Vars intentionally allowed to have different values between prod and staging.
   const intentionallyDifferent = new Set([
     'LINE_LIFF_ID',
     'ATTENDANCE_START',
     'SLIP_STORAGE_MB',
     'LINE_BOOKING_URL',
+    'STAGING_TEST_AUTH_ENABLED',
   ]);
+
+  assert.equal(
+    wrangler.vars?.STAGING_TEST_AUTH_ENABLED,
+    undefined,
+    'STAGING_TEST_AUTH_ENABLED must never be set in production',
+  );
+  assert.equal(
+    staging.vars?.STAGING_TEST_AUTH_ENABLED,
+    'true',
+    'env.staging should enable STAGING_TEST_AUTH_ENABLED',
+  );
 
   const prodKeys = Object.keys(wrangler.vars || {}).sort();
   const stagingKeys = Object.keys(staging.vars || {})

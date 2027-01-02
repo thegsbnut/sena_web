@@ -1138,6 +1138,195 @@ export function flexRejected(messages, error) {
   return rejected.some(at => flexAt.has(at));
 }
 
+async function buildGroupReply(action, group, env, now, onNotice = () => {}) {
+  const db = env.DB;
+  const urls = Object.fromEntries(clubs.map(club => [club, bookingUrl(env, club)])),
+    collectUrls = Object.fromEntries(clubs.map(club => [club, collectUrl(env, club)]));
+  const messages = [],
+    mentionDiagnostics = [];
+  let notice = null;
+  if (action.kind === 'notice') {
+    notice = await claimNotice(db, action.code, +now);
+    onNotice(notice);
+    // Any linked group may answer, whichever club the code is for: people open
+    // the other club's LIFF page from their own group (an 88 booking posted in
+    // the Sena group). The code is one-time, so it cannot be answered twice.
+    if (!notice) return { handled: false, notice: null, messages, mentionDiagnostics };
+    if (notice.kind === 'book')
+      messages.push(...(await bookMessages(env, notice.club, notice.payload, now)));
+    else if (notice.kind === 'withdraw')
+      messages.push(...(await withdrawMessages(env, group, notice.club, notice.payload, now)));
+    else if (notice.kind === 'specialNew') {
+      // A new special day: its roster card (time, venue, who joined, booking button).
+      const data = await bookingData(env, notice.club);
+      if (!data?.sessions.some(s => s.id === notice.payload.sessionId && s.special))
+        return { handled: false, notice, messages, mentionDiagnostics };
+      const card = await rosterCard(env, notice.club, now, {
+        data,
+        sessionId: notice.payload.sessionId,
+      });
+      messages.push(flexMessage([card.bubble], card.alt));
+    } else if (['specialChange', 'roundCancel', 'roundReopen'].includes(notice.kind))
+      messages.push(
+        ...(await roundChangeMessages(env, group, notice.club, notice.kind, notice.payload, now)),
+      );
+    else if (notice.kind === 'specialMove')
+      messages.push(...(await specialMoveMessages(env, group, notice.club, notice.payload, now)));
+    else if (notice.kind === 'teamCupReady' || notice.kind === 'teamCupReveal') {
+      // An old code (the cup was reset or moved on) answers nothing.
+      const list = await teamCupMessages(env, group, notice.club, notice.kind, notice.payload);
+      if (!list.length) return { handled: false, notice, messages, mentionDiagnostics };
+      messages.push(...list);
+    } else if (notice.kind === 'specialCancel')
+      messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
+    else if (notice.kind === 'bill') {
+      const owed = await billingLineMessages(
+        env,
+        notice.club,
+        siteOrigin(env),
+        group,
+        mentionDiagnostics,
+        { rosterOf: rosterOf(env) },
+      );
+      if (!owed) return { handled: false, notice, messages, mentionDiagnostics };
+      messages.push(...owed);
+    } else if (notice.kind === 'resubmit') {
+      const chase = await resubmitMessages(env, group, notice.payload);
+      if (!chase) return { handled: false, notice, messages, mentionDiagnostics };
+      messages.push(...chase);
+    } else if (notice.kind === 'sponsor') {
+      const reply = await sponsorMessages(env, group, notice.payload.id, { card: true });
+      if (!reply) return { handled: false, notice, messages, mentionDiagnostics };
+      messages.push(...reply);
+    } else if (notice.kind === 'paid') {
+      const ids = Array.isArray(notice.payload.billIds)
+        ? notice.payload.billIds
+        : notice.payload.billId
+          ? [notice.payload.billId]
+          : [];
+      const infos = (await Promise.all(ids.slice(0, 5).map(id => paidSummary(env, id)))).filter(
+        Boolean,
+      );
+      if (!infos.length) return { handled: false, notice, messages, mentionDiagnostics };
+      // Badges and the latest 🥇/💩 come from the booking roster; if it cannot be
+      // read the card still goes out, just without them.
+      const roster = (await bookingData(env, infos[0].club))?.roster ?? [];
+      for (const info of infos) {
+        messages.push(
+          flexMessage(
+            [paidBubble(info, roster, new URL(courtUrl(env, info.club)).origin)],
+            paidAlt(info),
+          ),
+        );
+      }
+    } else return { handled: false, notice, messages, mentionDiagnostics };
+  } else if (action.kind === 'round') {
+    const card = await rosterCard(env, action.club, now, { sessionId: action.sessionId });
+    messages.push(flexMessage([card.bubble], card.alt));
+  } else if (action.kind === 'roster') {
+    const selected = action.scope === 'all' ? clubs : [action.scope];
+    const cards = await Promise.all(selected.map(club => rosterCard(env, club, now)));
+    messages.push(
+      flexMessage(
+        cards.map(c => c.bubble),
+        cards.map(c => c.alt).join(' · '),
+      ),
+    );
+    if (action.scope === 'all')
+      messages.at(-1).quickReply = {
+        items: clubs.map(club => ({
+          type: 'action',
+          action: {
+            type: 'postback',
+            label: clubOf(club).label,
+            data: 'badbot:roster:' + club,
+            displayText: '👥 ขอรายชื่อผู้ตี ' + clubOf(club).label,
+          },
+        })),
+      };
+  } else if (action.kind === 'billTag' && memberMode(env) && env.LINE_LIFF_ID) {
+    messages.push(
+      ...(await billingLineMessages(env, action.scope, siteOrigin(env), group, mentionDiagnostics, {
+        tagsFrom: action.offset,
+      })),
+    );
+  } else if (action.kind === 'bill' && memberMode(env) && env.LINE_LIFF_ID) {
+    messages.push(
+      ...(await billingLineMessages(env, action.scope, siteOrigin(env), group, mentionDiagnostics, {
+        rosterOf: rosterOf(env),
+      })),
+    );
+  } else if (action.kind === 'sponsorTag') {
+    const reply = await sponsorMessages(env, group, action.id, {
+      card: false,
+      tagsFrom: action.offset,
+    });
+    if (!reply?.length) return { handled: false, notice, messages, mentionDiagnostics };
+    messages.push(...reply);
+  } else if (action.kind === 'sponsor') {
+    messages.push(...(await sponsorList(env, action.scope, now)));
+  } else if (action.kind === 'menu') {
+    messages.push(menu(urls, collectUrls));
+  } else {
+    const card = await boardMessage(action, env, urls);
+    messages.push(...(card ? [card] : textMessages(await shortcutText(action, env, urls))));
+  }
+  await addSponsorStrips(env, messages, now);
+  return { handled: true, notice, messages, mentionDiagnostics };
+}
+
+// Dry-run helper used exclusively by the staging simulator: builds the exact
+// outgoing Badbot messages without calling LINE's Reply or Push API.
+export async function simulateGroupCommand(
+  event,
+  env,
+  { consumeNotice = false, allowUnpaired = false } = {},
+) {
+  const action = groupCommand(event),
+    group = event.source?.groupId;
+  if (!action || event.source?.type !== 'group' || !group)
+    return {
+      matched: false,
+      action: null,
+      pairedGroup: false,
+      notice: null,
+      messages: [],
+      mentionDiagnostics: [],
+    };
+  await env.DB.prepare(SQL.lineGroups).run();
+  const linked = await env.DB.prepare('SELECT club FROM line_groups WHERE group_id=? LIMIT 1')
+    .bind(group)
+    .first();
+  if (!linked && !allowUnpaired)
+    return {
+      matched: true,
+      action,
+      pairedGroup: false,
+      notice: null,
+      messages: [],
+      mentionDiagnostics: [],
+    };
+  const now = new Date();
+  let notice = null;
+  let built;
+  try {
+    built = await buildGroupReply(action, group, env, now, n => {
+      notice = n;
+    });
+  } finally {
+    if (notice && !consumeNotice) await releaseNotice(env.DB, action.code);
+  }
+  return {
+    matched: true,
+    action,
+    pairedGroup: Boolean(linked),
+    handled: built.handled,
+    notice: notice ? { kind: notice.kind, club: notice.club } : null,
+    messages: built.handled ? built.messages : [],
+    mentionDiagnostics: built.mentionDiagnostics,
+  };
+}
+
 // Called only after lineWebhook verifies the signature. Never links a LINE user
 // to a player, changes a booking, or falls back to the chargeable Push API.
 export async function replyToGroupCommand(event, env) {
@@ -1150,9 +1339,7 @@ export async function replyToGroupCommand(event, env) {
     .first();
   if (!linked) return;
   if (!env.LINE_CHANNEL_ACCESS_TOKEN) throw Error('LINE reply is not configured');
-  const urls = Object.fromEntries(clubs.map(club => [club, bookingUrl(env, club)])),
-    collectUrls = Object.fromEntries(clubs.map(club => [club, collectUrl(env, club)])),
-    now = new Date();
+  const now = new Date();
   const db = env.DB;
   // Week-old event ids are removed by the nightly cron (pruneLineRows in line-nudge.js).
   await db.prepare(SQL.lineReplyEvents).run();
@@ -1164,143 +1351,11 @@ export async function replyToGroupCommand(event, env) {
   if (!claim.meta.changes) return;
   let notice = null;
   try {
-    const messages = [],
-      mentionDiagnostics = [];
-    if (action.kind === 'notice') {
-      notice = await claimNotice(db, action.code, +now);
-      // Any linked group may answer, whichever club the code is for: people open
-      // the other club's LIFF page from their own group (an 88 booking posted in
-      // the Sena group). The code is one-time, so it cannot be answered twice.
-      if (!notice) return;
-      if (notice.kind === 'book')
-        messages.push(...(await bookMessages(env, notice.club, notice.payload, now)));
-      else if (notice.kind === 'withdraw')
-        messages.push(...(await withdrawMessages(env, group, notice.club, notice.payload, now)));
-      else if (notice.kind === 'specialNew') {
-        // A new special day: its roster card (time, venue, who joined, booking button).
-        const data = await bookingData(env, notice.club);
-        if (!data?.sessions.some(s => s.id === notice.payload.sessionId && s.special)) return;
-        const card = await rosterCard(env, notice.club, now, {
-          data,
-          sessionId: notice.payload.sessionId,
-        });
-        messages.push(flexMessage([card.bubble], card.alt));
-      } else if (['specialChange', 'roundCancel', 'roundReopen'].includes(notice.kind))
-        messages.push(
-          ...(await roundChangeMessages(env, group, notice.club, notice.kind, notice.payload, now)),
-        );
-      else if (notice.kind === 'specialMove')
-        messages.push(...(await specialMoveMessages(env, group, notice.club, notice.payload, now)));
-      else if (notice.kind === 'teamCupReady' || notice.kind === 'teamCupReveal') {
-        // An old code (the cup was reset or moved on) answers nothing.
-        const list = await teamCupMessages(env, group, notice.club, notice.kind, notice.payload);
-        if (!list.length) return;
-        messages.push(...list);
-      } else if (notice.kind === 'specialCancel')
-        messages.push(...(await specialCancelMessages(env, group, notice.club, notice.payload)));
-      else if (notice.kind === 'bill') {
-        const owed = await billingLineMessages(
-          env,
-          notice.club,
-          siteOrigin(env),
-          group,
-          mentionDiagnostics,
-          { rosterOf: rosterOf(env) },
-        );
-        if (!owed) return;
-        messages.push(...owed);
-      } else if (notice.kind === 'resubmit') {
-        const chase = await resubmitMessages(env, group, notice.payload);
-        if (!chase) return;
-        messages.push(...chase);
-      } else if (notice.kind === 'sponsor') {
-        const reply = await sponsorMessages(env, group, notice.payload.id, { card: true });
-        if (!reply) return;
-        messages.push(...reply);
-      } else if (notice.kind === 'paid') {
-        const ids = Array.isArray(notice.payload.billIds)
-          ? notice.payload.billIds
-          : notice.payload.billId
-            ? [notice.payload.billId]
-            : [];
-        const infos = (await Promise.all(ids.slice(0, 5).map(id => paidSummary(env, id)))).filter(
-          Boolean,
-        );
-        if (!infos.length) return;
-        // Badges and the latest 🥇/💩 come from the booking roster; if it cannot be
-        // read the card still goes out, just without them.
-        const roster = (await bookingData(env, infos[0].club))?.roster ?? [];
-        for (const info of infos) {
-          messages.push(
-            flexMessage(
-              [paidBubble(info, roster, new URL(courtUrl(env, info.club)).origin)],
-              paidAlt(info),
-            ),
-          );
-        }
-      } else return;
-    } else if (action.kind === 'round') {
-      const card = await rosterCard(env, action.club, now, { sessionId: action.sessionId });
-      messages.push(flexMessage([card.bubble], card.alt));
-    } else if (action.kind === 'roster') {
-      const selected = action.scope === 'all' ? clubs : [action.scope];
-      const cards = await Promise.all(selected.map(club => rosterCard(env, club, now)));
-      messages.push(
-        flexMessage(
-          cards.map(c => c.bubble),
-          cards.map(c => c.alt).join(' · '),
-        ),
-      );
-      if (action.scope === 'all')
-        messages.at(-1).quickReply = {
-          items: clubs.map(club => ({
-            type: 'action',
-            action: {
-              type: 'postback',
-              label: clubOf(club).label,
-              data: 'badbot:roster:' + club,
-              displayText: '👥 ขอรายชื่อผู้ตี ' + clubOf(club).label,
-            },
-          })),
-        };
-    } else if (action.kind === 'billTag' && memberMode(env) && env.LINE_LIFF_ID) {
-      messages.push(
-        ...(await billingLineMessages(
-          env,
-          action.scope,
-          siteOrigin(env),
-          group,
-          mentionDiagnostics,
-          { tagsFrom: action.offset },
-        )),
-      );
-    } else if (action.kind === 'bill' && memberMode(env) && env.LINE_LIFF_ID) {
-      messages.push(
-        ...(await billingLineMessages(
-          env,
-          action.scope,
-          siteOrigin(env),
-          group,
-          mentionDiagnostics,
-          { rosterOf: rosterOf(env) },
-        )),
-      );
-    } else if (action.kind === 'sponsorTag') {
-      const reply = await sponsorMessages(env, group, action.id, {
-        card: false,
-        tagsFrom: action.offset,
-      });
-      if (!reply?.length) return;
-      messages.push(...reply);
-    } else if (action.kind === 'sponsor') {
-      messages.push(...(await sponsorList(env, action.scope, now)));
-    } else if (action.kind === 'menu') {
-      messages.push(menu(urls, collectUrls));
-    } else {
-      const card = await boardMessage(action, env, urls);
-      messages.push(...(card ? [card] : textMessages(await shortcutText(action, env, urls))));
-    }
-    await addSponsorStrips(env, messages, now);
+    const built = await buildGroupReply(action, group, env, now, n => {
+      notice = n;
+    });
+    if (!built.handled) return;
+    const { messages, mentionDiagnostics } = built;
     let response, evidence;
     const send = async body => {
       try {

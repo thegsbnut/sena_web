@@ -45,6 +45,7 @@
         "LINE_LOGIN_ENABLED": "true",
         "LINE_MEMBER_AUTH_ENABLED": "true",
         "LINE_BOOKING_URL": "https://sena-web-staging.thegsbnut.workers.dev/court#booking",
+        "STAGING_TEST_AUTH_ENABLED": "true",
         "ATTENDANCE_START": "2026-11-28",
         "SLIP_AI_ENABLED": "true",
         "SLIP_STORAGE_MB": "100",
