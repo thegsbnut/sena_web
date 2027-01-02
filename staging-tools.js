@@ -17,6 +17,7 @@ const DEFAULT_TEST_LV = 6.5;
 const enc = new TextEncoder();
 
 export const STAGING_PATHS = new Set([
+  '/staging-test',
   '/api/member/staging-login',
   '/api/member/staging-cleanup',
   '/api/line/staging-simulate',
@@ -427,10 +428,165 @@ async function handleStagingSimulate(req, env, club, isKeyAdmin) {
   });
 }
 
+const STAGING_TEST_HTML = `<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#153b32">
+<title>Staging Test Panel — SENA Court</title>
+<script src="/env-badge.js"></script>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f6f7f9; color: #1f2937; }
+  main { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+  section { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 0; }
+  label { display: grid; gap: 4px; font-size: .9rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row label { display: inline-flex; align-items: center; gap: 6px; }
+  input, select, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; }
+  button { background: #153b32; color: #fff; border-color: #153b32; cursor: pointer; font-weight: 600; }
+  button.secondary { background: #fff; color: #153b32; }
+  button.danger { background: #b91c1c; border-color: #b91c1c; }
+  pre { margin: 0; padding: 10px; background: #0f172a; color: #e2e8f0; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 300px; }
+  a.link-btn { display: inline-block; padding: 8px 12px; border-radius: 8px; background: #ecfdf5; color: #065f46; text-decoration: none; font-weight: 600; border: 1px solid #a7f3d0; }
+  .muted { color: #64748b; font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🧪 Staging Test Panel</h1>
+  <section>
+    <h2>สถานะปัจจุบัน</h2>
+    <div id="statusText" class="muted">กำลังตรวจสถานะ...</div>
+    <div class="row">
+      <a class="link-btn" href="/court.html">เปิดหน้าก๊วน (/court.html)</a>
+      <a class="link-btn" href="/billing.html">เปิดหน้าบิล (/billing.html)</a>
+      <a class="link-btn" href="/liff.html">เปิดหน้า LIFF (/liff.html)</a>
+    </div>
+    <label>รหัส ADMIN_KEY ของ staging (เว้นว่างได้ถ้าล็อกอินผู้จัดไว้แล้ว)
+      <input id="adminKey" type="password" autocomplete="off" placeholder="กรอก ADMIN_KEY ของ staging">
+    </label>
+  </section>
+
+  <section>
+    <h2>1. ล็อกอินบัญชีทดสอบ (Slot 1–9)</h2>
+    <div class="row">
+      <button type="button" id="quickAdmin">เข้าเป็น Test Admin 1</button>
+      <button type="button" id="quickPlayer" class="secondary">เข้าเป็น Test Player 2</button>
+      <button type="button" id="quickUnlinked" class="secondary">เข้าแบบยังไม่ผูกชื่อ (Slot 3)</button>
+    </div>
+    <div class="row">
+      <label>Slot <select id="slot"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
+      <label>เพศ <select id="gender"><option value="M">M</option><option value="F">F</option></select></label>
+    </div>
+    <label>ชื่อทดสอบ (เว้นว่างใช้ค่าเริ่มต้น)
+      <input id="testName" type="text" maxlength="30" placeholder="เช่น Test Player 2">
+    </label>
+    <div class="row">
+      <label><input id="isAdmin" type="checkbox"> สิทธิ์ผู้จัด (admin)</label>
+      <label><input id="isUnlinked" type="checkbox"> ยังไม่ผูกชื่อ (unlinked)</label>
+    </div>
+    <button type="button" id="customLogin">ล็อกอินตามค่าที่กรอก</button>
+    <pre id="loginOut">{}</pre>
+  </section>
+
+  <section>
+    <h2>2. จำลองคำสั่ง Badbot</h2>
+    <label>ข้อความ (เช่น badbot, badbot bill หรือ notice ที่มี #xxxxx)
+      <input id="simText" type="text" value="badbot">
+    </label>
+    <label>หรือ Postback (เช่น badbot:roster:sena)
+      <input id="simPostback" type="text" placeholder="เว้นว่างถ้าใช้ข้อความด้านบน">
+    </label>
+    <div class="row">
+      <label><input id="simConsume" type="checkbox"> ใช้รหัส #xxxxx ให้หมด (consumeNotice)</label>
+      <label><input id="simValidate" type="checkbox"> ตรวจกับ LINE Validate API</label>
+    </div>
+    <button type="button" id="runSim">จำลองคำสั่ง Badbot</button>
+    <pre id="simOut">{}</pre>
+  </section>
+
+  <section>
+    <h2>3. ล้างบัญชีทดสอบ</h2>
+    <div class="row">
+      <label><input id="removeRoster" type="checkbox" checked> ลบชื่อ test:slot* ออกจากรายชื่อด้วย</label>
+    </div>
+    <button type="button" id="runCleanup" class="danger">ล้างบัญชีทดสอบ (Slot 1–9)</button>
+    <pre id="cleanupOut">{}</pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const keyBody = () => {
+  const k = $('adminKey').value.trim();
+  return k ? { key: k } : {};
+};
+async function refreshStatus() {
+  const [m, s] = await Promise.all([
+    fetch('/api/member').then(r => r.json()).catch(() => ({})),
+    fetch('/api/session').then(r => r.json()).catch(() => ({})),
+  ]);
+  $('statusText').textContent =
+    'Member: ' + (m.loggedIn ? (m.link ? m.link.name + ' (' + m.link.player_id + ')' : 'ล็อกอินแล้ว (ยังไม่ผูกชื่อ)') : 'ยังไม่ล็อกอิน') +
+    ' · Admin: ' + (s.canEdit ? 'ใช่ (' + s.via + ')' : 'ไม่ใช่');
+}
+async function postJson(url, payload, outEl) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...keyBody(), ...payload }),
+  });
+  const data = await res.json().catch(() => ({}));
+  outEl.textContent = 'HTTP ' + res.status + '\\n' + JSON.stringify(data, null, 2);
+  await refreshStatus();
+  return { status: res.status, data };
+}
+$('quickAdmin').onclick = () => postJson('/api/member/staging-login', { slot: 1, name: 'Test Admin 1', admin: true }, $('loginOut'));
+$('quickPlayer').onclick = () => postJson('/api/member/staging-login', { slot: 2, name: 'Test Player 2', gender: 'F', admin: false }, $('loginOut'));
+$('quickUnlinked').onclick = () => postJson('/api/member/staging-login', { slot: 3, unlinked: true }, $('loginOut'));
+$('customLogin').onclick = () => {
+  const name = $('testName').value.trim();
+  postJson('/api/member/staging-login', {
+    slot: Number($('slot').value),
+    gender: $('gender').value,
+    admin: $('isAdmin').checked,
+    unlinked: $('isUnlinked').checked,
+    ...(name ? { name } : {}),
+  }, $('loginOut'));
+};
+$('runSim').onclick = () => {
+  const postback = $('simPostback').value.trim();
+  const text = $('simText').value.trim();
+  postJson('/api/line/staging-simulate', {
+    ...(postback ? { postback } : { text }),
+    consumeNotice: $('simConsume').checked,
+    validate: $('simValidate').checked,
+  }, $('simOut'));
+};
+$('runCleanup').onclick = () => postJson('/api/member/staging-cleanup', { removeFromRoster: $('removeRoster').checked }, $('cleanupOut'));
+refreshStatus();
+</script>
+</body>
+</html>`;
+
 export async function stagingToolsRoute(req, env, club, isKeyAdmin) {
   if (!stagingToolsEnabled(req, env)) return json({ error: 'Not found' }, 404);
-  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const path = new URL(req.url).pathname;
+  if (path === '/staging-test') {
+    if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    return new Response(STAGING_TEST_HTML, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  }
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (path === '/api/member/staging-login') return handleStagingLogin(req, env, isKeyAdmin);
   if (path === '/api/member/staging-cleanup') return handleStagingCleanup(req, env, isKeyAdmin);
   if (path === '/api/line/staging-simulate')

@@ -141,6 +141,18 @@ test('production hostname and missing flag always reject all staging endpoints w
   const disabled = fixture(t, { envOverrides: { STAGING_TEST_AUTH_ENABLED: undefined } });
   const offRes = await disabled.post('/api/member/staging-login', { key: ADMIN_KEY });
   assert.equal(offRes.status, 404);
+
+  // /staging-test UI page is also 404 on prod / disabled, and 200 HTML with noindex on staging.
+  const prodPage = await fixture(t).get('/staging-test', { origin: PROD_ORIGIN });
+  assert.equal(prodPage.status, 404);
+  const offPage = await disabled.get('/staging-test');
+  assert.equal(offPage.status, 404);
+  const stagingPage = await fixture(t).get('/staging-test');
+  assert.equal(stagingPage.status, 200);
+  assert.match(stagingPage.headers.get('Content-Type') || '', /text\/html/);
+  assert.equal(stagingPage.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  const html = await stagingPage.text();
+  assert.match(html, /Staging Test Panel/);
 });
 
 test('staging endpoints enforce Origin, ADMIN_KEY, rate limit, and disallow member-admin escalation', async t => {
